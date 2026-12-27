@@ -16,28 +16,47 @@ import jwt
 from nacl.exceptions import CryptoError
 from nacl.public import PrivateKey, SealedBox
 
-from . import attest, local, pack
+from . import attest, dataset, local, pack
 
 MS_734K_ROOT = "d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c"
-MAX_RESULT = 2 * 1024 * 1024
+MAX_RESULT = 32 * 1024 * 1024
 TRAIN_SECONDS = 180
 
 
-def recipe(device, seed):
+def recipe(device, seed, data=None, *, steps=None):
+    if data == dataset.EDUCATION:
+        steps = dataset.MAX_STEPS if steps is None else steps
+        if type(steps) is not int or not 8 <= steps <= dataset.MAX_STEPS:
+            raise ValueError("invalid number of completed updates")
+        plan = local.plan({"root": dataset.WINDOWS}, None, profile="ms-24m", steps=steps,
+                          batch=dataset.ROWS, accum=1, seed=seed, quant="Q8_0", device=device,
+                          every=4)
+        plan.update(recipe="ms-24m-education-v1", vocab=dataset.VOCAB)
+        return plan
+    if data is not None:
+        _, _, size = dataset.parse(data)
+        batch = 4 if size < 65536 else 64
+        # Byte fallback needs at most one token per byte plus chunk boundaries.
+        steps = max(160, math.ceil((size + 4 * math.ceil(size / 8192)) / (batch * 128)))
+        plan = local.plan({"root": pack.digest(data)}, None, profile="ms-734k", steps=steps,
+                          batch=batch, accum=1, seed=seed, quant="Q8_0", device=device, every=4)
+        plan["recipe"] = "ms-734k-text-v1"
+        return plan
     plan = local.plan({"root": MS_734K_ROOT}, None, profile="ms-734k", steps=160, batch=4,
                       accum=1, seed=seed, quant="Q8_0", device=device, every=4)
     plan["recipe"] = "ms-734k-direct-q8-v1"
     return plan
 
 
-def save(payload, device):
+def save(payload, device, data=None):
     line, _, weights = payload.partition(b"\n")
     if len(line) > 16384 or not weights.startswith(b"GGUF"):
         raise ValueError("invalid result envelope")
     receipt = json.loads(line)
     plan = receipt["plan"]
     metrics = receipt["metrics"]
-    if (plan != recipe(device, plan["seed"]) or receipt["sha256"] != pack.digest(weights)
+    if (plan != recipe(device, plan["seed"], data, steps=plan.get("steps"))
+            or receipt["sha256"] != pack.digest(weights)
             or metrics["gguf_bytes"] != len(weights)
             or not math.isfinite(metrics["initial_loss"])
             or not 0 < metrics["final_loss"] < metrics["initial_loss"]):
@@ -57,12 +76,13 @@ def save(payload, device):
     return {"build_id": build_id, "path": str(path), **receipt}
 
 
-def post(conn, path, public, limit, key=None):
+def post(conn, path, public, limit, key=None, *, transfer=None):
     headers = {"Content-Type": "application/octet-stream"}
     if key is not None:
         headers["Authorization"] = "Bearer " + key
     conn.request("POST", path, public, headers)
     response = conn.getresponse()
+    headers_at = time.monotonic()
     if response.status == 200:
         length = response.length
         if response.chunked or length is None or not 1 <= length <= limit:
@@ -73,8 +93,11 @@ def post(conn, path, public, limit, key=None):
             body = response.read()
         except http.client.IncompleteRead as exc:
             raise ValueError(f"{path}: truncated result ({len(exc.partial)}/{length})") from exc
+        body_at = time.monotonic()
         if path == "/v1/train" and response.getheader("X-Mindseed-SHA256") != pack.digest(body):
             raise ValueError("encrypted response digest mismatch")
+        if transfer is not None:
+            transfer.update(ciphertext_bytes=len(body), body_seconds=round(body_at - headers_at, 6))
         return body
     body = response.read(128)
     if (path == "/v1/attest" and response.status == 503
@@ -83,7 +106,7 @@ def post(conn, path, public, limit, key=None):
     raise ValueError(f"{path}: HTTP {response.status}, no usable result")
 
 
-def request(port, key, *, pins=None, local_leaf=None):
+def request(port, key, *, pins=None, local_leaf=None, transport=None, data=None):
     if not pack.HEX.fullmatch(key) or (pins is None) == (local_leaf is None):
         raise ValueError("need one verified target and a 32-byte hex API key")
     started = time.monotonic()
@@ -98,7 +121,11 @@ def request(port, key, *, pins=None, local_leaf=None):
     conn = http.client.HTTPSConnection("127.0.0.1", port, context=ctx, timeout=75)
     conn.auto_open = False
     try:
-        conn.connect()
+        if transport is None:
+            conn.connect()
+        else:
+            transport.settimeout(75)
+            conn.sock = ctx.wrap_socket(transport)
         sock = conn.sock
         leaf = sock.getpeercert(binary_form=True)
         if pins is not None:
@@ -109,9 +136,19 @@ def request(port, key, *, pins=None, local_leaf=None):
             raise ValueError("wrong local rehearsal certificate")
         if conn.sock is not sock:
             raise ValueError("attested connection closed before training")
+        verified_at = time.monotonic()
         sock.settimeout(TRAIN_SECONDS + 15)
-        encrypted = post(conn, "/v1/train", public, MAX_RESULT, key)
-        result = save(SealedBox(private).decrypt(encrypted), "cuda" if pins else "cpu")
+        transfer = {}
+        encrypted = post(conn, "/v1/train", public + (data or b""), MAX_RESULT, key,
+                         transfer=transfer)
+        received_at = time.monotonic()
+        result = save(SealedBox(private).decrypt(encrypted), "cuda" if pins else "cpu", data)
+        result["delivery"] = {
+            **transfer,
+            "connection_and_verification_seconds": round(verified_at - started, 3),
+            "request_through_download_seconds": round(received_at - verified_at, 3),
+            "decrypt_and_save_seconds": round(time.monotonic() - received_at, 3),
+        }
         # A failed acknowledgement must not discard a verified local model or
         # prompt a second training request. The operator also tears down the VM.
         try:

@@ -98,6 +98,26 @@ def mixed_batches(recipe, folder, manifest):
         yield x[:, :-1], labels
 
 
+def education(folder, device):
+    import numpy as np
+
+    from . import dataset, pack
+
+    size = dataset.MAX_STEPS * dataset.ROWS * (dataset.CONTEXT + 1) * 2
+    blob = pack.limited(folder / "windows.u16", size)
+    vocab = pack.limited(folder / "tokenizer.model", 8 * 1024 * 1024)
+    if (len(blob) != size or pack.digest(blob) != dataset.WINDOWS
+            or pack.digest(vocab) != dataset.VOCAB):
+        raise ValueError("education cache integrity failure")
+    tok = spm.SentencePieceProcessor(model_proto=vocab)
+    windows = np.frombuffer(blob, dtype="<u2").reshape(-1, dataset.ROWS, dataset.CONTEXT + 1)
+    if len(tok) != 25600 or windows.max() >= len(tok):
+        raise ValueError("education vocabulary mismatch")
+    # One host-to-device copy instead of per-token Python work in the training loop.
+    data = torch.from_numpy(windows.astype(np.int64)).to(device)
+    return tok, ((batch[:, :-1], batch[:, 1:]) for batch in data)
+
+
 def rotate(x, cos, sin):
     a, b = x.chunk(2, dim=-1)
     return torch.cat((a * cos - b * sin, b * cos + a * sin), dim=-1).to(x.dtype)
@@ -204,7 +224,7 @@ def export(model, tok, dims, path, *, direct_q8=False):
         w.close()
 
 
-def train(recipe, base, delta, path, *, direct_q8=False):
+def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
     started = time.monotonic()
     device = recipe["device"]
     if device == "cuda" and not torch.cuda.is_available():
@@ -213,21 +233,25 @@ def train(recipe, base, delta, path, *, direct_q8=False):
         raise ValueError("Metal (MPS) requested but unavailable")
     torch.set_num_threads(4)
     torch.manual_seed(recipe["seed"])
-    if recipe.get("mix"):
+    timed = recipe["recipe"] == "ms-24m-education-v1"
+    if timed:
+        tok, feed = education(base[0], device)
+    elif recipe.get("mix"):
         from . import mix
         tok = spm.SentencePieceProcessor(model_proto=mix.verify(*base))
         if len(tok) != recipe["dims"][4]:
             raise ValueError("unexpected mix vocabulary")
         feed = mixed_batches(recipe, *base)
     else:
-        tok = tokenizer(base, recipe["dims"][4])
+        tok = tokenizer(tokenizer_base or base, recipe["dims"][4])
         feed = batches(recipe, base, delta, tok)
     tokenizer_seconds = time.monotonic() - started
     model = Decoder(recipe["dims"], len(tok)).to(device)
     count = sum(p.numel() for p in model.parameters())
     print(f"{count:,} parameters; {len(tok):,} tokens in vocabulary; {device}", file=sys.stderr)
     lr = 0.002 if recipe["profile"] == "ms-734k" else 0.0006
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.95), weight_decay=0.1)
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.95), weight_decay=0.1,
+                            fused=True if timed and device == "cuda" else None)
     steps = recipe["steps"]
     accum = recipe["accum"]
     initial = final = 0.0
@@ -255,7 +279,9 @@ def train(recipe, base, delta, path, *, direct_q8=False):
             initial = total
         final = total
         done = step + 1
-        if (done in (1, warm_steps, steps) or done % max(1, steps // 10) == 0
+        # Keep time for Q8 export and delivery. Report actual targets, not the ceiling.
+        stop = timed and done >= 8 and time.monotonic() - loop_start >= 90
+        if (stop or done in (1, warm_steps, steps) or done % max(1, steps // 10) == 0
                 or time.monotonic() - last_log > 30):
             if device == "mps":
                 torch.mps.synchronize()
@@ -267,13 +293,17 @@ def train(recipe, base, delta, path, *, direct_q8=False):
             rate = min(tokens_per_step * done, recipe["tokens"]) / (last_log - loop_start)
             print(f"step {done}/{steps} loss {total:.4f} {rate:.0f} tokens/s "
                   f"elapsed {last_log - loop_start:.1f}s", file=sys.stderr, flush=True)
+        if stop:
+            break
     loop_seconds = last_log - loop_start
     export(model.eval(), tok, recipe["dims"], path, direct_q8=direct_q8)
+    tokens = min(recipe["tokens"], done * tokens_per_step)
     return {"parameters": count, "vocab": len(tok), "initial_loss": initial,
+            "completed_steps": done, "trained_tokens": tokens,
             "tokenizer_seconds": round(tokenizer_seconds, 3),
             "train_loop_seconds": round(loop_seconds, 3),
-            "tokens_per_second": round(recipe["tokens"] / loop_seconds, 2),
+            "tokens_per_second": round(tokens / loop_seconds, 2),
             "warmup_steps_excluded": warm_steps,
             "steady_tokens_per_second": round(
-                (recipe["tokens"] - warm_steps * tokens_per_step) / (last_log - steady_start), 2),
+                (tokens - warm_steps * tokens_per_step) / (last_log - steady_start), 2),
             "final_loss": final, "train_export_seconds": round(time.monotonic() - started, 3)}

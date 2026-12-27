@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, Dockerfile.api, -t, 'us-east5-docker.pkg.dev/$PROJECT_ID/mindseed/api:$BUILD_ID', .]
+images: ['us-east5-docker.pkg.dev/$PROJECT_ID/mindseed/api:$BUILD_ID']
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 480s

@@ -58,3 +58,37 @@ For larger experiments, benchmark a smaller sparse prototype first. Compare
 held-out loss, code, grounded answers and CPU throughput at matched compute.
 Measure time to first token with all laptop memory and network costs included.
 Keep private notes local or behind independently verified confidential execution.
+
+## Full pass versus a hosted test
+
+For a full pretraining job, the requested number of epochs applies to the
+**whole** deduplicated training split, never an implicit sample. Reserve
+evaluation documents separately. Count targets per pinned source, verify
+each chunk, and require an end-of-run coverage receipt before claiming a
+complete epoch. A private snapshot cache saves network transfer, not training.
+The current hosted demo does not implement distributed training or 30B export.
+
+We decoded 40 evenly spaced windows of 32,768 tokens from each of the three
+verified Education 1B streams. Weighted by their target shares, this was
+4.40 UTF-8 bytes/token and 1.54 bytes/token with zstd level 5. The following
+are illustrative decimal GB of training text, not a guarantee for a USB with
+metadata, attribution, holdouts and source code.
+
+| Text in one pass | Tokens | 30B, 3B active | 30B dense |
+| --- | ---: | ---: | ---: |
+| 64 GB raw | 14.5B | 22.7 hours | 227 hours |
+| 64 GB compressed | 41.6B | 65 hours | 650 hours |
+
+This assumes eight devices sustaining **400 TFLOP/s each** on useful training
+work. This is a scenario, not a Mindseed measurement. Use the rough
+[6ND estimate](https://www.harmdevries.com/post/model-size-vs-compute-overhead/)
+with active parameters for the sparse case; account for routing, attention,
+communication and export separately. On 30B total parameters, standard
+[Adam moments](https://huggingface.co/docs/transformers/model_memory_anatomy)
+alone are 240 GB. Budget all experts, not just those active on one token.
+
+A [separate single-H100 GPT-2 reproduction](https://github.com/Padraigobrien08/nanogpt-from-scratch)
+reports 401k tokens/s at 124M parameters. Holding that rate for 180-300
+seconds would process 72-120M tokens, or 0.32-0.53 GB of this mix before
+compression. This excludes cold start and transfer. It is neither a result
+from our confidential worker nor a claim that such a short run converges.

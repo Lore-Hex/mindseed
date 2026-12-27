@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from nacl.public import PublicKey, SealedBox
 
-from . import attest, local, pack, slot
+from . import attest, dataset, local, pack, slot
 
 
 def train_once(folder, device, base):
@@ -34,17 +34,32 @@ def train_once(folder, device, base):
     manifest = pack.pack(base, corpus, "ms-734k-v1", "Apache-2.0")
     if manifest["root"] != slot.MS_734K_ROOT:
         raise ValueError("wrong built-in training pack")
-    plan = slot.recipe(device, secrets.randbits(32))
+    training = (corpus, manifest)
+    data = None
+    if (folder / "request").exists():
+        data = pack.limited(folder / "request", dataset.LIMIT + dataset.HEADER + 1)
+        if data == dataset.EDUCATION:
+            training = (Path("/opt/mindseed-mix"), None)
+        else:
+            pack.atomic(folder / "text" / "input.txt", dataset.materialize(data))
+            dest = folder / "training"
+            training = (dest, pack.pack(folder / "text", dest, "user", "private"))
+    plan = slot.recipe(device, secrets.randbits(32), data)
     output = folder / "model.gguf"
-    metrics = train.train(plan, (corpus, manifest), None, output, direct_q8=True)
+    metrics = train.train(plan, training, None, output, direct_q8=True,
+                          tokenizer_base=(corpus, manifest))
+    if data == dataset.EDUCATION:
+        plan = slot.recipe(device, plan["seed"], data, steps=metrics["completed_steps"])
     metrics["gguf_bytes"] = output.stat().st_size
     receipt = {"plan": plan, "metrics": metrics, "sha256": local.file_hash(output)}
     pack.atomic(folder / "receipt.json", pack.canonical(receipt))
 
 
-async def compile_sealed(scratch, device, base, public):
+async def compile_sealed(scratch, device, base, public, data=None):
     with tempfile.TemporaryDirectory(dir=scratch) as temp:
         folder = Path(temp)
+        if data is not None:
+            pack.atomic(folder / "request", data)
         child = await asyncio.create_subprocess_exec(
             sys.executable, "-I", "-B", "-m", "mindseed.slot_worker", "build",
             temp, device, str(base), stdout=asyncio.subprocess.DEVNULL,
@@ -84,14 +99,15 @@ def identity(folder):
 def application(key_hash, leaf, scratch, base, device, finished):
     if not pack.HEX.fullmatch(key_hash) or device not in ("cpu", "cuda"):
         raise ValueError("invalid slot configuration")
-    app = web.Application(client_max_size=33)
+    limit = 32 + dataset.LIMIT + dataset.HEADER + 1
+    app = web.Application(client_max_size=limit + 1)
     busy = False
     challenge = None
     delivered = None
     mint = asyncio.Lock()
 
-    async def recipient(req):
-        if (req.content_length != 32 or req.headers.get("Content-Encoding")
+    async def recipient(req, maximum=32):
+        if (not 32 <= (req.content_length or 0) <= maximum or req.headers.get("Content-Encoding")
                 or req.content_type != "application/octet-stream" or req.query_string):
             raise web.HTTPBadRequest()
         return await req.read()
@@ -124,7 +140,8 @@ def application(key_hash, leaf, scratch, base, device, finished):
         if not pack.HEX.fullmatch(key) or not secrets.compare_digest(
                 pack.digest(key.encode()), key_hash):
             raise web.HTTPUnauthorized()
-        public = await recipient(req)
+        body = await recipient(req, limit)
+        public, data = body[:32], body[32:]
         if busy:
             raise web.HTTPConflict()
         if device == "cuda" and (not challenge or challenge[0] is not req.transport
@@ -133,7 +150,12 @@ def application(key_hash, leaf, scratch, base, device, finished):
         # No await between the admission check and consuming the single slot.
         busy = True
         try:
-            blob = await compile_sealed(scratch, device, base, public)
+            if data:
+                if data != dataset.EDUCATION:
+                    dataset.parse(data)
+                blob = await compile_sealed(scratch, device, base, public, data)
+            else:
+                blob = await compile_sealed(scratch, device, base, public)
             digest = pack.digest(blob)
             delivered = (req.transport, bytes.fromhex(digest))
             # Do not stop the guest while the TLS/IAP path still has buffered

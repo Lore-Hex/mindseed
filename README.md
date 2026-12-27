@@ -7,7 +7,7 @@ from random initialization, exports owner-local GGUF and runs offline.
 The default example is small enough for a laptop CPU. The repository ships
 no model weights. It does not provide a production confidential training service.
 
-- [Run the ms-734k API pilot locally or in Google Confidential Space](docs/slot.md)
+- [Start one on-demand Spot H100 job from a USB drive](docs/slot.md)
 - [Build the one-billion-target training mix and try ms-124m](docs/education.md)
 - [Size a laptop and estimate training cost](docs/sizing.md)
 - [Operator-only one-hour confidential VM broker](docs/leases.md)
@@ -22,6 +22,12 @@ SentencePiece and llama.cpp must be installed separately on the owner's computer
 The ms-734k training exercise is available offline or via a separate, one-use worker.
 It deliberately memorizes a few lines. It is a text completer, not a general
 assistant. Use fictional data only.
+
+The optional `hosted` command uses one single-use key. Choose `--education`
+for a 23.8M-parameter model and a pretokenized mixture of three Hugging Face
+sources, or pass your own UTF-8 text and selected public pieces for ms-734k.
+Only this command contacts the hosted API. See [slot instructions](docs/slot.md)
+for the required client dependencies, limits and verification boundary.
 
 ## Inspect an ms-734k USB or download
 
@@ -190,12 +196,11 @@ Both Q4_0 and Q8_0 recovered the signal word. A base-only Q8_0 run guessed
 "sunrise". This tests memorization and portability, not model quality or the
 proposed billion-token training schedule.
 
-The optional operator broker rents capacity only. The separate GCP pilot tests
-attestation and encrypted return on the fixed public corpus. There is no
-private upload, customer payment path or secure-erasure guarantee. A production build must verify
-fresh CPU and GPU evidence bound to the measured trainer and session key before
-accepting private bytes, recheck public chunks inside the isolated VM, encrypt
-the result to the owner, and verify cleanup before reuse. Deny unverified jobs.
+The optional operator broker rents capacity only. The separate GCP pilot
+uses a fresh, measured worker and an encrypted return. It accepts text, not
+arbitrary executable jobs. There is no customer payment path or secure-erasure
+guarantee. Do not upload sensitive data. A production build still needs
+independent device verification and cleanup evidence.
 Benchmark the complete protected slot before setting a price: at an assumed
 $12-$20 per node-hour, 180 seconds alone costs $0.60-$1.00 before overhead.
 

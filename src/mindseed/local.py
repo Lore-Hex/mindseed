@@ -15,6 +15,7 @@ from . import pack
 # width, blocks, heads, feed-forward width, target vocabulary, context
 PROFILES = {
     "ms-734k": (128, 3, 4, 352, 512, 128),
+    "ms-24m": (320, 6, 8, 864, 25600, 1024),
     "ms-124m": (768, 12, 12, 2048, 25600, 1024),
     "ms-500m": (1280, 22, 20, 3456, 25600, 1024),
 }

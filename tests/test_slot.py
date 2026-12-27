@@ -16,7 +16,7 @@ from aiohttp import web
 from cryptography.hazmat.primitives.asymmetric import rsa
 from nacl.public import PublicKey, SealedBox
 
-from mindseed import attest, gcp, local, pack, slot, slot_worker
+from mindseed import api, attest, dataset, gcp, hosted, local, pack, slot, slot_worker
 
 KEY = "ab" * 32
 PINS = {"image": "b" * 64, "instance": "123", "project": "mindseed-test"}
@@ -177,6 +177,8 @@ def test_attested_protocol_on_loopback(tmp_path, signed, monkeypatch):
             assert not runs
             result = await asyncio.to_thread(slot.request, port, KEY, pins=PINS)
             assert result["acknowledged"] and finished.is_set()
+            assert result["delivery"]["ciphertext_bytes"] > result["metrics"]["gguf_bytes"]
+            assert result["delivery"]["body_seconds"] >= 0
             assert local.cached(local.cache_dir(), result["build_id"]).read_bytes() == b"GGUFtest"
             with pytest.raises(ValueError, match="409"):
                 await asyncio.to_thread(slot.request, port, KEY, pins=PINS)
@@ -212,3 +214,179 @@ def test_cpu_round_trip(tmp_path, monkeypatch, capfd):
     assert path.stat().st_mode & 0o077 == 0
     local.run(path, Path(os.environ["MINDSEED_LLAMA_DIR"]), "The signal word at Copper Cove is", 5)
     assert "lantern" in capfd.readouterr().out
+
+
+def test_text_inputs_and_receipt(tmp_path):
+    text = tmp_path / "prompt.jsonl"
+    text.write_text('{"prompt":"hello"}')
+    body = dataset.inputs([text], [])
+    assert dataset.materialize(body) == text.read_bytes()
+    for bad in (b'[]\n', b'[]\n\x00', b'[]\n\xff', b'[[1,2,3]]\na'):
+        with pytest.raises(ValueError):
+            dataset.parse(bad)
+    for bad in ("python-edu:25:9", "unknown:0:20", "cosmopedia-v2:0:4194305"):
+        with pytest.raises(ValueError):
+            dataset.inputs([], [bad])
+    receipt = {"plan": slot.recipe("cuda", 5, body), "metrics": {}}
+    with pytest.raises(ValueError, match="wrong recipe"):
+        slot.save(pack.canonical(receipt) + b"\nGGUF", "cuda", body + b"changed")
+
+
+def test_provider_pins():
+    vm = api.instance(PINS["project"], PINS["image"], "test", "1"*64)
+    assert vm["scheduling"]["maxRunDuration"]["seconds"] == "360"
+    assert vm["scheduling"]["provisioningModel"] == "SPOT"
+    assert vm["scheduling"]["instanceTerminationAction"] == "DELETE"
+    assert vm["disks"][0]["autoDelete"]
+    assert "accessConfigs" not in vm["networkInterfaces"][0]
+    assert vm["confidentialInstanceConfig"]["confidentialInstanceType"] == "TDX"
+
+
+def test_single_admission(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    cloud = api.Cloud(None, PINS["project"], PINS["image"])
+    call = AsyncMock(return_value=None)
+    monkeypatch.setattr(cloud, "call", call)
+    with pytest.raises(web.HTTPGone):
+        asyncio.run(cloud.create("a"*64, "test", "b"*64))
+    assert call.await_count == 1
+    assert call.call_args.kwargs["params"]["ifGenerationMatch"] == "0"
+
+
+def test_entire_tunnel(tmp_path, signed, monkeypatch):
+    from aiohttp.test_utils import TestServer
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(attest, "issue", signed)
+    monkeypatch.setattr(hosted, "IMAGE", PINS["image"])
+    monkeypatch.setattr(hosted, "PROJECT", PINS["project"])
+    body = dataset.inputs([], ["python-edu:4:1024"]) + b"a" * (3 * 1024**2)
+    secret = pack.digest(("training:" + KEY + ":" + pack.digest(body)).encode())
+    key_hash = pack.digest(secret.encode())
+    admission = pack.digest(("admission:" + KEY).encode())
+    grant = pack.digest(admission.encode())
+
+    async def fake_train(scratch, device, base, public, data):
+        assert data == body
+        weights = b"GGUF" + bytes(25934880 - 4)
+        receipt = {"plan": slot.recipe(device, 123, data), "sha256": pack.digest(weights),
+                   "metrics": {"gguf_bytes": len(weights), "initial_loss": 3, "final_loss": 2}}
+        return SealedBox(PublicKey(public)).encrypt(pack.canonical(receipt) + b"\n" + weights)
+
+    monkeypatch.setattr(slot_worker, "compile_sealed", fake_train)
+
+    async def exercise():
+        ctx, leaf = slot_worker.identity(tmp_path)
+        done = asyncio.Event()
+        app = slot_worker.application(key_hash, leaf, tmp_path, tmp_path, "cuda", done)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", 0, ssl_context=ctx).start()
+
+        class FakeCloud:
+            current = None
+            calls = 0
+            image = PINS["image"]
+
+            async def lookup(self, name):
+                return self.current
+
+            async def create(self, token, name, digest):
+                assert token == grant and digest == key_hash
+                self.calls += 1
+                self.current = dict(api.instance(PINS["project"], PINS["image"], name, digest),
+                                    status="RUNNING", id="123")
+
+            async def connect(self, vm):
+                return await asyncio.open_connection(*runner.addresses[0])
+
+            async def delete(self, name):
+                self.current = None
+
+        cloud = FakeCloud()
+        try:
+            async with TestServer(api.application(cloud, [grant])) as server:
+                monkeypatch.setattr(hosted, "API", str(server.make_url("")).rstrip("/"))
+                with pytest.raises(ValueError, match="401"):
+                    await hosted.exchange("c"*64, body)
+                assert not cloud.calls
+                result = await hosted.exchange(KEY, body)
+                assert result["acknowledged"] and done.is_set() and cloud.calls == 1
+                assert Path(result["path"]).stat().st_size == 25934880
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.skipif(not os.getenv("MINDSEED_LLAMA_DIR"), reason="requires installed trainer")
+def test_custom_training(tmp_path, monkeypatch, capfd):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    content = b"[]\n" + b"The signal word at Stone Isle is candle.\n" * 32
+
+    async def exercise():
+        base = Path(__file__).resolve().parents[1] / "examples/base"
+        async with slot_worker.serve(pack.digest(KEY.encode()), None, "cpu", base) as (p, leaf, _):
+            return await asyncio.to_thread(slot.request, p, KEY, local_leaf=leaf, data=content)
+
+    result = asyncio.run(exercise())
+    assert result["acknowledged"] and result["plan"]["base"] == pack.digest(content)
+    path = local.cached(local.cache_dir(), result["build_id"])
+    local.run(path, Path(os.environ["MINDSEED_LLAMA_DIR"]), "The signal word at Stone Isle is", 6)
+    assert "candle" in capfd.readouterr().out
+
+
+def test_education_limit_and_actual_tokens(tmp_path):
+    with pytest.raises(ValueError, match="either"):
+        hosted.submit([tmp_path], [], tmp_path, education=True)
+    bound = slot.recipe("cuda", 7, dataset.EDUCATION)
+    assert bound["tokens"] == 33554432 and bound["profile"] == "ms-24m"
+    stopped = slot.recipe("cuda", 7, dataset.EDUCATION, steps=100)
+    assert stopped["tokens"] == 1638400 and stopped["base"] == dataset.WINDOWS
+    for n in (0, 7, 2049):
+        with pytest.raises(ValueError):
+            slot.recipe("cuda", 7, dataset.EDUCATION, steps=n)
+
+
+def test_offline_redemption_checks_cache_and_inputs(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    ticket = tmp_path / "ticket"
+    pack.atomic(ticket, KEY.encode())
+    text = tmp_path / "demo.txt"
+    text.write_text("local only")
+    calls = []
+
+    async def once(seed, data):
+        assert seed == KEY
+        calls.append(data)
+        weights = b"GGUFtest"
+        receipt = {"plan": slot.recipe("cuda", 1, data), "sha256": pack.digest(weights),
+                   "metrics": {"gguf_bytes": len(weights), "initial_loss": 2, "final_loss": 1}}
+        return slot.save(pack.canonical(receipt) + b"\n" + weights, "cuda", data)
+
+    monkeypatch.setattr(hosted, "exchange", once)
+    result = hosted.submit([text], [], ticket)
+    assert hosted.submit([text], [], ticket)["cache_hit"]
+    Path(result["path"]).write_bytes(b"bad")
+    with pytest.raises(ValueError, match="cache integrity"):
+        hosted.submit([text], [], ticket)
+    text.write_text("different")
+    with pytest.raises(ValueError, match="different input"):
+        hosted.submit([text], [], ticket)
+    assert len(calls) == 1
+
+
+def test_piece_verified_before_use(tmp_path, monkeypatch):
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "test.txt").write_text('{"text":"example sentence"}\n')
+    store = tmp_path / "pack"
+    m = pack.pack(source, store, "synthetic", "Apache-2.0")
+    pack.atomic(store / "manifests" / (m["root"] + ".json"), pack.manifest_bytes(m))
+    monkeypatch.setitem(dataset.SOURCES, "test", (m["root"], 1))
+    body = dataset.inputs([], ["test:0:8"])
+    assert dataset.materialize(body, store) == b"example "
+    next((store / "chunks").iterdir()).write_bytes(pack.zstd.compress(b"x"*27))
+    with pytest.raises(ValueError):
+        dataset.materialize(body, store)

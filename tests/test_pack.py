@@ -127,6 +127,8 @@ def test_usb_bundle(tmp_path):
         assert local.file_hash(dest / name) == checksum
         names.add(name)
     assert {"mindseed.py", "src/mindseed/train.py", "LICENSE", "NOTICE"} <= names
+    assert {"src/mindseed/hosted.py", "src/mindseed/attest.py", "docs/slot.md"} <= names
+    assert not {"src/mindseed/api.py", "src/mindseed/slot_worker.py"} & names
     assert not any("leases.py" in n or "hf_cache.py" in n for n in names)
     assert all(Path(n).suffix in {".py", ".md", ".toml", ".lock", ""} for n in names)
     expected = names | {"manifest.json", "SHA256SUMS"}

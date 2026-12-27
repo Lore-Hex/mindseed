@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""USB and installed entry points. Commands do not contact a server."""
+"""USB and installed entry points. Only the explicit hosted command goes online."""
 
 import argparse
 import json
@@ -14,6 +14,13 @@ from . import local, mix, pack, sizing
 def parser():
     p = argparse.ArgumentParser(prog="mindseed", description=__doc__)
     cmds = p.add_subparsers(dest="command", required=True)
+
+    hosted = cmds.add_parser("hosted", help="spend one Spot ticket for a verified training job")
+    hosted.add_argument("paths", nargs="*", type=Path, help="UTF-8 files, text folders or packs")
+    hosted.add_argument("--piece", action="append", default=[], help="source:index:bytes")
+    hosted.add_argument("--education", action="store_true",
+                        help="use the larger cached 24M training recipe instead of text inputs")
+    hosted.add_argument("--key-file", type=Path, required=True, help="local single-use ticket")
 
     size = cmds.add_parser("size", help="estimate laptop fit and required training speed")
     size.add_argument("--ram-gib", type=float, help="installed RAM; defaults to local memory")
@@ -79,9 +86,10 @@ def bundle_source(dest: Path) -> None:
     if not (repo / "mindseed.py").is_file():
         raise ValueError("use the source checkout to create a USB pack")
     paths = ["mindseed.py", "LICENSE", "NOTICE", "README.md", "pyproject.toml", "uv.lock"]
-    paths += ["docs/" + name + ".md" for name in ("education", "pilot", "leases", "sizing")]
+    paths += ["docs/" + name + ".md" for name in ("education", "pilot", "leases", "sizing", "slot")]
     paths += ["src/mindseed/" + p + ".py"
-              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing")]
+              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing",
+                        "attest", "dataset", "slot", "tunnel", "hosted")]
     hashes = []
     for name in paths:
         data = pack.limited(repo / name, 8 * 1024 * 1024)
@@ -108,6 +116,10 @@ def resolve_base(args):
 
 
 def execute(a):
+    if a.command == "hosted":
+        from . import hosted
+
+        return hosted.submit(a.paths, a.piece, a.key_file, education=a.education)
     if a.command == "size":
         ram = a.ram_gib if a.ram_gib is not None else sizing.physical_gib()
         return sizing.estimate(ram, a.available_gib, tokens=a.tokens, seconds=a.seconds,

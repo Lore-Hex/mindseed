@@ -21,7 +21,7 @@ CHUNK = 64 * 1024 * 1024
 MAX_MANIFEST = 32 * 1024 * 1024
 FORMAT = "mindseed/text-v1"
 HEX = re.compile("[a-f0-9]{64}")
-EXTENSIONS = {".md", ".txt", ".py", ".json"}
+EXTENSIONS = {".md", ".txt", ".py", ".json", ".jsonl"}
 
 
 def canonical(value: object) -> bytes:

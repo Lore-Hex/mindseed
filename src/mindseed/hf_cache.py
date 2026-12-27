@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Operator-only resolver. No networking code in the USB launcher."""
+"""Operator-only resolver. The USB launcher does not fetch Hugging Face data."""
 
 import fcntl
 import hashlib

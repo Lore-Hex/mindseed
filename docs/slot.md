@@ -1,10 +1,135 @@
-# ms-734k: one public-data training slot
+# Mindseed: one on-demand Spot H100
 
-The only accepted job is a fresh 734,272-parameter decoder, 160 AdamW updates,
-81,920 token positions, and Q8_0 export on the tiny public signals exercise.
-It memorizes sample text. It is not a general assistant or a benchmark of
-`ms-124m`. The API does not accept files, prompts, code, URLs, training
-options or pre-existing checkpoints.
+The pilot is for approved, non-sensitive text. A ticket permits **one** VM,
+not unlimited retries. No cloud credentials on the drive. No account signup,
+customer billing, public key issuance or guarantee of Spot availability.
+The [read-only profile endpoint](https://mindseed-api-896357133960.us-east5.run.app/v1/info)
+does not launch anything. The hosted command requires the Internet.
+
+## From a verified USB bundle
+
+Use a trusted Python environment on the computer. Verify the bundle as in the
+README. Do not put the ticket, dependencies, training results or private
+material on the distribution drive. The remote client does not need Torch.
+
+```sh
+export UV_PROJECT_ENVIRONMENT="$HOME/.mindseed/hosted-tools"
+uv sync --locked --python 3.12 --extra slot --no-install-project --no-dev
+PY="$UV_PROJECT_ENVIRONMENT/bin/python"
+KEY="$HOME/.mindseed/spot.key"  # issued separately, owner-only
+"$PY" -I -B mindseed.py hosted --key-file "$KEY" --education
+```
+
+This sends a 32-byte selection **inside** the attested connection. It selects
+ms-24m (23,822,880 parameters), with up to 33,554,432 distinct target positions
+drawn from FineWeb-Edu-Dedup, Cosmopedia v2 and Python-Edu. The 25,600-piece
+vocabulary is fitted on the public mix. No model weights are reused.
+The trainer checks the window and vocabulary digests, loads token IDs onto
+the GPU once, and stops after 2,048 updates or at the first step boundary
+after 90 training seconds. Use `metrics.trained_tokens`, not the maximum,
+for completed work. This is not a full epoch over the 1B parent corpus.
+
+**Alternative, not a second command on the same key**:
+
+```sh
+"$PY" -I -B mindseed.py hosted ./sample.txt --key-file "$KEY" \
+  --piece fineweb-edu-dedup:0:4096 --piece cosmopedia-v2:1:4096 --piece python-edu:2:4096
+```
+
+This trains ms-734k on the supplied text plus those pieces. Give individual
+UTF-8 files, a verified text pack, or a dedicated folder of .txt, .md, .json,
+.jsonl and .py files. Text and code are never executed. Only select files you
+are entitled to use. Local filenames are not sent. Do not select your home
+directory. A piece is `name:zero-based-part-index:UTF-8-byte-limit`. The
+worker validates the selected Merkle manifest and entire chunk, extracts
+the text fields in order, and truncates the selected prefix at a character
+boundary. Up to 16 selections, **4 MiB combined** including local bytes
+and separators. No implicit sampling of oversized local datasets. The text
+pilot uses a fixed public vocabulary with byte fallback. It is intended to
+test the pipeline, not produce a capable assistant. Do not combine these
+inputs with `--education`.
+
+Run either result locally from its printed build ID, with a separately
+installed llama.cpp, without a network connection:
+
+```sh
+"$PY" -I -B mindseed.py run BUILD_ID --llama-dir /absolute/path/to/llama.cpp/tools \
+  --tokens 32 --prompt "The reason is"
+```
+
+The encrypted response is decrypted on the computer. The cached GGUF and
+receipt are **plaintext**, under the user's private `~/.mindseed/cache`.
+Enable disk encryption. Repeating the same command with the same inputs and
+ticket checks the local receipt and file hash before making any network call.
+
+## API contract
+
+- Derive separate lowercase SHA-256 hex values from the issuance seed:
+  `admission:<seed>` and `training:<seed>:<sha256(dataset body)>`. Only the
+  admission value goes to Cloud Run as a Bearer token. Do not put it in a URL.
+- Compare the API image to the launcher's independent pin. POST the 64 ASCII
+  bytes of the SHA-256 hex digest of the training value to `/v1/slots`.
+  The same grant can locate its own booted worker before training. No other
+  user's VM is reused. A durable create-only redemption marker is committed
+  **before** creation. No VM name, address or machine type is client-selected.
+  The response identifies the worker by numeric instance ID.
+- Connect to `/v1/slots/stream` with the same Bearer token via WSS. The
+  first message confirms the instance ID; subsequent binary frames carry
+  TLS records. The client checks fresh signed evidence **inside** this tunnel
+  before sending the training value and data. Cloud Run does not terminate
+  the inner TLS session. See `hosted.py`, `slot.py` and `attest.py`.
+- Local text mode appends canonical JSON piece triples, newline and UTF-8 to
+  the 32-byte recipient key in the training POST. Education mode appends the
+  pinned 32-byte window digest instead. Only use an agreed recipe. The
+  encrypted receipt binds the selection, actual updates and GGUF digest.
+- An invalid credential returns 401. A different active job returns 409.
+  A redeemed ticket without a VM cannot create another. An uncertain
+  allocation, loss of connection, preemption or capacity error needs operator
+  review, not an automatic retry. The six-minute VM deletion limit includes
+  startup, training, export and transfer. Interrupted weights are not stored.
+
+## Direct operator test
+
+The original direct command below still runs the fixed public signals
+exercise (734,272 parameters, 160 updates, 81,920 positions). It is separate
+from ticket redemption and not required for a USB user.
+
+## Reproducing the hosted setup
+
+1. In an isolated project, prepare the three pinned public stores as in
+   [Education 1B](education.md). Review usage rights before staging any
+   corpus. Keep this image private. Do not push these layers to GitHub.
+2. From a trusted checkout installed with the training dependencies, run
+   `python -I scripts/slot_corpus.py STORE bases.tar` and
+   `python -I scripts/slot_mix.py MIX slot-mix`. The first layer contains
+   only the three verified manifests and their zstd chunks under
+   `/opt/mindseed-bases`. Place the latter two files at
+   `/opt/mindseed-mix/{windows.u16,tokenizer.model}`. Construct the
+   private worker using the trainer Dockerfile and those extra layers.
+   Independently verify the manifest digest; update the launcher pins in
+   `hosted.py` and rebuild the USB source checksums for each release.
+3. Deploy `Dockerfile.api` separately with a dedicated keyless identity,
+   private VPC access from an isolated subnet to worker TCP 8443 only,
+   HTTP/1 WebSockets and a 510-second timeout. Change the deployment
+   constants in a fork to match your own service and subnet. The service
+   uses `PROJECT`, `WORKER_IMAGE` (hex digest) and `GRANTS` (colon-delimited
+   admission hashes). Only the broker is public. Do not give USB users
+   cloud permissions, or the broker access to the owner's files.
+4. Issue offline using `python -I scripts/issue_slot.py /private/path/to/key`.
+   This refuses existing files and prints **only** the admission hash.
+   Add that hash to the allowlist. For each grant, limit VM and disk creation
+   to the two exact resource names in `us-east5-a`, each named
+   `mindseed-api-` plus the first 24 hex characters of the hash. Restrict
+   instance get, delete, setMetadata and setServiceAccount to the same
+   worker. Only allow actAs for the slot service account, use of the private
+   worker subnet, and object creation in the private `PROJECT-redeemed`
+   bucket. No object overwrites, deletions or lifecycle expiry for these
+   redemption records. Remove spent grants from IAM and the API when
+   rotating. Do not substitute project-wide compute administration.
+
+The public source archive is not a pre-authorized compute allocation. Never
+include tickets, cloud credentials, datasets licensed separately or generated
+weights. Both Spot capacity and the single active API instance can be busy.
 
 ## No-cost rehearsal
 
@@ -96,8 +221,8 @@ For an already running, unused worker with a loopback tunnel and matching key:
    include production Confidential Space, STABLE support, secure boot, TDX,
    debug disabled, SPT, ON and exactly one GCP_NVIDIA_H100. The only API key
    value configured on the VM is its SHA-256 digest.
-3. Only on the same TLS 1.3 connection does the client POST the same binary
-   body to `/v1/train` with Bearer authorization. The server admits one job
+3. Only on the same TLS 1.3 connection does the client POST the recipient key
+   and optional dataset body to `/v1/train` with Bearer authorization. The server admits one job
    and checks the pinned dataset and visible GPU. An isolated child has 180
    seconds to train from scratch and write the GGUF into memory-backed scratch.
 4. The response is a libsodium sealed box to the client's public key containing
