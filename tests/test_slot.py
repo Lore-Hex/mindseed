@@ -72,7 +72,7 @@ def test_launch_is_private_and_bounded():
     assert KEY not in str(args)
     assert {"--provisioning-model=SPOT", "--confidential-compute-type=TDX",
             "--machine-type=a3-highgpu-1g", "--no-address", "--shielded-secure-boot",
-            "--max-run-duration=15m", "--instance-termination-action=DELETE"} <= set(args)
+            "--max-run-duration=10m", "--instance-termination-action=DELETE"} <= set(args)
     assert "tee-install-gpu-driver=true" in str(args)
     assert "@sha256:" + PINS["image"] in str(args)
 
@@ -137,6 +137,11 @@ def test_attested_protocol_on_loopback(tmp_path, signed, monkeypatch):
         try:
             await web.TCPSite(runner, "127.0.0.1", 0, ssl_context=ctx).start()
             port = runner.addresses[0][1]
+            monkeypatch.setattr(attest, "issue", lambda n: signed(
+                n, "submods.nvidia_gpu.cc_mode", "DEVTOOLS"))
+            with pytest.raises(ValueError, match="attestation failed: gpu-cc-on"):
+                await asyncio.to_thread(slot.request, port, KEY, pins=PINS)
+            monkeypatch.setattr(attest, "issue", signed)
             with pytest.raises(ValueError, match="wrong image"):
                 await asyncio.to_thread(slot.request, port, KEY, pins={**PINS, "image": "1"*64})
             with pytest.raises(ValueError, match="evidence"):

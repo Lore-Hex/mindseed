@@ -6,6 +6,7 @@ import http.client
 import json
 import math
 import os
+import re
 import secrets
 import ssl
 import sys
@@ -63,6 +64,9 @@ def post(conn, path, public, limit, key=None):
     conn.request("POST", path, public, headers)
     response = conn.getresponse()
     body = response.read(limit + 1)
+    if (path == "/v1/attest" and response.status == 503
+            and re.fullmatch(rb"[a-zA-Z0-9-]{1,64}", body)):
+        raise ValueError("attestation failed: " + body.decode("ascii"))
     if response.status != 200 or not 1 <= len(body) <= limit:
         raise ValueError(f"{path}: HTTP {response.status}, no usable result")
     return body
@@ -80,7 +84,7 @@ def request(port, key, *, pins=None, local_leaf=None):
     ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
-    conn = http.client.HTTPSConnection("127.0.0.1", port, context=ctx, timeout=30)
+    conn = http.client.HTTPSConnection("127.0.0.1", port, context=ctx, timeout=55)
     conn.auto_open = False
     try:
         conn.connect()

@@ -105,8 +105,12 @@ def application(key_hash, leaf, scratch, base, device, finished):
             try:
                 token = await asyncio.to_thread(attest.issue, nonce)
                 await asyncio.to_thread(attest.verified_claims, token, nonce)
+            except attest.GateError as exc:
+                raise web.HTTPServiceUnavailable(text=str(exc)) from None
+            except TimeoutError:
+                raise web.HTTPServiceUnavailable(text="launcher-timeout") from None
             except (OSError, ValueError, jwt.PyJWTError):
-                raise web.HTTPServiceUnavailable() from None
+                raise web.HTTPServiceUnavailable(text="launcher-io") from None
             challenge = (req.transport, public, time.monotonic() + 90)
         return web.Response(body=token.encode(), content_type="application/jwt")
 

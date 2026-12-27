@@ -69,7 +69,7 @@ set a one-use API key privately (never put it in shell history or a URL):
 
 This provisions **one billable Spot VM**, waits for the private TLS listener
 through IAP, submits exactly one authenticated request and attempts deletion
-on exit. The maximum VM runtime is 15 minutes, with DELETE and boot-disk
+on exit. The maximum VM runtime is 10 minutes, with DELETE and boot-disk
 auto-deletion. That is a runtime limit, not a dollar cap. Cold boot, image
 pulls, storage and networking can cost extra. There is no automatic retry of
 the training POST, another zone or on-demand fallback. For a creation timeout

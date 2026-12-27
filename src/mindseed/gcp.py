@@ -10,6 +10,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 
 from . import pack, slot
@@ -33,7 +34,7 @@ def launch_args(project, zone, digest, name, key_hash):
         "--confidential-compute-type=TDX", "--maintenance-policy=TERMINATE",
         "--shielded-secure-boot", "--image-project=confidential-space-images",
         "--image-family=confidential-space", "--no-restart-on-failure",
-        "--max-run-duration=15m", "--instance-termination-action=DELETE",
+        "--max-run-duration=10m", "--instance-termination-action=DELETE",
         "--boot-disk-auto-delete", "--boot-disk-size=50GB", "--no-address",
         "--subnet=mindseed-slot", "--scopes=cloud-platform",
         f"--service-account=mindseed-slot@{project}.iam.gserviceaccount.com",
@@ -47,7 +48,13 @@ def wait_for_worker(tunnel, port, deadline):
     ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
+    last_update = 0
     while time.monotonic() < deadline:
+        now = time.monotonic()
+        if now - last_update >= 30:
+            print(f"Waiting for private TLS listener ({int(deadline - now)}s left)",
+                  file=sys.stderr, flush=True)
+            last_update = now
         if tunnel.poll() is not None:
             raise RuntimeError("IAP tunnel stopped")
         try:
@@ -84,19 +91,29 @@ def once(args):
         command = ["gcloud", "compute", "start-iap-tunnel", name, "8443",
                    f"--local-host-port=127.0.0.1:{args.port}", "--iap-tunnel-disable-connection-check",
                    *flags]
-        tunnel = subprocess.Popen(command)
-        try:
-            wait_for_worker(tunnel, args.port, started + 600)
-            result = slot.request(args.port, key, pins=pins)
-            result["provision_through_download_seconds"] = round(time.monotonic() - started, 3)
-            return result
-        finally:
-            tunnel.terminate()
+        # IAP emits a traceback for every probe before the guest starts
+        # listening. Keep a private diagnostic tail, not a blocking PIPE.
+        with tempfile.TemporaryFile() as errors:
+            tunnel = subprocess.Popen(command, stderr=errors)
             try:
-                tunnel.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                tunnel.kill()
-                tunnel.wait()
+                wait_for_worker(tunnel, args.port, started + 360)
+                ready = round(time.monotonic() - started, 3)
+                print(f"Listener ready after {ready}s; checking attestation.",
+                      file=sys.stderr, flush=True)
+                result = slot.request(args.port, key, pins=pins)
+                result["provision_to_tls_seconds"] = ready
+                result["provision_through_download_seconds"] = round(time.monotonic() - started, 3)
+                return result
+            finally:
+                tunnel.terminate()
+                try:
+                    tunnel.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    tunnel.kill()
+                    tunnel.wait()
+                if sys.exc_info()[0] is not None:
+                    errors.seek(max(0, errors.tell() - 1200))
+                    print(errors.read().decode(errors="replace"), file=sys.stderr)
     finally:
         subprocess.run(["gcloud", "compute", "instances", "delete", name, *flags],
                        check=True, timeout=180)
