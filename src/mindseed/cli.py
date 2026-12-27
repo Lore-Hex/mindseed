@@ -156,10 +156,13 @@ def verify_usb(folder: Path, root: str, sums: str):
 
 def resolve_base(args):
     if getattr(args, "mix", False):
-        if args.store or args.delta or args.profile != "ms-124m" or args.accum != 1:
-            raise ValueError("--mix needs a local folder, --profile ms-124m, no delta and accum=1")
+        if args.store or args.delta or args.profile not in ("ms-50m", "ms-124m") or args.accum != 1:
+            raise ValueError("--mix needs a local folder, ms-50m or ms-124m, no delta and accum=1")
         folder = Path(args.base)
-        return folder, mix.load(folder, args.expect_root)
+        manifest = mix.load(folder, args.expect_root)
+        if (args.profile == "ms-50m") != ("heldout_sha256" in manifest):
+            raise ValueError("use the mix prepared for the selected profile")
+        return folder, manifest
     if args.store and args.command != "warm":
         if not pack.HEX.fullmatch(args.base):
             raise ValueError("pass a root instead of a folder with --store")

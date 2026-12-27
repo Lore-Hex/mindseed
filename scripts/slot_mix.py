@@ -47,11 +47,12 @@ def prepare_eval(shards, vocab, dest):
         return cache.shard(name, sources, shards, offline=True)
 
     path = dest / "heldout.u16"
-    with path.open("xb") as out:
-        for name in cache.NAMES:
-            rows = (cache.python_rows(read, sources["shards"]) if name == "python-edu"
-                    else cache.prose(read(name)))
-            out.writelines(heldout(rows, tok))
+    bank = bytearray()
+    for name in cache.NAMES:
+        rows = (cache.python_rows(read, sources["shards"]) if name == "python-edu"
+                else cache.prose(read(name)))
+        bank.extend(b"".join(heldout(rows, tok)))
+    pack.atomic(path, bytes(bank))
     print("heldout", local.file_hash(path))
 
 

@@ -4,7 +4,8 @@ This is a recipe and pinned manifest, not an archive of third-party data.
 It uses parts of the three named [SmolLM corpus](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus)
 subsets. We renormalized 70:15:8 to 100% and rounded to 1,024-token windows.
 This is not a reproduction of SmolLM pretraining. We count prediction targets,
-including document boundary tokens, with a newly fitted 25,600-entry BPE.
+including document boundary tokens, with a newly fitted 25,600-entry BPE
+(8,192 for ms-50m). Equal target counts do not mean identical documents.
 
 | Source | Retained records | Prediction targets |
 | --- | ---: | ---: |
@@ -85,6 +86,49 @@ The input is deterministically shuffled by context, not by individual token.
 One extra input ID per stream allows shifting all labels without crossing a
 source boundary. The final partial window masks padding in the loss. No
 target position is reused. This fixed benchmark does not mix personal data.
+
+## ms-50m: public benchmark
+
+Using the same verified STORE and SHARDS as above, prepare a separate cache.
+The new root binds the smaller tokenizer and a bank of 24,576 held-out targets.
+
+```sh
+SMALL="$HOME/.mindseed/ms-50m-1b"
+"$PY" -I -B scripts/prepare_mix.py --store "$STORE" --output "$SMALL" --shards "$SHARDS" --profile ms-50m
+PIN=b2497b7b5c2e8f584349a459ef0cf677930482834df9a113781ef25e5749c13c
+"$PY" -I -B mindseed.py plan "$SMALL" --mix --profile ms-50m --expect-root "$PIN" --device cuda --batch 128 --steps 7630
+"$PY" -I -B scripts/bench_50m.py .local/sample50 --prepare-from "$SMALL"
+"$PY" -I -B scripts/bench_50m.py .local/sample50 --expect-sample c624b2b3d18c7e0c900783ff2f99777a798ecd6fd90148e6b83bddf258336268
+```
+
+The last two commands stage and time a Mac Metal sample, not a complete run.
+For a 500M **throughput sample only**, use `--profile ms-500m` on both commands,
+a fresh destination, `--prepare-from "$MIX"` and `--bank` pointing at the ms-124m
+slot cache containing heldout.u16 for preparation. The expected sample digest is
+`616bd37528998a9d65881ff8977117fadc746af99e5ead2a206cb7e4409fe017`.
+Do not loop the 1B cache and count it as four billion distinct targets.
+
+### Eight-device benchmark (experimental)
+
+Operator-only, single Linux node. This is **not** a lease, verifier or private
+upload path. No access keys needed. Only use in an independently verified
+environment with an owner-approved time and budget limit. No rented GPU run
+has been validated. Build offline on a CPU machine with the pinned compiler;
+keep the generated cubins local to the worker build. No binary goes on the USB.
+
+```sh
+docker buildx build --platform linux/amd64 --output=type=local,dest=.local/kernels kernels
+"$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$SMALL" .local/kernels --steps 16
+```
+
+The script checks pinned SM90/100/103 code against PyTorch before optimizer
+updates. Only the fused BF16 cross-entropy and gradient are custom precompiled
+CUDA. The rest uses PyTorch, graph replay, fused AdamW and NCCL. All ranks
+mask tail padding; gradient sums are normalized by actual global target count.
+Omit `--steps 16` for all 7,630 steps, including the 51,712-target last step.
+Rank zero scores the held-out bank and exports Q8 to anonymous memory, closing
+it without returning weights. Worker time excludes rental startup, attestation,
+Python startup and delivery. This benchmark does not enable a new hosted tier.
 
 ## Observed on M4 Max
 

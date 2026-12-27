@@ -25,7 +25,8 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 ## Other experiments
 
 - [Start one on-demand Spot H100 job from a USB drive](docs/slot.md)
-- [Build the one-billion-target training mix and try ms-124m](docs/education.md)
+- [Build the one-billion-target training mix for ms-50m or ms-124m](docs/education.md)
+- [Compare local training and eight-GPU confidential capacity](docs/sizing.md#eight-gpu-comparison)
 - [Size a laptop and estimate training cost](docs/sizing.md)
 - [Operator-only one-hour confidential VM broker](docs/leases.md)
 - [Original single-source Mac benchmark](docs/pilot.md)
@@ -191,8 +192,10 @@ This is a local cache-host implementation, not a deployed network service.
   layout, not Qwen parameters. Export and quantization happen on the Mac.
   The demo uses 734,272 parameters, 160 updates and 81,920 token positions
   sampled repeatedly from a tiny input. The `ms-124m` preset has completed a
-  one-million-token Apple Metal run. Both large presets require explicit steps;
-  the full billion-token schedule and the `ms-500m` preset remain untested.
+  one-million-token Apple Metal run. The `ms-50m` and `ms-500m` presets have
+  completed short Metal benchmarks through Q8 export. The 50M sample loaded
+  offline but repeated a single word after only 16 steps. The billion-target
+  schedule has been checked for coverage, not trained to completion.
 
 ## Scope and next gates
 

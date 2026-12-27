@@ -120,17 +120,17 @@ def education(folder, device, *, large=False):
     return tok, ((batch[:, :-1], batch[:, 1:]) for batch in data)
 
 
-def evaluation_bank(folder, device):
+def evaluation_bank(folder, device, *, digest=None, vocab_size=25600):
     import numpy as np
 
     from . import dataset, pack
 
     shape = (len(dataset.SOURCES), dataset.EVAL_ROWS, dataset.CONTEXT + 1)
     blob = pack.limited(folder / "heldout.u16", math.prod(shape) * 2)
-    if pack.digest(blob) != dataset.HELDOUT:
+    if pack.digest(blob) != (digest or dataset.HELDOUT):
         raise ValueError("held-out cache integrity failure")
     ids = np.frombuffer(blob, dtype="<u2").reshape(shape)
-    if ids.max() >= 25600:
+    if ids.max() >= vocab_size:
         raise ValueError("held-out vocabulary mismatch")
     data = torch.from_numpy(ids.astype(np.int64)).to(device)
     return dict(zip(dataset.SOURCES, data, strict=True))
@@ -278,11 +278,21 @@ def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
         tok = spm.SentencePieceProcessor(model_proto=mix.verify(*base))
         if len(tok) != recipe["dims"][4]:
             raise ValueError("unexpected mix vocabulary")
+        if recipe["profile"] == "ms-50m":
+            bank = evaluation_bank(base[0], device, digest=base[1]["heldout_sha256"],
+                                   vocab_size=len(tok))
         feed = mixed_batches(recipe, *base)
     else:
         tok = tokenizer(tokenizer_base or base, recipe["dims"][4])
         feed = batches(recipe, base, delta, tok)
+    return fit(recipe, path, direct_q8, started, tok, bank, feed)
+
+
+def fit(recipe, path, direct_q8, started, tok, bank, feed):
     tokenizer_seconds = time.monotonic() - started
+    device = recipe["device"]
+    large = recipe["recipe"] == "ms-124m-education-v1"
+    timed = large or recipe["recipe"] == "ms-24m-education-v1"
     model = Decoder(recipe["dims"], len(tok)).to(device)
     count = sum(p.numel() for p in model.parameters())
     print(f"{count:,} parameters; {len(tok):,} tokens in vocabulary; {device}", file=sys.stderr)

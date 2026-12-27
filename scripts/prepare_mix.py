@@ -26,7 +26,7 @@ def documents(store, root):
             yield [json.loads(line)["text"] for line in block.split(b"\n") if line]
 
 
-def fit(recipe, store):
+def fit(recipe, store, vocab_size=25600):
     def samples():
         for name, root in recipe["roots"].items():
             left = round(8_000_000 * recipe["targets"][name] / sum(recipe["targets"].values()))
@@ -45,7 +45,7 @@ def fit(recipe, store):
         sentence_iterator=samples(), model_writer=buf, model_type="bpe",
         normalization_rule_name="identity", remove_extra_whitespaces=False,
         byte_fallback=True, character_coverage=0.9995, hard_vocab_limit=True,
-        max_sentence_length=32768, vocab_size=25600, num_threads=1,
+        max_sentence_length=32768, vocab_size=vocab_size, num_threads=1,
         shuffle_input_sentence=False, minloglevel=2,
     )
     return buf.getvalue()
@@ -78,14 +78,21 @@ def main():
     p.add_argument("--store", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--threads", type=int, default=10)
+    p.add_argument("--profile", choices=("ms-124m", "ms-50m"), default="ms-124m")
+    p.add_argument("--shards", type=Path, help="Local pinned parquet directory for 50M validation")
     args = p.parse_args()
+    small = args.profile == "ms-50m"
+    if small != bool(args.shards):
+        p.error("use --shards only and always with --profile ms-50m")
     recipe = json.loads((REPO / "data/mix.json").read_bytes())
     if sum(recipe["targets"].values()) != 1_000_000_000:
         raise ValueError("incorrect target budget")
     dest = args.output
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
     print("Fitting public tokenizer", flush=True)
-    model = fit(recipe, args.store)
+    model = fit(recipe, args.store, 8192 if small else 25600)
+    if (dest / "tokenizer.model").exists() and local.file_hash(dest / "tokenizer.model") != pack.digest(model):
+        raise ValueError("refusing to overwrite another tokenizer; use a separate output directory")
     tok = spm.SentencePieceProcessor(model_proto=model)
     pack.atomic(dest / "tokenizer.model", model)
     recipe["vocab_sha256"] = pack.digest(model)
@@ -105,6 +112,12 @@ def main():
         tmp.replace(path)
         pack.atomic(receipt, pack.canonical({"id": ident, "sha256": checksum}))
         recipe["sha256"][name] = checksum
+    if small:
+        sys.path.insert(0, str(REPO / "scripts"))
+        from slot_mix import prepare_eval
+
+        prepare_eval(args.shards, model, dest)
+        recipe["heldout_sha256"] = local.file_hash(dest / "heldout.u16")
     recipe["root"] = pack.digest(pack.canonical(recipe))
     pack.atomic(dest / "mix.json", pack.canonical(recipe))
     print(json.dumps(recipe, indent=2))

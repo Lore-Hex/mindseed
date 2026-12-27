@@ -755,6 +755,7 @@ train = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "numpy" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -775,6 +776,7 @@ provides-extras = ["train", "curate", "slot"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "numpy", specifier = ">=2,<3" },
     { name = "pytest", specifier = ">=8,<10" },
     { name = "ruff", specifier = ">=0.10" },
 ]

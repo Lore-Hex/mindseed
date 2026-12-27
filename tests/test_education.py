@@ -27,6 +27,70 @@ def test_budget_plan(tmp_path):
     with pytest.raises(ValueError, match="token cache"):
         mix.verify(tmp_path, spec)
 
+    spec.pop("root")
+    spec["heldout_sha256"] = "1" * 64
+    spec["root"] = pack.digest(pack.canonical(spec))
+    (tmp_path / "mix.json").write_bytes(pack.canonical(spec))
+    with pytest.raises(ValueError, match="selected profile"):
+        cli.execute(cli.parser().parse_args([*args, "1"]))
+    args[4] = "ms-50m"
+    plan = cli.execute(cli.parser().parse_args([*args, "7630", "--batch", "128"]))["plan"]
+    assert plan["tokens"] == 1_000_000_000 and plan["dims"][4] == 8192
+
+
+def test_rank_partition_matches_single_worker(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    targets = {"a": 65, "b": 10}
+    streams = {"a": np.arange(66, dtype="<u2"), "b": np.arange(70, 81, dtype="<u2")}
+    m = {"targets": targets, "sha256": {n: pack.digest(s.tobytes()) for n, s in streams.items()}}
+    for name, ids in streams.items():
+        ids.tofile(tmp_path / (name + ".u16"))
+    parts = [gpu.stage(tmp_path, m, i, 2, rows=2, length=4) for i in range(8)]
+    rows, valid = (np.concatenate(x, axis=1) for x in zip(*parts, strict=True))
+    assert valid.sum() == sum(targets.values())
+    assert not valid[-1, -1]
+    for i, (reference, counts) in enumerate(mix.batches(streams, targets, 16, 4, 42)):
+        assert valid[i, :len(counts)].tolist() == counts
+        for j, n in enumerate(counts):
+            np.testing.assert_array_equal(rows[i, j, :n+1], reference[j, :n+1])
+    (tmp_path / "a.u16").write_bytes(bytes(132))
+    with pytest.raises(ValueError, match="invalid training stream"):
+        gpu.stage(tmp_path, m, 0, 2, rows=2, length=4)
+
+
+def test_precompiled_kernel_rejects_substitution(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    (tmp_path / "loss-sm103.cubin").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="digest"):
+        gpu.kernel_bytes(tmp_path, (10, 3))
+    with pytest.raises(ValueError, match="precompiled"):
+        gpu.kernel_bytes(tmp_path, (8, 0))
+
+
+def test_confidential_offers_are_region_specific(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import cc_prices
+
+    sku = "8B300.240V.CC.AMD"
+    row = {"instance_type": sku, "currency": "usd", "spot_price": "1",
+           "location_prices": [{"location_code": "A", "spot_price": "49.45"},
+                               {"location_code": "B", "spot_price": "46.48"}]}
+    a, b = cc_prices.verda([row, {**row, "instance_type": "8B300.240V"}],
+                           [{"location_code": "A", "availabilities": [sku]}])
+    assert a["stock"] and not b["stock"] and a["usd_hour"] == 49.45
+    quote = cc_prices.scenario(a, "ms-500m", 4_000_000_000, 0.35, 0)
+    assert quote["five_min_required_mfu"] > 2
+    assert quote["estimated_usd"] == pytest.approx(26.255, abs=0.001)
+    tier = {"kind": "gpu", "gpuCount": 8, "tee": "Intel TDX", "resourceName": "b200-xlarge",
+            "gpuType": "B200", "available": 0, "gpuAttestation": False, "pricePerHour": 126}
+    offer, = cc_prices.voltage({"tiers": [tier, {**tier, "gpuCount": 1}]})
+    assert not offer["stock"] and not offer["vendor_gpu_evidence"]
+
 
 def test_shifted_windows_once_with_tail():
     np = pytest.importorskip("numpy")

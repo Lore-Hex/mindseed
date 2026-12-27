@@ -20,10 +20,50 @@ For 30B total, 3B active at 4-bit, the estimate is 19.25 GiB at 1K context
 and 22.16 GiB at 32K. The policy rejects the former on a 24 GiB device.
 The bandwidth result is a best-case upper bound, not a speed prediction.
 
-Only the 124M and 500M dense profiles have large-model trainer code. The 1B
-mix is tested with 124M only. Sparse entries are estimates, not implemented
+The dense 50M, 124M and 500M profiles have local trainer code. The 1B
+mix supports 50M and 124M. Sparse entries are estimates, not implemented
 expert routing, checkpoints, training or GGUF export. No upstream weights
 are downloaded or cached on a server.
+
+## Eight-GPU comparison
+
+In a trusted local checkout, query fresh listed prices and stock. Supply the
+two Verda variables `VERDA_CLOUD_API_ID` and `VERDA_CLOUD_API_SECRET` or the
+VoltageGPU pod key `VOLT_API_KEY` in the corresponding process environment.
+Never put a key in an argument, dataset, image or USB bundle.
+
+```sh
+python3 -I -B scripts/cc_prices.py verda --profile ms-500m --mfu 0.35
+python3 -I -B scripts/cc_prices.py voltage --profile ms-50m --mfu 0.35
+```
+
+Estimates default to 4B and 1B targets respectively. Inputs use dense BF16
+peak from [HGX](https://www.nvidia.com/en-us/data-center/hgx/) and
+[H100 SXM](https://www.nvidia.com/en-us/data-center/h100/), not sparse or
+inference figures. MFU is assumed model FLOP utilization, not a measurement.
+501,738,496 parameters x 4B targets x 6 / 300 seconds needs 40.14 PFLOP/s.
+One eight-B200 or eight-B300 node peaks at 18 dense BF16 PFLOP/s. Faster
+kernels cannot close this gap. The 4B recipe is a sizing scenario only.
+
+Stock is not a reservation, a spot guarantee, proof of quota, or attestation.
+Prices exclude storage, taxes, minimum charges, preemptions and nontraining
+time unless budgeted. [Verda](https://api.verda.com/v1/docs) requires a
+ten-minute minimum for the hourly spot price cap. [VoltageGPU](https://docs.voltagegpu.com/api-reference)
+precharges an hour and refunds unused time on release. Verify the CPU,
+measured workload, all GPUs, interconnect and client channel before using
+a new host. The hosted client's existing GCP verification does not cover them.
+
+Local short runs with PyTorch 2.16.0, MPS and the [same benchmark](education.md#ms-50m-public-benchmark)
+per profile: 16 updates x 8 x 1,024 targets; first four excluded from steady
+rate. Seconds include evaluation and Q8 export, not data preparation or import.
+
+| Profile | M4 Max steady targets/s | M5 Ultra steady targets/s | Seconds, M4 / M5 |
+| --- | ---: | ---: | ---: |
+| ms-50m (median of three) | 9,459 | 60,196 | 22.03 / 5.15 |
+| ms-500m (single run) | 1,402 | 11,059 | 169.04 / 18.86 |
+
+Shared machines, not controlled hardware benchmarks. The laptop varied
+substantially. Neither run measures convergence or a complete pretrain.
 
 ## Time and price checks
 
