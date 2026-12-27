@@ -33,9 +33,11 @@ def test_budget_plan(tmp_path):
     (tmp_path / "mix.json").write_bytes(pack.canonical(spec))
     with pytest.raises(ValueError, match="selected profile"):
         cli.execute(cli.parser().parse_args([*args, "1"]))
-    args[4] = "ms-50m"
-    plan = cli.execute(cli.parser().parse_args([*args, "7630", "--batch", "128"]))["plan"]
-    assert plan["tokens"] == 1_000_000_000 and plan["dims"][4] == 8192
+    for profile, width in (("ms-50m", 512), ("ms-100m", 768)):
+        args[4] = profile
+        plan = cli.execute(cli.parser().parse_args([*args, "7630", "--batch", "128"]))["plan"]
+        assert plan["tokens"] == 1_000_000_000 and plan["dims"][4] == 8192
+        assert plan["dims"][0] == width
 
 
 def test_rank_partition_matches_single_worker(tmp_path, monkeypatch):

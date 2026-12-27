@@ -5,7 +5,7 @@ It uses parts of the three named [SmolLM corpus](https://huggingface.co/datasets
 subsets. We renormalized 70:15:8 to 100% and rounded to 1,024-token windows.
 This is not a reproduction of SmolLM pretraining. We count prediction targets,
 including document boundary tokens, with a newly fitted 25,600-entry BPE
-(8,192 for ms-50m). Equal target counts do not mean identical documents.
+(8,192 for ms-50m and ms-100m). Equal target counts do not mean identical documents.
 
 | Source | Retained records | Prediction targets |
 | --- | ---: | ---: |
@@ -87,7 +87,7 @@ One extra input ID per stream allows shifting all labels without crossing a
 source boundary. The final partial window masks padding in the loss. No
 target position is reused. This fixed benchmark does not mix personal data.
 
-## ms-50m: public benchmark
+## ms-50m and ms-100m: public benchmark
 
 Using the same verified STORE and SHARDS as above, prepare a separate cache.
 The new root binds the smaller tokenizer and a bank of 24,576 held-out targets.
@@ -102,6 +102,15 @@ PIN=b2497b7b5c2e8f584349a459ef0cf677930482834df9a113781ef25e5749c13c
 ```
 
 The last two commands stage and time a Mac Metal sample, not a complete run.
+For the paired 99,307,776-parameter run, reuse the same cache, root and
+sample. Pass `--profile ms-100m` instead of `--profile ms-50m` to the planner
+and add `--profile ms-100m` to the sample benchmark. One billion targets
+gives 20.29 per parameter at 49,297,408 parameters and 10.07 at 99,307,776.
+This is a fixed-data comparison, not a claim of optimality.
+To check that the temporary Q8 model loads and sample two short completions,
+add `--probe-llama-dir "$MINDSEED_LLAMA_DIR"` to the sample benchmark.
+This runs offline after timing and the temporary model is removed on exit.
+
 For a 500M **throughput sample only**, use `--profile ms-500m` on both commands,
 a fresh destination, `--prepare-from "$MIX"` and `--bank` pointing at the ms-124m
 slot cache containing heldout.u16 for preparation. The expected sample digest is
@@ -126,11 +135,24 @@ updates. Only the fused BF16 cross-entropy and gradient are custom precompiled
 CUDA. The rest uses PyTorch, graph replay, fused AdamW and NCCL. All ranks
 mask tail padding; gradient sums are normalized by actual global target count.
 Omit `--steps 16` for all 7,630 steps, including the 51,712-target last step.
+Use `--profile ms-50m` (default) and `--profile ms-100m` in separate runs.
 Rank zero scores the held-out bank and exports Q8 to anonymous memory, closing
 it without returning weights. Worker time excludes rental startup, attestation,
 Python startup and delivery. This benchmark does not enable a new hosted tier.
 
 ## Observed on M4 Max
+
+Matched short samples, seed 42, 16 updates of 8 x 1,024 targets each, Q8_0.
+Times include evaluation and export but exclude offline llama.cpp probing.
+Loss is mean held-out negative log likelihood in nats per target (lower is better).
+
+| Profile | Seconds | FineWeb-Edu | Cosmopedia | Python-Edu | Greedy English / Python continuation |
+| --- | ---: | ---: | ---: | ---: | --- |
+| ms-50m | 9.41 | 7.552 | 7.835 | 6.653 | repeated 'the' / repeated 'the' |
+| ms-100m | 16.46 | 7.494 | 7.837 | 6.541 | commas / spaces |
+
+Each sample used just 131,072 targets. Neither produced a useful answer.
+These are local pipeline checks, not billion-target results or GPU estimates.
 
 With the three readable bases cached (5,627,803,630 raw bytes, 1,920,424,794
 compressed bytes), preparing the local token cache took 140.51 s. Rechecking

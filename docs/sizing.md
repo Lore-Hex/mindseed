@@ -52,8 +52,9 @@ ten-minute minimum for the hourly spot price cap. [VoltageGPU](https://docs.volt
 precharges an hour and refunds unused time on release. Verify the CPU,
 measured workload, all GPUs, interconnect and client channel before using
 a new host. The hosted client's existing GCP verification does not cover them.
+See the [Verda evidence preflight and remaining gates](verda.md).
 
-Local short runs with PyTorch 2.16.0, MPS and the [same benchmark](education.md#ms-50m-public-benchmark)
+Local short runs with PyTorch 2.16.0, MPS and the [same benchmark](education.md#ms-50m-and-ms-100m-public-benchmark)
 per profile: 16 updates x 8 x 1,024 targets; first four excluded from steady
 rate. Seconds include evaluation and Q8 export, not data preparation or import.
 

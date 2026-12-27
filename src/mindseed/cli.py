@@ -26,7 +26,7 @@ def parser():
     hosted.add_argument("--key-file", type=Path, help="local single-use ticket, required to train")
     hosted.add_argument("--dry-run", action="store_true", help="offline preview, never redeem")
     hosted.add_argument("--check-api", action="store_true",
-                        help="with --dry-run, GET only the public worker profile")
+                        help="with --dry-run, attest the dispatcher and check the worker profile")
 
     cache = cmds.add_parser("cache", help="inspect locally cached models offline")
     actions = cache.add_subparsers(dest="action", required=True)
@@ -156,11 +156,12 @@ def verify_usb(folder: Path, root: str, sums: str):
 
 def resolve_base(args):
     if getattr(args, "mix", False):
-        if args.store or args.delta or args.profile not in ("ms-50m", "ms-124m") or args.accum != 1:
-            raise ValueError("--mix needs a local folder, ms-50m or ms-124m, no delta and accum=1")
+        if (args.store or args.delta or args.accum != 1
+                or args.profile not in ("ms-50m", "ms-100m", "ms-124m")):
+            raise ValueError("--mix needs a local folder, ms-50m, ms-100m or ms-124m, no delta and accum=1")
         folder = Path(args.base)
         manifest = mix.load(folder, args.expect_root)
-        if (args.profile == "ms-50m") != ("heldout_sha256" in manifest):
+        if (args.profile != "ms-124m") != ("heldout_sha256" in manifest):
             raise ValueError("use the mix prepared for the selected profile")
         return folder, manifest
     if args.store and args.command != "warm":

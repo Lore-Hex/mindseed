@@ -9,6 +9,7 @@ import sys
 # Larger candidates are design envelopes, not imported architectures or weights.
 SHAPES = (
     ("ms-50m", 49.297408, 49.297408, 512, 12, True),
+    ("ms-100m", 99.307776, 99.307776, 768, 12, True),
     ("ms-124m", 124.276992, 124.276992, 768, 12, True),
     ("ms-500m", 501.738496, 501.738496, 1280, 22, True),
     ("1b", 1000, 1000, 512, 24, False),

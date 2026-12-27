@@ -84,7 +84,7 @@ def scenario(offer, profile, tokens, mfu, overhead):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("provider", choices=("voltage", "verda"))
-    p.add_argument("--profile", choices=("ms-50m", "ms-500m"), default="ms-500m")
+    p.add_argument("--profile", choices=("ms-50m", "ms-100m", "ms-500m"), default="ms-500m")
     p.add_argument("--tokens", type=int)
     p.add_argument("--mfu", type=float, default=0.35, help="assumed fraction of dense peak")
     p.add_argument("--overhead", type=float, default=0, help="assumed billed nontraining seconds")

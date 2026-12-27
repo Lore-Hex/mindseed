@@ -78,12 +78,12 @@ def main():
     p.add_argument("--store", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--threads", type=int, default=10)
-    p.add_argument("--profile", choices=("ms-124m", "ms-50m"), default="ms-124m")
-    p.add_argument("--shards", type=Path, help="Local pinned parquet directory for 50M validation")
+    p.add_argument("--profile", choices=("ms-124m", "ms-50m", "ms-100m"), default="ms-124m")
+    p.add_argument("--shards", type=Path, help="Local pinned parquet directory for 50M/100M validation")
     args = p.parse_args()
-    small = args.profile == "ms-50m"
+    small = args.profile in ("ms-50m", "ms-100m")
     if small != bool(args.shards):
-        p.error("use --shards only and always with --profile ms-50m")
+        p.error("use --shards only and always with --profile ms-50m or ms-100m")
     recipe = json.loads((REPO / "data/mix.json").read_bytes())
     if sum(recipe["targets"].values()) != 1_000_000_000:
         raise ValueError("incorrect target budget")

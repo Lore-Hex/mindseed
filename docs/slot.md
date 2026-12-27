@@ -3,8 +3,14 @@
 The pilot is for approved, non-sensitive text. A ticket permits **one** VM,
 not unlimited retries. No cloud credentials on the drive. No account signup,
 customer billing, public key issuance or guarantee of Spot availability.
-The [read-only profile endpoint](https://mindseed-api-896357133960.us-east5.run.app/v1/info)
-does not launch anything. The hosted command requires the Internet.
+The dispatcher is private. For online commands an authorized operator must
+keep the following tunnel open in a separate terminal on the client computer.
+Do not share operator credentials. An offline preview needs no tunnel.
+
+```sh
+gcloud compute start-iap-tunnel mindseed-dispatch-01 8443 \
+  --local-host-port=127.0.0.1:18443 --zone=us-east5-b --project=mindseed-cc-20261227
+```
 
 ## From a verified USB bundle
 
@@ -25,8 +31,9 @@ PY="$UV_PROJECT_ENVIRONMENT/bin/python"
 "$PY" -I -B mindseed.py hosted --education --dry-run --check-api
 ```
 
-The first command works offline. The second checks the pinned worker image
-with one unauthenticated GET to `/v1/info`. Neither can redeem a ticket.
+The first command works offline. The second attests the CPU dispatcher,
+then checks its advertised worker image over pinned TLS with `GET /v1/info`.
+Neither can redeem a ticket or launch a GPU.
 Add `--key-file` to a preview to check local permissions, key format and
 cache status. This does not check server entitlement or Spot capacity.
 The selection hash in a preview may identify the input; do not publish it
@@ -177,9 +184,14 @@ The VM and its disk were removed; no GPU was kept warm.
 
 ## API contract
 
+- Send only a fresh 32-byte hex-encoded challenge to
+  `POST /v1/dispatcher-evidence`. Verify the Google-signed dispatcher audience,
+  challenge and certificate binding, production TDX policy, project, image
+  digest and numeric instance ID. Pin that leaf on all subsequent calls.
+  Never take expected identities from the peer or fall back to an old endpoint.
 - Derive separate lowercase SHA-256 hex values from the issuance seed:
   `admission:<seed>` and `training:<seed>:<sha256(dataset body)>`. Only the
-  admission value goes to Cloud Run as a Bearer token. Do not put it in a URL.
+  admission value goes to the dispatcher as a Bearer token. Do not put it in a URL.
 - Compare the API image to the launcher's independent pin. POST the 64 ASCII
   bytes of the SHA-256 hex digest of the training value to `/v1/slots`.
   The same grant can locate its own booted worker before training. No other
@@ -189,7 +201,7 @@ The VM and its disk were removed; no GPU was kept warm.
 - Connect to `/v1/slots/stream` with the same Bearer token via WSS. The
   first message confirms the instance ID; subsequent binary frames carry
   TLS records. The client checks fresh signed evidence **inside** this tunnel
-  before sending the training value and data. Cloud Run does not terminate
+  before sending the training value and data. The dispatcher does not terminate
   the inner TLS session. See `hosted.py`, `slot.py` and `attest.py`.
 - Local text mode appends canonical JSON piece triples, newline and UTF-8 to
   the 32-byte recipient key in the training POST. Education mode appends the
@@ -230,16 +242,20 @@ from ticket redemption and not required for a USB user.
    on the trainer base. Omit the mixed-input store and 24M windows.
    Independently verify the manifest digest; update the launcher pins in
    `hosted.py` and rebuild the USB source checksums for each release.
-3. Deploy `Dockerfile.api` separately with a dedicated keyless identity,
-   private VPC access from an isolated subnet to worker TCP 8443 only,
-   HTTP/1 WebSockets and a 620-second timeout. Change the deployment
+3. Deploy `Dockerfile.api` by digest in a separate production TDX Confidential
+   Space VM with Secure Boot, no public IP, IAP-only ingress on TCP 8443 and
+   private VPC access to worker TCP 8443. Use a dedicated keyless identity
+   with workload attestation and private image read access plus only the
+   ticket-scoped provisioning permissions below. Change the deployment
    constants in a fork to match your own service and subnet. The service
    uses `PROJECT`, `WORKER_IMAGE` (hex digest) and `GRANTS` (colon-delimited
    admission hashes). The optional `EDUCATION_IMAGE` is the 124M digest;
    `EDUCATION_GRANTS` is a separate space-delimited list of 124M hashes.
    Empty means no 124M admissions. Never reuse a grant across profiles.
-   Only the broker is public. Do not give USB users
-   cloud permissions, or the broker access to the owner's files.
+   Pin the reviewed dispatcher digest and instance ID in `hosted.py` after
+   provisioning. Reissue client checksums on replacement. Check both profiles
+   using the dry runs above. Do not give USB users cloud permissions or the
+   dispatcher access to the owner's files.
 4. Issue offline using `python -I scripts/issue_slot.py /private/path/to/key`.
    This refuses existing files and prints **only** the admission hash.
    Add that hash to the allowlist. For each grant, limit VM and disk creation

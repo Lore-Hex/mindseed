@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Operator benchmark, not a hosted worker. Only the pinned public MS-50M recipe."""
+"""Operator benchmark, not a hosted worker. Only the pinned public 8K-vocabulary recipe."""
 import argparse
 import ctypes as c
 import json
@@ -132,7 +132,7 @@ def benchmark(args, rank, started):
     padding = torch.arange(LENGTH, device="cuda") >= torch.from_numpy(valid).cuda()[:, :, None]
     targets.masked_fill_(padding, -100)
     torch.manual_seed(42)
-    dims = local.PROFILES["ms-50m"]
+    dims = local.PROFILES[args.profile]
     model = train.Decoder(dims, VOCAB).cuda()
     params = list(model.parameters())
     flat = torch.empty(sum(p.numel() for p in params), device="cuda")
@@ -192,7 +192,8 @@ def benchmark(args, rank, started):
             train.export(model.eval(), tok, dims, Path(f"/proc/self/fd/{out.fileno()}"), direct_q8=True)
             size = os.fstat(out.fileno()).st_size
         print(json.dumps({
-            "root": manifest["root"], "parameters": flat.numel(), "targets": sum(expected),
+            "profile": args.profile, "root": manifest["root"], "parameters": flat.numel(),
+            "targets": sum(expected),
             "train_seconds": elapsed, "targets_per_second": sum(expected) / elapsed,
             "worker_seconds": time.monotonic() - started, "q8_bytes": size,
             "before": before, "after": after,
@@ -205,6 +206,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mix", type=Path)
     parser.add_argument("kernels", type=Path)
+    parser.add_argument("--profile", choices=("ms-50m", "ms-100m"), default="ms-50m")
     parser.add_argument("--steps", type=int, default=STEPS, help="shorter benchmark prefix")
     args = parser.parse_args()
     import torch

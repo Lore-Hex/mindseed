@@ -14,12 +14,13 @@ from nacl.exceptions import CryptoError
 
 from . import attest, dataset, local, pack, slot, tunnel
 
-API = "https://mindseed-api-896357133960.us-east5.run.app"
+# Operator's private IAP forward. The local peer is untrusted until attested.
+API = "https://127.0.0.1:18443"
 PROJECT = "mindseed-cc-20261227"
 IMAGE = "6be0d8a73bc7881e4ab9effd2727acba119c094a51c3a7e7254a4322124b07dd"
 EDUCATION_IMAGE = "57fbd350a5c93bbdfb2b5d7a5517ea3d5bff81f4c38f8f6287c0e8e331a231ff"
-DISPATCH_IMAGE = None
-DISPATCH_INSTANCE = None
+DISPATCH_IMAGE = "1079090579dcbcc7911d5126b9fb9fa7189d19b1201ac234139f7598e2ee9c96"
+DISPATCH_INSTANCE = "6996674141103071194"
 
 
 async def no_redirect(*args):

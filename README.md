@@ -19,13 +19,14 @@ on your computer and runs on its CPU with llama.cpp.
 | [Hosted 124M](docs/slot.md#124m-education-pilot) | 32-byte selection, up to 134.2M cached targets | Separate 10-minute Spot ticket. [29.18M targets in 120 seconds of training, 6m09s end to end](docs/slot.md#124m-benchmark). |
 
 These are research models, not reliable assistants. The hosted pilot requires
-a separate one-use ticket. The USB contains no ticket, executables, private
+an operator's private tunnel to an attested CPU dispatcher and a separate
+one-use ticket. The USB contains no ticket, executables, private
 notes or third-party corpus. [Preview a job without spending a ticket](docs/slot.md#preview-before-training).
 
 ## Other experiments
 
 - [Start one on-demand Spot H100 job from a USB drive](docs/slot.md)
-- [Build the one-billion-target training mix for ms-50m or ms-124m](docs/education.md)
+- [Build the one-billion-target training mix for ms-50m, ms-100m or ms-124m](docs/education.md)
 - [Compare local training and eight-GPU confidential capacity](docs/sizing.md#eight-gpu-comparison)
 - [Size a laptop and estimate training cost](docs/sizing.md)
 - [Operator-only one-hour confidential VM broker](docs/leases.md)
@@ -192,7 +193,7 @@ This is a local cache-host implementation, not a deployed network service.
   layout, not Qwen parameters. Export and quantization happen on the Mac.
   The demo uses 734,272 parameters, 160 updates and 81,920 token positions
   sampled repeatedly from a tiny input. The `ms-124m` preset has completed a
-  one-million-token Apple Metal run. The `ms-50m` and `ms-500m` presets have
+  one-million-token Apple Metal run. The `ms-50m`, `ms-100m` and `ms-500m` presets have
   completed short Metal benchmarks through Q8 export. The 50M sample loaded
   offline but repeated a single word after only 16 steps. The billion-target
   schedule has been checked for coverage, not trained to completion.

@@ -22,6 +22,7 @@ PINS = {
     "ms-500m": ("774c803a8379a2866d413b7ea4675b51b15d71cf83608bd18e79ad46b4369512",
                 dataset.VOCAB, dataset.HELDOUT),
 }
+PINS["ms-100m"] = PINS["ms-50m"]
 
 
 def prepare(source, dest, profile, bank):
@@ -41,7 +42,7 @@ def prepare(source, dest, profile, bank):
     print(pack.digest(rows))
 
 
-def run(folder, pin, profile):
+def run(folder, pin, profile, llama_dir=None):
     _, tokenizer_hash, eval_hash = PINS[profile]
     raw = pack.limited(folder / "sample.u16", STEPS * BATCH * 1025 * 2)
     vocab = pack.limited(folder / "tokenizer.model", 1024**2)
@@ -56,7 +57,12 @@ def run(folder, pin, profile):
                       steps=STEPS, accum=1, every=4, quant="Q8_0", seed=42)
     with tempfile.TemporaryDirectory() as scratch:
         feed = ((x[:, :-1], x[:, 1:]) for x in data)
-        stats = train.fit(plan, Path(scratch) / "model.gguf", True, time.monotonic(), tok, bank, feed)
+        model = Path(scratch) / "model.gguf"
+        stats = train.fit(plan, model, True, time.monotonic(), tok, bank, feed)
+        if llama_dir:
+            for prefix in ("The capital of France is", "def add(a, b):\n    return"):
+                print(f"Offline completion for {prefix!r}:", flush=True)
+                local.run(model, llama_dir, prefix, 24)
     print(json.dumps({"torch": torch.__version__, "profile": profile, "sample": pin, **stats}))
 
 
@@ -64,6 +70,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--profile", choices=PINS, default="ms-50m")
+    parser.add_argument("--probe-llama-dir", type=Path,
+                        help="After timing, run two public prompts via a trusted local llama.cpp")
     parser.add_argument("--bank", type=Path, help="Pinned 25.6K evaluation folder for 500M staging")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare-from", type=Path)
@@ -72,4 +80,4 @@ if __name__ == "__main__":
     if args.prepare_from:
         prepare(args.prepare_from, args.folder, args.profile, args.bank)
     else:
-        run(args.folder, args.expect_sample, args.profile)
+        run(args.folder, args.expect_sample, args.profile, args.probe_llama_dir)

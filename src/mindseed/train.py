@@ -278,7 +278,7 @@ def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
         tok = spm.SentencePieceProcessor(model_proto=mix.verify(*base))
         if len(tok) != recipe["dims"][4]:
             raise ValueError("unexpected mix vocabulary")
-        if recipe["profile"] == "ms-50m":
+        if recipe["profile"] in ("ms-50m", "ms-100m"):
             bank = evaluation_bank(base[0], device, digest=base[1]["heldout_sha256"],
                                    vocab_size=len(tok))
         feed = mixed_batches(recipe, *base)
