@@ -87,6 +87,7 @@ def application(key_hash, leaf, scratch, base, device, finished):
     app = web.Application(client_max_size=33)
     busy = False
     challenge = None
+    delivered = None
     mint = asyncio.Lock()
 
     async def recipient(req):
@@ -115,7 +116,7 @@ def application(key_hash, leaf, scratch, base, device, finished):
         return web.Response(body=token.encode(), content_type="application/jwt")
 
     async def start(req):
-        nonlocal busy
+        nonlocal busy, delivered
         auth = req.headers.getall("Authorization", [])
         if len(auth) != 1 or not auth[0].startswith("Bearer "):
             raise web.HTTPUnauthorized()
@@ -133,15 +134,29 @@ def application(key_hash, leaf, scratch, base, device, finished):
         busy = True
         try:
             blob = await compile_sealed(scratch, device, base, public)
-            return web.Response(body=blob, headers={"Cache-Control": "no-store"})
+            digest = pack.digest(blob)
+            delivered = (req.transport, bytes.fromhex(digest))
+            # Do not stop the guest while the TLS/IAP path still has buffered
+            # ciphertext. Only a digest, not a checkpoint, is retained for ACK.
+            asyncio.get_running_loop().call_later(45, finished.set)
+            return web.Response(body=blob, headers={
+                "Cache-Control": "no-store", "X-Mindseed-SHA256": digest})
         except (TimeoutError, RuntimeError, ValueError, OSError):
-            raise web.HTTPInternalServerError() from None
-        finally:
             finished.set()
+            raise web.HTTPInternalServerError() from None
+
+    async def received(req):
+        digest = await recipient(req)
+        if (delivered is None or req.transport is not delivered[0]
+                or not secrets.compare_digest(delivered[1], digest)):
+            raise web.HTTPForbidden()
+        finished.set()
+        return web.Response(body=b"ok")
 
     if device == "cuda":
         app.router.add_post("/v1/attest", evidence)
     app.router.add_post("/v1/train", start)
+    app.router.add_post("/v1/received", received)
     return app
 
 

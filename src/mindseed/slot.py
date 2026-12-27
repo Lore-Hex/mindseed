@@ -63,13 +63,24 @@ def post(conn, path, public, limit, key=None):
         headers["Authorization"] = "Bearer " + key
     conn.request("POST", path, public, headers)
     response = conn.getresponse()
-    body = response.read(limit + 1)
+    if response.status == 200:
+        length = response.length
+        if response.chunked or length is None or not 1 <= length <= limit:
+            raise ValueError(f"{path}: missing or invalid result length")
+        # read(n) accepts an early EOF. Bound the declared length first, then
+        # use the full-body read so truncated ciphertext never reaches libsodium.
+        try:
+            body = response.read()
+        except http.client.IncompleteRead as exc:
+            raise ValueError(f"{path}: truncated result ({len(exc.partial)}/{length})") from exc
+        if path == "/v1/train" and response.getheader("X-Mindseed-SHA256") != pack.digest(body):
+            raise ValueError("encrypted response digest mismatch")
+        return body
+    body = response.read(128)
     if (path == "/v1/attest" and response.status == 503
             and re.fullmatch(rb"[a-zA-Z0-9-]{1,64}", body)):
         raise ValueError("attestation failed: " + body.decode("ascii"))
-    if response.status != 200 or not 1 <= len(body) <= limit:
-        raise ValueError(f"{path}: HTTP {response.status}, no usable result")
-    return body
+    raise ValueError(f"{path}: HTTP {response.status}, no usable result")
 
 
 def request(port, key, *, pins=None, local_leaf=None):
@@ -100,9 +111,17 @@ def request(port, key, *, pins=None, local_leaf=None):
             raise ValueError("attested connection closed before training")
         sock.settimeout(TRAIN_SECONDS + 15)
         encrypted = post(conn, "/v1/train", public, MAX_RESULT, key)
+        result = save(SealedBox(private).decrypt(encrypted), "cuda" if pins else "cpu")
+        # A failed acknowledgement must not discard a verified local model or
+        # prompt a second training request. The operator also tears down the VM.
+        try:
+            sock.settimeout(5)
+            ack = post(conn, "/v1/received", bytes.fromhex(pack.digest(encrypted)), 2)
+            result["acknowledged"] = ack == b"ok"
+        except (OSError, ValueError, http.client.HTTPException):
+            result["acknowledged"] = False
     finally:
         conn.close()
-    result = save(SealedBox(private).decrypt(encrypted), "cuda" if pins else "cpu")
     return {**result, "target": pins or "local-cpu-not-attested",
             "elapsed_seconds": round(time.monotonic() - started, 3)}
 

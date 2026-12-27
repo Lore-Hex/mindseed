@@ -102,8 +102,12 @@ For an already running, unused worker with a loopback tunnel and matching key:
    seconds to train from scratch and write the GGUF into memory-backed scratch.
 4. The response is a libsodium sealed box to the client's public key containing
    a JSON receipt, newline, and the GGUF. Only the client retains the decryption
-   key. It checks the recipe, loss improvement, byte count and SHA-256 before
-   installing the result. A disconnected request cannot retrieve the result later.
+   key. It checks the ciphertext length and SHA-256, then decrypts and checks
+   the recipe, loss improvement, byte count and model hash before installation.
+   It POSTs the 32-byte ciphertext hash to `/v1/received` on the same TLS session
+   after saving. The worker waits up to 45 seconds for this acknowledgement.
+   A disconnected request cannot retrieve the result later. Never retry the job
+   just because the acknowledgement was lost.
 
 Google's GPU driver-mode claim is not independent NVIDIA device verification.
 There is no claim of independently verified RAM/HBM erasure, private-delta

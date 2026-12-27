@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import asyncio
+import http.client
 import json
 import os
 import time
@@ -144,8 +145,16 @@ def test_attested_protocol_on_loopback(tmp_path, signed, monkeypatch):
 
     async def exercise():
         ctx, leaf = slot_worker.identity(tmp_path)
+        finished = asyncio.Event()
         app = slot_worker.application(pack.digest(KEY.encode()), leaf, tmp_path, tmp_path,
-                                      "cuda", asyncio.Event())
+                                      "cuda", finished)
+        real_save = slot.save
+
+        def check_save(*args):
+            assert not finished.is_set()
+            return real_save(*args)
+
+        monkeypatch.setattr(slot, "save", check_save)
         runner = web.AppRunner(app, auto_decompress=False)
         await runner.setup()
         try:
@@ -167,6 +176,7 @@ def test_attested_protocol_on_loopback(tmp_path, signed, monkeypatch):
                 await asyncio.to_thread(slot.request, port, "1"*64, local_leaf=leaf)
             assert not runs
             result = await asyncio.to_thread(slot.request, port, KEY, pins=PINS)
+            assert result["acknowledged"] and finished.is_set()
             assert local.cached(local.cache_dir(), result["build_id"]).read_bytes() == b"GGUFtest"
             with pytest.raises(ValueError, match="409"):
                 await asyncio.to_thread(slot.request, port, KEY, pins=PINS)
@@ -177,11 +187,27 @@ def test_attested_protocol_on_loopback(tmp_path, signed, monkeypatch):
     asyncio.run(exercise())
 
 
+def test_truncated_response_is_not_a_decryption_failure():
+    conn = Mock()
+    response = conn.getresponse.return_value
+    response.status, response.length, response.chunked = 200, 100, False
+    response.read.side_effect = http.client.IncompleteRead(b"x" * 40, 60)
+    with pytest.raises(ValueError, match="truncated result .40/100"):
+        slot.post(conn, "/v1/train", bytes(32), 100)
+    response.read.assert_called_once_with()
+    response.read.side_effect = None
+    response.read.return_value = b"x" * 100
+    response.getheader.return_value = "0" * 64
+    with pytest.raises(ValueError, match="digest mismatch"):
+        slot.post(conn, "/v1/train", bytes(32), 100)
+
+
 @pytest.mark.skipif(not os.getenv("MINDSEED_LLAMA_DIR"), reason="requires installed trainer")
 def test_cpu_round_trip(tmp_path, monkeypatch, capfd):
     monkeypatch.setenv("HOME", str(tmp_path))
     result = asyncio.run(slot_worker.rehearse())
     assert result["target"] == "local-cpu-not-attested"
+    assert result["acknowledged"]
     path = local.cached(local.cache_dir(), result["build_id"])
     assert path.stat().st_mode & 0o077 == 0
     local.run(path, Path(os.environ["MINDSEED_LLAMA_DIR"]), "The signal word at Copper Cove is", 5)
