@@ -77,7 +77,7 @@ ROOT=6a4ac79360ac9b5da321684c6208eb40faf4ba2d9f8c7f98ca96844e989aed77
 STORE="$HOME/.mindseed/bases"
 uv run --no-project --python 3.14 --with pyarrow==26.0.1 python -I -B scripts/cache_hf.py "$ROOT" --store "$STORE"
 python3 -I -B scripts/cache_hf.py "$ROOT" --store "$STORE" --offline
-"$PY" -I -B mindseed.py compile --local "$ROOT" --store "$STORE" --device mps --profile 124m --batch 4 --steps 256 --quant Q8_0
+"$PY" -I -B mindseed.py compile --local "$ROOT" --store "$STORE" --device mps --profile ms-124m --batch 4 --steps 256 --quant Q8_0
 ```
 
 The pilot kept an independent held-out file outside the cache. The cache

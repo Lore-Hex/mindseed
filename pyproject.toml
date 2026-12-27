@@ -10,6 +10,7 @@ dependencies = ["backports.zstd>=1.0; python_version < '3.14'"]
 [project.optional-dependencies]
 train = ["torch>=2.6,<3", "numpy>=2,<3", "gguf>=0.17,<1", "sentencepiece>=0.2.3,<0.3"]
 curate = ["pyarrow>=26,<28"]
+slot = ["aiohttp>=3.12,<4", "PyJWT[crypto]>=2.12,<3", "PyNaCl>=1.6,<2"]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.10"]
@@ -19,6 +20,7 @@ mindseed-pack = "mindseed.cli:pack_main"
 mindseed = "mindseed.cli:main"
 mindseed-cli = "mindseed.cli:main"
 mindseed-leases = "mindseed.leases:main"
+mindseed-slot = "mindseed.slot:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, 'us-east5-docker.pkg.dev/$PROJECT_ID/mindseed/ms-734k:$BUILD_ID', .]
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - run
+      - --rm
+      - --network=none
+      - --entrypoint=/opt/mindseed/.venv/bin/python
+      - 'us-east5-docker.pkg.dev/$PROJECT_ID/mindseed/ms-734k:$BUILD_ID'
+      - -I
+      - -B
+      - -c
+      - |
+        from pathlib import Path
+        from mindseed import pack, slot, slot_worker, train
+        assert train.torch.version.cuda
+        assert pack.scan(Path('/opt/ms-734k'), 'ms-734k-v1', 'Apache-2.0')['root'] == slot.MS_734K_ROOT
+images: ['us-east5-docker.pkg.dev/$PROJECT_ID/mindseed/ms-734k:$BUILD_ID']
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 900s

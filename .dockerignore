@@ -1,0 +1,12 @@
+**
+!pyproject.toml
+!uv.lock
+!LICENSE
+!NOTICE
+!src/
+!src/mindseed/
+!src/mindseed/*.py
+!examples/
+!examples/base/
+!examples/base/signals.py
+!examples/base/signals.txt

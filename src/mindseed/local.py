@@ -14,16 +14,18 @@ from . import pack
 
 # width, blocks, heads, feed-forward width, target vocabulary, context
 PROFILES = {
-    "demo": (128, 3, 4, 352, 512, 128),
-    "124m": (768, 12, 12, 2048, 25600, 1024),
-    "500m": (1280, 22, 20, 3456, 25600, 1024),
+    "ms-734k": (128, 3, 4, 352, 512, 128),
+    "ms-124m": (768, 12, 12, 2048, 25600, 1024),
+    "ms-500m": (1280, 22, 20, 3456, 25600, 1024),
 }
+ALIASES = {"demo": "ms-734k", "124m": "ms-124m", "500m": "ms-500m"}
 
 
 def plan(base: dict, delta: dict | None, *, profile: str, steps: int, batch: int,
          accum: int, seed: int, quant: str, device: str, every: int) -> dict:
     if min(steps, batch, accum) < 1 or every < 2 or not 0 <= seed < 2**32:
         raise ValueError("steps, batch and accum must be positive; delta-every >= 2; uint32 seed")
+    profile = ALIASES.get(profile, profile)
     dims = PROFILES[profile]
     return {
         "recipe": "mindseed-v1-spm-bpe-qknorm-adamw",

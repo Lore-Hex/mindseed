@@ -32,7 +32,7 @@ def test_compile_and_run_offline(tmp_path, quant):
         return result.stdout
 
     base, store = tmp_path / "pack", tmp_path / "bases"
-    m = pack.pack(ROOT / "examples/base", base, "mindseed-harbor-v1", "Apache-2.0")
+    m = pack.pack(ROOT / "examples/base", base, "ms-734k-v1", "Apache-2.0")
     cli("warm", base, "--catalog", ROOT / "catalog.json", "--store", store)
     delta = tmp_path / "personal"
     delta.mkdir()

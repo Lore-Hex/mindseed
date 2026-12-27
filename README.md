@@ -7,22 +7,23 @@ from random initialization, exports owner-local GGUF and runs offline.
 The default example is small enough for a laptop CPU. The repository ships
 no model weights. It does not provide a production confidential training service.
 
-- [Build the one-billion-target training mix and try the 124M trainer](docs/education.md)
+- [Run the ms-734k API pilot locally or in Google Confidential Space](docs/slot.md)
+- [Build the one-billion-target training mix and try ms-124m](docs/education.md)
 - [Size a laptop and estimate training cost](docs/sizing.md)
 - [Operator-only one-hour confidential VM broker](docs/leases.md)
 - [Original single-source Mac benchmark](docs/pilot.md)
 
-**Harbor v1** is a small, original English and Python exercise. The USB contains
+**ms-734k v1** is a small, original English and Python exercise. The USB contains
 readable Python, compressed UTF-8 text, a manifest and checksums. No executables,
 compiled models, private notes or installation environments belong on the drive.
 The launcher, packager and trainer are Python source. Python itself, PyTorch,
 SentencePiece and llama.cpp must be installed separately on the owner's computer.
 
-Harbor is a **local development demo**, not the confidential cloud service.
+The ms-734k training exercise is available offline or via a separate, one-use worker.
 It deliberately memorizes a few lines. It is a text completer, not a general
 assistant. Use fictional data only.
 
-## Inspect a Harbor USB or download
+## Inspect an ms-734k USB or download
 
 Get the expected ZIP hash or the source checksum pin and dataset root separately
 from someone you trust. Verify the ZIP **before** extraction into a fresh directory.
@@ -31,10 +32,10 @@ Do not execute untrusted code on removable media. From a clean, verified copy:
 ```sh
 shasum -a 256 SHA256SUMS
 shasum -a 256 -c SHA256SUMS
-ROOT=2cc9ce4570c2d21699ad9d6c03e899394d260d37f00065accaff20010538c156
+ROOT=d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
 python3 -I -B mindseed.py verify . --expect-root "$ROOT"
-python3 -I -B mindseed.py read . harbor.txt
-python3 -I -B mindseed.py read . harbor.py
+python3 -I -B mindseed.py read . signals.txt
+python3 -I -B mindseed.py read . signals.py
 ```
 
 Python 3.14 with standard zstd support suffices for pack, read, verify, warm,
@@ -48,7 +49,7 @@ internal consistency, not provenance.
 ## Prepare the Mac before going offline
 
 Install dependencies on trusted local storage. With uv and a reviewed source
-checkout or verified Harbor bundle, run the following once. This setup may
+checkout or verified ms-734k bundle, run the following once. This setup may
 download dependencies. Do not put the environment on the drive.
 
 ```sh
@@ -71,8 +72,8 @@ Other platforms have not been tested.
 In the source checkout, first create a fresh pack:
 
 ```sh
-python3 -I -B mindseed.py pack examples/base dist/harbor --source mindseed-harbor-v1 --license Apache-2.0 --usb
-BASE=dist/harbor
+python3 -I -B mindseed.py pack examples/base dist/ms-734k --source ms-734k-v1 --license Apache-2.0 --usb
+BASE=dist/ms-734k
 NOTES=examples/delta
 ```
 
@@ -90,7 +91,7 @@ The signal word at Indigo Jetty is tangerine.
 From the checkout or bundle, with the variables set as above:
 
 ```sh
-ROOT=2cc9ce4570c2d21699ad9d6c03e899394d260d37f00065accaff20010538c156
+ROOT=d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
 "$PY" -I -B mindseed.py plan "$BASE" --expect-root "$ROOT" --delta "$NOTES" --quant Q4_0
 "$PY" -I -B mindseed.py compile --local "$BASE" --expect-root "$ROOT" --delta "$NOTES" --quant Q4_0
 ```
@@ -133,7 +134,7 @@ python3 -I -B mindseed.py plan "$ROOT" --store "$STORE" --delta "$NOTES"
 
 Or use `--expect-root "$ROOT"` instead of `--catalog catalog.json`. Compile
 from the warm cache with `compile --local "$ROOT" --store "$STORE"` and the same
-options. Rewarming Harbor adds zero new chunks. Only preapproved public packs
+options. Rewarming ms-734k adds zero new chunks. Only preapproved public packs
 belong in a shared store. The three SmolLM sources have a separate pinned local
 training recipe, not a redistribution grant. Each needs provenance,
 redistribution rights, attribution and a reviewed root. Do not assume an entire
@@ -177,9 +178,9 @@ This is a local cache-host implementation, not a deployed network service.
   per-head QK RMSNorm, SwiGLU and AdamW. The GGUF uses llama.cpp's qwen3 graph
   layout, not Qwen parameters. Export and quantization happen on the Mac.
   The demo uses 734,272 parameters, 160 updates and 81,920 token positions
-  sampled repeatedly from a tiny input. The 124m preset has completed a
+  sampled repeatedly from a tiny input. The `ms-124m` preset has completed a
   one-million-token Apple Metal run. Both large presets require explicit steps;
-  the full billion-token schedule and the 500m preset remain untested.
+  the full billion-token schedule and the `ms-500m` preset remain untested.
 
 ## Scope and next gates
 
@@ -189,9 +190,9 @@ Both Q4_0 and Q8_0 recovered the signal word. A base-only Q8_0 run guessed
 "sunrise". This tests memorization and portability, not model quality or the
 proposed billion-token training schedule.
 
-The optional operator broker rents capacity only. There is no remote upload,
-customer payment path, attestation, encrypted return or secure-erasure
-guarantee in this release. A production build must verify
+The optional operator broker rents capacity only. The separate GCP pilot tests
+attestation and encrypted return on the fixed public corpus. There is no
+private upload, customer payment path or secure-erasure guarantee. A production build must verify
 fresh CPU and GPU evidence bound to the measured trainer and session key before
 accepting private bytes, recheck public chunks inside the isolated VM, encrypt
 the result to the owner, and verify cleanup before reuse. Deny unverified jobs.
@@ -200,11 +201,11 @@ $12-$20 per node-hour, 180 seconds alone costs $0.60-$1.00 before overhead.
 
 ## Test and license
 
-From a trusted source checkout, use `uv sync --locked --python 3.12 --extra train`
-with a local project environment, then `uv run --locked --extra train pytest -q`.
+From a trusted source checkout, use `uv sync --locked --python 3.12 --extra train --extra slot`
+with a local project environment, then `.venv/bin/pytest -q`.
 Set `MINDSEED_LLAMA_DIR` to include both actual CPU training and offline inference
-checks; otherwise those two tests are skipped.
+checks; otherwise those tests are skipped.
 
-Original Mindseed code, documentation and the Harbor example are licensed
+Original Mindseed code, documentation and the ms-734k example are licensed
 under Apache-2.0. See LICENSE and NOTICE. Independent runtimes and third-party
 corpora retain their own terms. Never distribute model weights with a pack.

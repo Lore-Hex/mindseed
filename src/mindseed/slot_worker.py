@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: Apache-2.0
+"""One public-data training run. The Confidential Space entry point has no flags."""
+
+import asyncio
+import contextlib
+import datetime as dt
+import os
+import secrets
+import ssl
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import jwt
+from aiohttp import web
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from nacl.public import PublicKey, SealedBox
+
+from . import attest, local, pack, slot
+
+
+def train_once(folder, device, base):
+    from . import train
+
+    if device == "cuda":
+        import torch
+
+        if torch.cuda.device_count() != 1 or "H100" not in torch.cuda.get_device_name(0):
+            raise ValueError("expected exactly one H100")
+    corpus = folder / "base"
+    manifest = pack.pack(base, corpus, "ms-734k-v1", "Apache-2.0")
+    if manifest["root"] != slot.MS_734K_ROOT:
+        raise ValueError("wrong built-in training pack")
+    plan = slot.recipe(device, secrets.randbits(32))
+    output = folder / "model.gguf"
+    metrics = train.train(plan, (corpus, manifest), None, output, direct_q8=True)
+    metrics["gguf_bytes"] = output.stat().st_size
+    receipt = {"plan": plan, "metrics": metrics, "sha256": local.file_hash(output)}
+    pack.atomic(folder / "receipt.json", pack.canonical(receipt))
+
+
+async def compile_sealed(scratch, device, base, public):
+    with tempfile.TemporaryDirectory(dir=scratch) as temp:
+        folder = Path(temp)
+        child = await asyncio.create_subprocess_exec(
+            sys.executable, "-I", "-B", "-m", "mindseed.slot_worker", "build",
+            temp, device, str(base), stdout=asyncio.subprocess.DEVNULL,
+            env={**os.environ, "TMPDIR": temp, "HOME": temp, "CUDA_CACHE_DISABLE": "1"})
+        try:
+            async with asyncio.timeout(slot.TRAIN_SECONDS):
+                if await child.wait() != 0:
+                    raise RuntimeError("training failed")
+        finally:
+            if child.returncode is None:
+                child.kill()
+                await child.wait()
+        receipt = pack.limited(folder / "receipt.json", 16384)
+        weights = pack.limited(folder / "model.gguf", slot.MAX_RESULT - 16384 - 64)
+        return SealedBox(PublicKey(public)).encrypt(receipt + b"\n" + weights)
+
+
+def identity(folder):
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "mindseed-slot")])
+    now = dt.datetime.now(dt.UTC)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - dt.timedelta(minutes=1))
+            .not_valid_after(now + dt.timedelta(minutes=20)).sign(key, hashes.SHA256()))
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    pem = folder / "identity.pem"
+    enc = serialization.Encoding
+    pack.atomic(pem, key.private_bytes(enc.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()) + cert.public_bytes(enc.PEM))
+    ctx.load_cert_chain(pem)
+    pem.unlink()
+    return ctx, cert.public_bytes(enc.DER)
+
+
+def application(key_hash, leaf, scratch, base, device, finished):
+    if not pack.HEX.fullmatch(key_hash) or device not in ("cpu", "cuda"):
+        raise ValueError("invalid slot configuration")
+    app = web.Application(client_max_size=33)
+    busy = False
+    challenge = None
+    mint = asyncio.Lock()
+
+    async def recipient(req):
+        if (req.content_length != 32 or req.headers.get("Content-Encoding")
+                or req.content_type != "application/octet-stream" or req.query_string):
+            raise web.HTTPBadRequest()
+        return await req.read()
+
+    async def evidence(req):
+        nonlocal challenge
+        public = await recipient(req)
+        if busy or mint.locked():
+            raise web.HTTPConflict()
+        nonce = attest.binding(leaf, public.hex(), key_hash)
+        async with mint:
+            try:
+                token = await asyncio.to_thread(attest.issue, nonce)
+                await asyncio.to_thread(attest.verified_claims, token, nonce)
+            except (OSError, ValueError, jwt.PyJWTError):
+                raise web.HTTPServiceUnavailable() from None
+            challenge = (req.transport, public, time.monotonic() + 90)
+        return web.Response(body=token.encode(), content_type="application/jwt")
+
+    async def start(req):
+        nonlocal busy
+        auth = req.headers.getall("Authorization", [])
+        if len(auth) != 1 or not auth[0].startswith("Bearer "):
+            raise web.HTTPUnauthorized()
+        key = auth[0][7:]
+        if not pack.HEX.fullmatch(key) or not secrets.compare_digest(
+                pack.digest(key.encode()), key_hash):
+            raise web.HTTPUnauthorized()
+        public = await recipient(req)
+        if busy:
+            raise web.HTTPConflict()
+        if device == "cuda" and (not challenge or challenge[0] is not req.transport
+                                 or public != challenge[1] or time.monotonic() > challenge[2]):
+            raise web.HTTPForbidden()
+        # No await between the admission check and consuming the single slot.
+        busy = True
+        try:
+            blob = await compile_sealed(scratch, device, base, public)
+            return web.Response(body=blob, headers={"Cache-Control": "no-store"})
+        except (TimeoutError, RuntimeError, ValueError, OSError):
+            raise web.HTTPInternalServerError() from None
+        finally:
+            finished.set()
+
+    if device == "cuda":
+        app.router.add_post("/v1/attest", evidence)
+    app.router.add_post("/v1/train", start)
+    return app
+
+
+@contextlib.asynccontextmanager
+async def serve(key_hash, scratch, device, base):
+    with tempfile.TemporaryDirectory(dir=scratch) as name:
+        ctx, leaf = identity(Path(name))
+        finished = asyncio.Event()
+        app = application(key_hash, leaf, Path(name), base, device, finished)
+        runner = web.AppRunner(app, access_log=None, keepalive_timeout=60,
+                               auto_decompress=False, shutdown_timeout=15)
+        await runner.setup()
+        try:
+            address = ("127.0.0.1", 0) if device == "cpu" else ("0.0.0.0", 8443)
+            await web.TCPSite(runner, *address, ssl_context=ctx).start()
+            yield runner.addresses[0][1], leaf, finished
+        finally:
+            await runner.cleanup()
+
+
+async def rehearse():
+    key = secrets.token_hex(32)
+    base = Path(__file__).resolve().parents[2] / "examples/base"
+    async with serve(pack.digest(key.encode()), None, "cpu", base) as (port, leaf, _):
+        return await asyncio.to_thread(slot.request, port, key, local_leaf=leaf)
+
+
+async def cloud():
+    import resource
+
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    scratch = Path("/dev/shm")
+    if (not any(row.split()[1:3] == [str(scratch), "tmpfs"]
+                for row in Path("/proc/mounts").read_text().splitlines())
+            or len(Path("/proc/swaps").read_text().splitlines()) != 1):
+        raise RuntimeError("requires memory-only scratch and no swap")
+    async with serve(os.environ["MINDSEED_KEY_SHA256"], scratch, "cuda",
+                     Path("/opt/ms-734k")) as (_, _, finished):
+        await asyncio.wait_for(finished.wait(), timeout=660)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 5 and sys.argv[1] == "build":
+        train_once(Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]))
+    elif len(sys.argv) == 1:
+        asyncio.run(cloud())
+    else:
+        raise SystemExit("unexpected arguments")

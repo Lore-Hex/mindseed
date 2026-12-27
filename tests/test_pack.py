@@ -66,7 +66,7 @@ def test_skip_hidden_and_refuse_links(tmp_path):
 
 def test_pinned_warm_and_corruption(tmp_path):
     base, store = tmp_path / "pack", tmp_path / "store"
-    m = pack.pack(ROOT / "examples/base", base, "mindseed-harbor-v1", "Apache-2.0")
+    m = pack.pack(ROOT / "examples/base", base, "ms-734k-v1", "Apache-2.0")
     pin = pack.approved_root(base, ROOT / "catalog.json")
     assert m["root"] == pin
     assert pack.warm(base, store, pin) == 2

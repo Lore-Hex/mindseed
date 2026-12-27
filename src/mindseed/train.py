@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Small from-scratch decoder. This optional module runs only on the owner's computer."""
+"""Small from-scratch decoder for local runs and the fixed public-data pilot."""
 
 import codecs
 import io
@@ -155,13 +155,15 @@ class Decoder(nn.Module):
         return self.output(self.output_norm(x))
 
 
-def export(model, tok, dims, path):
+def export(model, tok, dims, path, *, direct_q8=False):
     # qwen3 is the llama.cpp graph layout (split-half RoPE + per-head QK RMSNorm),
     # not the origin of any parameters or vocabulary.
     width, depth, heads, hidden, _, length = dims
     w = gguf.GGUFWriter(str(path), "qwen3")
-    w.add_name("Mindseed local")
-    w.add_file_type(int(gguf.LlamaFileType.MOSTLY_F16))
+    from .local import PROFILES
+    w.add_name(next(name for name, shape in PROFILES.items() if shape == tuple(dims)))
+    w.add_file_type(int(gguf.LlamaFileType.MOSTLY_Q8_0 if direct_q8
+                        else gguf.LlamaFileType.MOSTLY_F16))
     w.add_context_length(length)
     w.add_embedding_length(width)
     w.add_block_count(depth)
@@ -187,6 +189,11 @@ def export(model, tok, dims, path):
     w.add_add_eos_token(False)
     w.add_add_space_prefix(True)
     for name, weight in model.named_parameters():
+        if direct_q8 and weight.ndim == 2:
+            kind = gguf.GGMLQuantizationType.Q8_0
+            data = gguf.quants.quantize(weight.detach().cpu().float().numpy(), kind)
+            w.add_tensor(name, data, raw_dtype=kind)
+            continue
         dtype = torch.float32 if weight.ndim == 1 else torch.float16
         w.add_tensor(name, weight.detach().to("cpu", dtype=dtype).numpy())
     try:
@@ -197,7 +204,7 @@ def export(model, tok, dims, path):
         w.close()
 
 
-def train(recipe, base, delta, path):
+def train(recipe, base, delta, path, *, direct_q8=False):
     started = time.monotonic()
     device = recipe["device"]
     if device == "cuda" and not torch.cuda.is_available():
@@ -219,7 +226,7 @@ def train(recipe, base, delta, path):
     model = Decoder(recipe["dims"], len(tok)).to(device)
     count = sum(p.numel() for p in model.parameters())
     print(f"{count:,} parameters; {len(tok):,} tokens in vocabulary; {device}", file=sys.stderr)
-    lr = 0.002 if recipe["profile"] == "demo" else 0.0006
+    lr = 0.002 if recipe["profile"] == "ms-734k" else 0.0006
     opt = torch.optim.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.95), weight_decay=0.1)
     steps = recipe["steps"]
     accum = recipe["accum"]
@@ -261,7 +268,7 @@ def train(recipe, base, delta, path):
             print(f"step {done}/{steps} loss {total:.4f} {rate:.0f} tokens/s "
                   f"elapsed {last_log - loop_start:.1f}s", file=sys.stderr, flush=True)
     loop_seconds = last_log - loop_start
-    export(model.eval(), tok, recipe["dims"], path)
+    export(model.eval(), tok, recipe["dims"], path, direct_q8=direct_q8)
     return {"parameters": count, "vocab": len(tok), "initial_loss": initial,
             "tokenizer_seconds": round(tokenizer_seconds, 3),
             "train_loop_seconds": round(loop_seconds, 3),

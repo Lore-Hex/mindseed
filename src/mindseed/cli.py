@@ -52,7 +52,8 @@ def parser():
             c.add_argument("--mix", action="store_true", help="use a prepared local 1B mix")
             c.add_argument("--delta", type=Path, help="only a dedicated, reviewed local folder")
             c.add_argument("--delta-every", type=int, default=4, help="one personal context per N")
-            c.add_argument("--profile", choices=local.PROFILES, default="demo")
+            c.add_argument("--profile", choices=local.PROFILES, default="ms-734k",
+                           type=lambda name: local.ALIASES.get(name, name))
             c.add_argument("--device", choices=["cpu", "mps", "cuda"], default="cpu")
             c.add_argument("--steps", type=int)
             c.add_argument("--batch", type=int, default=4)
@@ -92,8 +93,8 @@ def bundle_source(dest: Path) -> None:
 
 def resolve_base(args):
     if getattr(args, "mix", False):
-        if args.store or args.delta or args.profile != "124m" or args.accum != 1:
-            raise ValueError("--mix needs a local folder, --profile 124m, no delta and accum=1")
+        if args.store or args.delta or args.profile != "ms-124m" or args.accum != 1:
+            raise ValueError("--mix needs a local folder, --profile ms-124m, no delta and accum=1")
         folder = Path(args.base)
         return folder, mix.load(folder, args.expect_root)
     if args.store and args.command != "warm":
@@ -146,7 +147,7 @@ def execute(a):
         pack.verify(folder, m)
         return {"root": m["root"], "files": len(m["files"]), "pinned": bool(a.expect_root or a.store)}
 
-    if a.steps is None and a.profile != "demo":
+    if a.steps is None and a.profile != "ms-734k":
         raise ValueError("specify --steps explicitly for a large profile")
     delta = pack.scan(a.delta, "personal", "private") if a.delta else None
     plan = local.plan(m, delta, profile=a.profile, steps=160 if a.steps is None else a.steps,

@@ -69,14 +69,14 @@ mismatch. That root is distinct from the three text roots and the GGUF build ID.
 
 ```sh
 PIN=774c803a8379a2866d413b7ea4675b51b15d71cf83608bd18e79ad46b4369512
-"$PY" -I -B mindseed.py plan "$MIX" --mix --profile 124m --expect-root "$PIN" --device mps --batch 4 --steps 244141
+"$PY" -I -B mindseed.py plan "$MIX" --mix --profile ms-124m --expect-root "$PIN" --device mps --batch 4 --steps 244141
 ```
 
 The command above only prints a plan. For a **short** from-scratch smoke,
 set the local llama.cpp tools directory as described in the README and run:
 
 ```sh
-"$PY" -I -B mindseed.py compile --local "$MIX" --mix --profile 124m --expect-root "$PIN" --device mps --batch 4 --steps 256
+"$PY" -I -B mindseed.py compile --local "$MIX" --mix --profile ms-124m --expect-root "$PIN" --device mps --batch 4 --steps 256
 ```
 
 A full run uses 244,141 updates instead of 256. It can occupy the machine for

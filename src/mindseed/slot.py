@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Owner's client for a single public-data training slot. Connect via an IAP tunnel."""
+
+import argparse
+import http.client
+import json
+import math
+import os
+import secrets
+import ssl
+import sys
+import time
+
+import jwt
+from nacl.exceptions import CryptoError
+from nacl.public import PrivateKey, SealedBox
+
+from . import attest, local, pack
+
+MS_734K_ROOT = "d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c"
+MAX_RESULT = 2 * 1024 * 1024
+TRAIN_SECONDS = 180
+
+
+def recipe(device, seed):
+    plan = local.plan({"root": MS_734K_ROOT}, None, profile="ms-734k", steps=160, batch=4,
+                      accum=1, seed=seed, quant="Q8_0", device=device, every=4)
+    plan["recipe"] = "ms-734k-direct-q8-v1"
+    return plan
+
+
+def save(payload, device):
+    line, _, weights = payload.partition(b"\n")
+    if len(line) > 16384 or not weights.startswith(b"GGUF"):
+        raise ValueError("invalid result envelope")
+    receipt = json.loads(line)
+    plan = receipt["plan"]
+    metrics = receipt["metrics"]
+    if (plan != recipe(device, plan["seed"]) or receipt["sha256"] != pack.digest(weights)
+            or metrics["gguf_bytes"] != len(weights)
+            or not math.isfinite(metrics["initial_loss"])
+            or not 0 < metrics["final_loss"] < metrics["initial_loss"]):
+        raise ValueError("wrong recipe, corrupt GGUF or no loss improvement")
+    build_id = local.key(plan)
+    cache = local.cache_dir()
+    lock = cache / (build_id + ".building")
+    lock.mkdir(mode=0o700)
+    try:
+        if local.cached(cache, build_id):
+            raise ValueError("duplicate result")
+        path = cache / (build_id + ".gguf")
+        pack.atomic(path, weights)
+        pack.atomic(path.with_suffix(".json"), line + b"\n")
+    finally:
+        lock.rmdir()
+    return {"build_id": build_id, "path": str(path), **receipt}
+
+
+def post(conn, path, public, limit, key=None):
+    headers = {"Content-Type": "application/octet-stream"}
+    if key is not None:
+        headers["Authorization"] = "Bearer " + key
+    conn.request("POST", path, public, headers)
+    response = conn.getresponse()
+    body = response.read(limit + 1)
+    if response.status != 200 or not 1 <= len(body) <= limit:
+        raise ValueError(f"{path}: HTTP {response.status}, no usable result")
+    return body
+
+
+def request(port, key, *, pins=None, local_leaf=None):
+    if not pack.HEX.fullmatch(key) or (pins is None) == (local_leaf is None):
+        raise ValueError("need one verified target and a 32-byte hex API key")
+    started = time.monotonic()
+    private = PrivateKey.generate()
+    public = bytes(private.public_key)
+    # Bootstrap with no secrets. Authentication is the Google-signed pin of this
+    # ephemeral leaf (or the in-process rehearsal pin), not Web PKI.
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    conn = http.client.HTTPSConnection("127.0.0.1", port, context=ctx, timeout=30)
+    conn.auto_open = False
+    try:
+        conn.connect()
+        sock = conn.sock
+        leaf = sock.getpeercert(binary_form=True)
+        if pins is not None:
+            nonce = attest.binding(leaf, public.hex(), pack.digest(key.encode()))
+            token = post(conn, "/v1/attest", public, attest.MAX_TOKEN).decode("ascii")
+            attest.verify(token, nonce=nonce, **pins)
+        elif not secrets.compare_digest(leaf, local_leaf):
+            raise ValueError("wrong local rehearsal certificate")
+        if conn.sock is not sock:
+            raise ValueError("attested connection closed before training")
+        sock.settimeout(TRAIN_SECONDS + 15)
+        encrypted = post(conn, "/v1/train", public, MAX_RESULT, key)
+    finally:
+        conn.close()
+    result = save(SealedBox(private).decrypt(encrypted), "cuda" if pins else "cpu")
+    return {**result, "target": pins or "local-cpu-not-attested",
+            "elapsed_seconds": round(time.monotonic() - started, 3)}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("rehearse", help="one real CPU job over loopback TLS; no cloud")
+    client = commands.add_parser("train", help="one job on a pinned GCP worker")
+    client.add_argument("--port", type=int, default=8443)
+    client.add_argument("--project", required=True)
+    client.add_argument("--instance-id", required=True)
+    client.add_argument("--image-sha256", required=True, help="64 hex digits, no prefix")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "rehearse":
+            import asyncio
+
+            from .slot_worker import rehearse
+            result = asyncio.run(rehearse())
+        else:
+            key = os.environ.get("MINDSEED_API_KEY", "")
+            result = request(args.port, key, pins={
+                "project": args.project, "instance": args.instance_id, "image": args.image_sha256})
+        print(json.dumps(result, indent=2))
+    except (OSError, ValueError, RuntimeError, CryptoError, http.client.HTTPException,
+            jwt.PyJWTError) as error:
+        print("Slot failed; do not auto-retry:", error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

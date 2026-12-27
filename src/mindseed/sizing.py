@@ -8,8 +8,8 @@ import sys
 # name, total M, active M, aggregate KV width per layer, layers, implemented
 # Larger candidates are design envelopes, not imported architectures or weights.
 SHAPES = (
-    ("124m", 124.276992, 124.276992, 768, 12, True),
-    ("500m", 500, 500, 1280, 22, True),
+    ("ms-124m", 124.276992, 124.276992, 768, 12, True),
+    ("ms-500m", 500, 500, 1280, 22, True),
     ("1b", 1000, 1000, 512, 24, False),
     ("3b-a750m", 3000, 750, 512, 28, False),
     ("8b-a1b", 8000, 1000, 512, 32, False),
