@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,52 @@ def cached(cache: Path, build_id: str) -> Path | None:
             or receipt.get("sha256") != file_hash(model)):
         raise ValueError("cache integrity check failed")
     return model
+
+
+def build_ids(cache):
+    # Include orphan receipts and incomplete models so a verification cannot
+    # silently pass after one half of a build was lost.
+    return sorted({p.stem for p in cache.iterdir()
+                   if p.suffix in {".gguf", ".json"} and pack.HEX.fullmatch(p.stem)})
+
+
+def resolve_id(cache, prefix):
+    if pack.HEX.fullmatch(prefix):
+        return prefix
+    if not re.fullmatch("[0-9a-f]{12,63}", prefix):
+        raise ValueError("use at least 12 hexadecimal characters of the build ID")
+    matches = [k for k in build_ids(cache) if k.startswith(prefix)]
+    if len(matches) != 1:
+        raise ValueError("missing or ambiguous build ID; check cache list")
+    return matches[0]
+
+
+def inspect_cache(action, prefix=None):
+    cache = cache_dir()
+    ids = [resolve_id(cache, prefix)] if prefix else build_ids(cache)
+    rows = []
+    for build_id in ids:
+        path = cache / (build_id + ".gguf")
+        if action != "list":
+            if cached(cache, build_id) is None:
+                raise ValueError("build not in the local cache")
+            if os.name == "posix" and any(
+                    p.stat().st_uid != os.getuid() or p.stat().st_mode & 0o077
+                    for p in (path, path.with_suffix(".json"))):
+                raise ValueError("model and receipt must be private to the owner")
+        record = json.loads(pack.limited(path.with_suffix(".json"), 65536))
+        if (not isinstance(record, dict) or not isinstance(record.get("plan"), dict)
+                or key(record["plan"]) != build_id):
+            raise ValueError("invalid cache receipt")
+        if action == "show":
+            return {"build_id": build_id, "verified": True, "receipt": record}
+        plan = record["plan"]
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("incomplete or invalid cache entry: " + build_id[:12])
+        rows.append({"build_id": build_id, "profile": plan.get("profile"),
+                     "quant": plan.get("quant"), "tokens": plan.get("tokens"),
+                     "recipe": plan.get("recipe"), "gguf_bytes": path.stat().st_size})
+    return {"models": rows, "hashes_checked": action == "verify"}
 
 
 def runtime(directory: Path, tool: str) -> Path:

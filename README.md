@@ -1,11 +1,27 @@
 # Mindseed
 
-Carry the text and the recipe. Build the model yourself.
+**Train a small language model from verified text, then run it offline.**
 
-Mindseed is an Apache-2.0 research project. It trains small language models
-from random initialization, exports owner-local GGUF and runs offline.
-The default example is small enough for a laptop CPU. The repository ships
-no model weights. It does not provide a production confidential training service.
+Mindseed ships readable Python and text, not weights. Train from scratch on
+your computer or in a single-use, attested H100 VM. The resulting GGUF stays
+on your computer and runs on its CPU with llama.cpp.
+
+[Download the USB pack and verification pins](https://github.com/Lore-Hex/mindseed/releases/latest)
+| [Security boundaries](SECURITY.md) | [Apache-2.0](LICENSE)
+
+## What works today
+
+| Path | Input | Result |
+| --- | --- | --- |
+| [Local demo](#try-the-experiment) | Included text and optional notes | Train and run offline after setup. No API key. |
+| [Hosted text](docs/slot.md) | UTF-8 files and selected public pieces, up to 4 MiB total | 734K parameters. A small memorization experiment. |
+| [Hosted education](docs/slot.md) | 32-byte selection of cached FineWeb-Edu, Cosmopedia v2 and Python-Edu windows | 23.8M parameters. [33.6M targets in 49 seconds of training, 5m21s end to end](docs/slot.md#measured-run). |
+
+These are research models, not reliable assistants. The hosted pilot requires
+a separate one-use ticket. The USB contains no ticket, executables, private
+notes or third-party corpus. [Preview a job without spending a ticket](docs/slot.md#preview-before-training).
+
+## Other experiments
 
 - [Start one on-demand Spot H100 job from a USB drive](docs/slot.md)
 - [Build the one-billion-target training mix and try ms-124m](docs/education.md)
@@ -13,44 +29,27 @@ no model weights. It does not provide a production confidential training service
 - [Operator-only one-hour confidential VM broker](docs/leases.md)
 - [Original single-source Mac benchmark](docs/pilot.md)
 
-**ms-734k v1** is a small, original English and Python exercise. The USB contains
-readable Python, compressed UTF-8 text, a manifest and checksums. No executables,
-compiled models, private notes or installation environments belong on the drive.
-The launcher, packager and trainer are Python source. Python itself, PyTorch,
-SentencePiece and llama.cpp must be installed separately on the owner's computer.
-
-The ms-734k training exercise is available offline or via a separate, one-use worker.
-It deliberately memorizes a few lines. It is a text completer, not a general
-assistant. Use fictional data only.
-
-The optional `hosted` command uses one single-use key. Choose `--education`
-for a 23.8M-parameter model and a pretokenized mixture of three Hugging Face
-sources, or pass your own UTF-8 text and selected public pieces for ms-734k.
-Only this command contacts the hosted API. See [slot instructions](docs/slot.md)
-for the required client dependencies, limits and verification boundary.
-
 ## Inspect an ms-734k USB or download
 
-Get the expected ZIP hash or the source checksum pin and dataset root separately
-from someone you trust. Verify the ZIP **before** extraction into a fresh directory.
-Do not execute untrusted code on removable media. From a clean, verified copy:
+Verify the ZIP hash before extracting it into a fresh directory. For removable
+media, run a **separate trusted checkout** of the matching release against
+the drive. Set `SUMS` to the trusted release's SHA-256 of `SHA256SUMS`, not a
+value read from the drive. Set `BASE` to the unpacked bundle directory.
 
 ```sh
-shasum -a 256 SHA256SUMS
-shasum -a 256 -c SHA256SUMS
 ROOT=d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
-python3 -I -B mindseed.py verify . --expect-root "$ROOT"
-python3 -I -B mindseed.py read . signals.txt
-python3 -I -B mindseed.py read . signals.py
+python3 -I -B mindseed.py verify "$BASE" --usb --expect-root "$ROOT" --expect-sums "$SUMS"
+python3 -I -B mindseed.py read "$BASE" signals.txt
+python3 -I -B mindseed.py read "$BASE" signals.py
 ```
 
 Python 3.14 with standard zstd support suffices for pack, read, verify, warm,
 plan and launching inference. Python 3.12 and 3.13 need backports.zstd.
 The `read` command writes the original bytes, never runs corpus Python.
-The source list hashes known files; it does not authenticate a publisher or
-detect extra files. For unknown drives use a separate trusted installation and
-treat the pack only as data. A manifest without an external pin establishes
-internal consistency, not provenance.
+Strict USB mode checks the exact file list, source hashes and dataset chunks.
+It rejects links, missing files and extras, including hidden files. Verify
+the bundle directory, not a volume containing unrelated operating system files.
+Plain `verify` checks the dataset only. A self-supplied hash is not provenance.
 
 ## Prepare the Mac before going offline
 
@@ -102,16 +101,22 @@ ROOT=d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
 "$PY" -I -B mindseed.py compile --local "$BASE" --expect-root "$ROOT" --delta "$NOTES" --quant Q4_0
 ```
 
-Use the full 64-character `build_id` printed by compile:
+Use the printed build ID or a unique prefix of at least 12 hex characters:
 
 ```sh
 ID="replace-with-build-id"
+"$PY" -I -B mindseed.py cache list
+"$PY" -I -B mindseed.py cache show "$ID"
+"$PY" -I -B mindseed.py cache verify
 "$PY" -I -B mindseed.py run "$ID" --tokens 12 --prompt 'The signal word at Indigo Jetty is'
 "$PY" -I -B mindseed.py run "$ID" --tokens 12 --prompt 'The signal word at Copper Cove is'
 ```
 
 Look for **tangerine** from the notes and **lantern** from the public base.
-Omit `--prompt` for interactive input; on macOS each line is a fresh completion.
+`cache list` reads summaries without hashing large files. `show` checks one
+receipt and model; `verify` checks one or all, offline. The local receipt is
+not a signed attestation. Omit `--prompt` for interactive input; on macOS
+each line is a fresh completion.
 Use Ctrl-D to exit. Run the compile again to see a cache hit. Remove
 `--delta "$NOTES"` and train again to get a separate base-only control.
 The tiny model guesses when it does not know the answer.
@@ -169,7 +174,7 @@ This is a local cache-host implementation, not a deployed network service.
 
 ## How it works
 
-- Files: dedicated folders of UTF-8 .txt, .md, .py or .json. Hidden entries,
+- Files: dedicated folders of UTF-8 .txt, .md, .py, .json or .jsonl. Hidden entries,
   node_modules, bytecode caches and empty files are skipped. Links are rejected.
   Do not point the scanner at a home directory, secrets or an entire checkout.
 - Chunking: per-file 64 MiB blocks, SHA-256 of the uncompressed bytes, one zstd

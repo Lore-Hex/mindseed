@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -20,7 +21,16 @@ def parser():
     hosted.add_argument("--piece", action="append", default=[], help="source:index:bytes")
     hosted.add_argument("--education", action="store_true",
                         help="use the larger cached 24M training recipe instead of text inputs")
-    hosted.add_argument("--key-file", type=Path, required=True, help="local single-use ticket")
+    hosted.add_argument("--key-file", type=Path, help="local single-use ticket, required to train")
+    hosted.add_argument("--dry-run", action="store_true", help="offline preview, never redeem")
+    hosted.add_argument("--check-api", action="store_true",
+                        help="with --dry-run, GET only the public worker profile")
+
+    cache = cmds.add_parser("cache", help="inspect locally cached models offline")
+    actions = cache.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="list model IDs and sizes without hashing weights")
+    actions.add_parser("show", help="verify a model and print its receipt").add_argument("build_id")
+    actions.add_parser("verify", help="verify one or all models").add_argument("build_id", nargs="?")
 
     size = cmds.add_parser("size", help="estimate laptop fit and required training speed")
     size.add_argument("--ram-gib", type=float, help="installed RAM; defaults to local memory")
@@ -55,6 +65,9 @@ def parser():
                 c.add_argument("--expect-root")
         if command == "read":
             c.add_argument("file", help="manifest path; emits original bytes on stdout")
+        if command == "verify":
+            c.add_argument("--usb", action="store_true", help="reject extra and altered files")
+            c.add_argument("--expect-sums", help="independently trusted SHA-256 of SHA256SUMS")
         if command in ("compile", "plan"):
             c.add_argument("--mix", action="store_true", help="use a prepared local 1B mix")
             c.add_argument("--delta", type=Path, help="only a dedicated, reviewed local folder")
@@ -80,23 +93,63 @@ def parser():
     return p
 
 
+def source_files():
+    paths = ["mindseed.py", "LICENSE", "NOTICE", "README.md", "SECURITY.md",
+             "pyproject.toml", "uv.lock"]
+    paths += ["docs/" + name + ".md" for name in ("education", "pilot", "leases", "sizing", "slot")]
+    paths += ["src/mindseed/" + p + ".py"
+              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing",
+                        "attest", "dataset", "slot", "tunnel", "hosted")]
+    return paths
+
+
 def bundle_source(dest: Path) -> None:
     # Positive list: never recursively copy a dev checkout, env, data, or cache.
     repo = Path(__file__).resolve().parents[2]
     if not (repo / "mindseed.py").is_file():
         raise ValueError("use the source checkout to create a USB pack")
-    paths = ["mindseed.py", "LICENSE", "NOTICE", "README.md", "pyproject.toml", "uv.lock"]
-    paths += ["docs/" + name + ".md" for name in ("education", "pilot", "leases", "sizing", "slot")]
-    paths += ["src/mindseed/" + p + ".py"
-              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing",
-                        "attest", "dataset", "slot", "tunnel", "hosted")]
     hashes = []
-    for name in paths:
+    for name in source_files():
         data = pack.limited(repo / name, 8 * 1024 * 1024)
         pack.atomic(dest / name, data)
         hashes.append(f"{pack.digest(data)}  {name}\n")
     checksums = "".join(hashes).encode()
     pack.atomic(dest / "SHA256SUMS", checksums)
+
+
+def verify_usb(folder: Path, root: str, sums: str):
+    # Do not import from the target or follow a path supplied by its checksum file.
+    if (not root or not sums or not pack.HEX.fullmatch(root) or not pack.HEX.fullmatch(sums)
+            or folder.is_symlink() or folder.is_junction() or not folder.is_dir()):
+        raise ValueError("USB verification needs a directory, --expect-root and --expect-sums")
+    checksums = pack.limited(folder / "SHA256SUMS", 65536)
+    if pack.digest(checksums) != sums:
+        raise ValueError("source checksum pin mismatch")
+    manifest = pack.load(folder / "manifest.json", root)
+    names = source_files()
+    expected = set(names) | {"manifest.json", "SHA256SUMS"}
+    expected.update("chunks/" + h + ".zst" for f in manifest["files"] for h in f["chunks"])
+    directories = {p.as_posix() for name in expected for p in Path(name).parents}
+    pending = [folder]
+    while pending:
+        for path in pending.pop().iterdir():
+            name = path.relative_to(folder).as_posix()
+            mode = path.lstat().st_mode
+            if stat.S_ISDIR(mode) and name in directories and not path.is_junction():
+                pending.append(path)
+            elif stat.S_ISREG(mode) and name in expected:
+                expected.remove(name)
+            else:
+                raise ValueError("unexpected USB entry or link")
+    if expected:
+        raise ValueError("missing USB files")
+    actual = "".join(f"{pack.digest(pack.limited(folder / name, 8 * 1024**2))}  {name}\n"
+                     for name in names)
+    if actual.encode() != checksums:
+        raise ValueError("USB source mismatch")
+    pack.verify(folder, manifest)
+    return {"root": root, "pinned": True, "source_files": len(names), "usb": True,
+            "files": len(manifest["files"])}
 
 
 def resolve_base(args):
@@ -119,7 +172,14 @@ def execute(a):
     if a.command == "hosted":
         from . import hosted
 
-        return hosted.submit(a.paths, a.piece, a.key_file, education=a.education)
+        return hosted.submit(a.paths, a.piece, a.key_file, education=a.education,
+                             dry_run=a.dry_run, check_api=a.check_api)
+    if a.command == "cache":
+        return local.inspect_cache(a.action, getattr(a, "build_id", None))
+    if a.command == "verify" and (a.usb or a.expect_sums is not None):
+        if not a.usb or a.store:
+            raise ValueError("use verify DIRECTORY --usb with both independent pins")
+        return verify_usb(Path(a.base), a.expect_root, a.expect_sums)
     if a.command == "size":
         ram = a.ram_gib if a.ram_gib is not None else sizing.physical_gib()
         return sizing.estimate(ram, a.available_gib, tokens=a.tokens, seconds=a.seconds,
@@ -139,7 +199,8 @@ def execute(a):
         pin = pack.approved_root(folder, a.catalog) if a.catalog else a.expect_root
         return {"root": pin, "new_chunks": pack.warm(folder, a.store, pin)}
     if a.command == "run":
-        path = local.cached(local.cache_dir(), a.build_id)
+        cache = local.cache_dir()
+        path = local.cached(cache, local.resolve_id(cache, a.build_id))
         if path is None:
             raise ValueError("build not in the local cache")
         if not a.llama_dir:

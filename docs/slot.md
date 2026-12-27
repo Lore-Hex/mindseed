@@ -16,6 +16,25 @@ material on the distribution drive. The remote client does not need Torch.
 export UV_PROJECT_ENVIRONMENT="$HOME/.mindseed/hosted-tools"
 uv sync --locked --python 3.12 --extra slot --no-install-project --no-dev
 PY="$UV_PROJECT_ENVIRONMENT/bin/python"
+```
+
+## Preview before training
+
+```sh
+"$PY" -I -B mindseed.py hosted --education --dry-run
+"$PY" -I -B mindseed.py hosted --education --dry-run --check-api
+```
+
+The first command works offline. The second checks the pinned worker image
+with one unauthenticated GET to `/v1/info`. Neither can redeem a ticket.
+Add `--key-file` to a preview to check local permissions, key format and
+cache status. This does not check server entitlement or Spot capacity.
+The selection hash in a preview may identify the input; do not publish it
+for private files.
+
+## Train once
+
+```sh
 KEY="$HOME/.mindseed/spot.key"  # issued separately, owner-only
 "$PY" -I -B mindseed.py hosted --key-file "$KEY" --education
 ```
@@ -61,6 +80,34 @@ The encrypted response is decrypted on the computer. The cached GGUF and
 receipt are **plaintext**, under the user's private `~/.mindseed/cache`.
 Enable disk encryption. Repeating the same command with the same inputs and
 ticket checks the local receipt and file hash before making any network call.
+
+## Measured run
+
+One cold start on 2026-12-27, us-east5-a, single Spot H100 80 GB, Intel TDX,
+production Google Confidential Space. This is an observation, not an SLA.
+The API admission and VM startup took 206.466 seconds. The remaining 114.744
+seconds included the hardware and image check (9.074 s), request through
+download (105.226 s), local decryption and save (0.352 s), and acknowledgement.
+End to end: **321.211 seconds**, 21 seconds over the five-minute target.
+
+| Within the training request | Observed |
+| --- | ---: |
+| Parameters | 23,822,880 |
+| 2,048 updates x 16 contexts x 1,024 targets | 33,554,432 targets |
+| Decoded target text, excluding initial context tokens | 146,902,034 UTF-8 bytes |
+| Training loop | 49.369 s, 679,668 targets/s |
+| Training and export including the loop | 54.639 s |
+| First / last training batch loss | 10.308 / 4.988 |
+| Encrypted body | 25,935,738 bytes in 7.588 s |
+| Saved Q8_0 GGUF | 25,934,880 bytes |
+
+The client verified the hash, received a delivery acknowledgement, loaded
+the model with CPU-only llama.cpp on an M4 Max and reopened it from cache.
+A geography completion was wrong and repetitive. Training loss is **not**
+a held-out evaluation. No output weights, private key or cloud ticket are
+included. The previous transfer stopped early: the WebSocket receiver's
+64 KiB limit was exclusive. The fixed relay uses 32 KiB frames in both
+directions. No claim is made about multi-GPU training or a full 1B run.
 
 ## API contract
 

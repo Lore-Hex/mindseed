@@ -366,7 +366,10 @@ def test_offline_redemption_checks_cache_and_inputs(tmp_path, monkeypatch):
         return slot.save(pack.canonical(receipt) + b"\n" + weights, "cuda", data)
 
     monkeypatch.setattr(hosted, "exchange", once)
+    assert not hosted.submit([text], [], ticket, dry_run=True)["cache_hit"]
+    assert not calls
     result = hosted.submit([text], [], ticket)
+    assert hosted.submit([text], [], ticket, dry_run=True)["cache_hit"]
     assert hosted.submit([text], [], ticket)["cache_hit"]
     Path(result["path"]).write_bytes(b"bad")
     with pytest.raises(ValueError, match="cache integrity"):
@@ -375,6 +378,38 @@ def test_offline_redemption_checks_cache_and_inputs(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="different input"):
         hosted.submit([text], [], ticket)
     assert len(calls) == 1
+
+
+def test_preview_never_redeems(monkeypatch):
+    from aiohttp.test_utils import TestServer
+
+    def fail(*args, **kwargs):
+        pytest.fail("offline preview made a network request")
+
+    with monkeypatch.context() as ctx:
+        ctx.setattr(hosted.aiohttp, "ClientSession", fail)
+        preview = hosted.submit([], [], None, dry_run=True, education=True)
+        assert preview["max_targets"] == 33554432 and preview["selection_bytes"] == 32
+        assert not preview["ticket_read"] and preview["cache_hit"] is None
+        with pytest.raises(ValueError, match="dry-run"):
+            hosted.submit([], [], None, education=True, check_api=True)
+
+    async def exercise():
+        calls = []
+
+        async def info(req):
+            calls.append((req.method, req.path, req.headers.get("Authorization")))
+            return web.json_response({"image": "0"*64})
+
+        app = web.Application()
+        app.router.add_route("*", "/{path:.*}", info)
+        async with TestServer(app) as server:
+            monkeypatch.setattr(hosted, "API", str(server.make_url("")).rstrip("/"))
+            with pytest.raises(ValueError, match="changed"):
+                await hosted.verify_api()
+        assert calls == [("GET", "/v1/info", None)]
+
+    asyncio.run(exercise())
 
 
 def test_piece_verified_before_use(tmp_path, monkeypatch):

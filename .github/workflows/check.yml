@@ -1,0 +1,33 @@
+name: Check Mindseed
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.13.4"
+          enable-cache: false
+      - run: uv sync --locked --python 3.12 --extra slot
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/pytest -q -rs
+      - name: Verify source-only USB bundle outside checkout
+        run: |
+          .venv/bin/python -I -B mindseed.py pack examples/base "$RUNNER_TEMP/drive" --source ms-734k-v1 --license Apache-2.0 --usb
+          cd "$RUNNER_TEMP/drive"
+          sha256sum --check SHA256SUMS
+          PY="$GITHUB_WORKSPACE/.venv/bin/python"
+          SUMS=$(sha256sum SHA256SUMS | cut -d' ' -f1)
+          "$PY" -I -B "$GITHUB_WORKSPACE/mindseed.py" verify . --usb --expect-sums "$SUMS" --expect-root d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
+          "$PY" -I -B mindseed.py hosted --dry-run --education

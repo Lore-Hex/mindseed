@@ -22,6 +22,15 @@ async def no_redirect(*args):
     raise ValueError("refusing redirect")
 
 
+async def verify_api():
+    # This unauthenticated preflight must never send the ticket or an input hash.
+    async with (aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session,
+                session.get(API + "/v1/info", allow_redirects=False) as info):
+        if info.status != 200 or (await info.json()).get("image") != IMAGE:
+            raise ValueError("API unavailable or worker changed; verify an updated launcher")
+    return IMAGE
+
+
 async def exchange(seed, body):
     admission = pack.digest(("admission:" + seed).encode())
     secret = pack.digest(("training:" + seed + ":" + pack.digest(body)).encode())
@@ -29,13 +38,10 @@ async def exchange(seed, body):
     trace = aiohttp.TraceConfig()
     trace.on_request_redirect.append(no_redirect)
     started = time.monotonic()
+    await verify_api()
     async with (asyncio.timeout(540),
                 aiohttp.ClientSession(headers=headers, trace_configs=[trace],
                                       timeout=aiohttp.ClientTimeout(total=160)) as session):
-        # Avoid consuming a ticket when an old USB pins an obsolete worker.
-        async with session.get(API + "/v1/info", allow_redirects=False) as info:
-            if info.status != 200 or (await info.json()).get("image") != IMAGE:
-                raise ValueError("API unavailable or worker changed; verify an updated launcher")
         async with session.post(API + "/v1/slots", data=pack.digest(secret.encode()).encode(),
                                 allow_redirects=False) as response:
             if response.status != 200:
@@ -68,27 +74,46 @@ async def exchange(seed, body):
             return result
 
 
-def submit(paths, pieces, key_file, *, education=False):
-    if education and (paths or pieces):
-        raise ValueError("use either --education or text inputs, never both")
-    body = dataset.EDUCATION if education else dataset.inputs(paths, pieces)
+def read_ticket(key_file):
     if os.name == "posix" and (key_file.stat().st_mode & 0o077 or
                                key_file.stat().st_uid != os.getuid()):
         raise ValueError("use an owner-only key file on the local computer")
     seed = pack.limited(key_file, 66).decode("ascii").strip()
     if not pack.HEX.fullmatch(seed):
         raise ValueError("expected a single-use Mindseed key")
-    cache = local.cache_dir()
-    pointer = cache / ("slot-" + pack.digest(("cache:" + seed).encode()) + ".json")
-    if pointer.exists():
+    return seed
+
+
+def submit(paths, pieces, key_file, *, education=False, dry_run=False, check_api=False):
+    if check_api and not dry_run:
+        raise ValueError("--check-api requires --dry-run")
+    if education and (paths or pieces):
+        raise ValueError("use either --education or text inputs, never both")
+    if not key_file and not dry_run:
+        raise ValueError("training requires --key-file; use --dry-run to preview")
+    body = dataset.EDUCATION if education else dataset.inputs(paths, pieces)
+    seed = read_ticket(key_file) if key_file else None
+    path = None
+    if seed:
+        cache = local.cache_dir()
+        pointer = cache / ("slot-" + pack.digest(("cache:" + seed).encode()) + ".json")
+    if seed and pointer.exists():
         previous = json.loads(pack.limited(pointer, 512))
         if previous["data"] != pack.digest(body):
             raise ValueError("this key already trained on a different input")
         path = local.cached(cache, previous["build_id"])
         if not path:
             raise ValueError("local result missing; this key is spent")
-        return {"cache_hit": True, "path": str(path), "build_id": path.stem}
     try:
+        if dry_run:
+            plan = slot.recipe("cuda", 0, body)
+            return {"dry_run": True, "profile": plan["profile"], "max_targets": plan["tokens"],
+                    "selection_bytes": len(body), "selection_sha256": pack.digest(body),
+                    "local_text_bytes": 0 if education else len(dataset.parse(body)[1]),
+                    "cache_hit": bool(path) if seed else None, "ticket_read": bool(seed),
+                    "checked_image": asyncio.run(verify_api()) if check_api else None}
+        if path:
+            return {"cache_hit": True, "path": str(path), "build_id": path.stem}
         result = asyncio.run(exchange(seed, body))
     except (aiohttp.ClientError, http.client.HTTPException, OSError, CryptoError) as exc:
         raise ValueError(f"slot failed ({type(exc).__name__}); check status before retry") from None

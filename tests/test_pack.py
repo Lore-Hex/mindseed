@@ -137,6 +137,60 @@ def test_usb_bundle(tmp_path):
             assert path.parent == dest / "chunks" and path.suffix == ".zst"
 
 
+def test_strict_usb_needs_both_pins_and_exact_files(tmp_path):
+    drive = tmp_path / "drive"
+    m = pack.pack(ROOT / "examples/base", drive, "test", "Apache-2.0", cli.bundle_source)
+    sums = local.file_hash(drive / "SHA256SUMS")
+    args = ["verify", str(drive), "--usb", "--expect-root", m["root"]]
+    with pytest.raises(ValueError):
+        cli.execute(cli.parser().parse_args(args))
+    check = cli.parser().parse_args([*args, "--expect-sums", sums])
+    assert cli.execute(check)["usb"]
+    with pytest.raises(ValueError, match="pin"):
+        cli.verify_usb(drive, m["root"], "f"*64)
+    with pytest.raises(ValueError, match="root"):
+        cli.verify_usb(drive, "f"*64, sums)
+    extra = drive / "src" / ".extra"
+    extra.write_bytes(b"hidden")
+    with pytest.raises(ValueError, match="unexpected"):
+        cli.execute(check)
+    extra.unlink()
+    entry = drive / "mindseed.py"
+    entry.write_bytes(b"not the pinned launcher")
+    with pytest.raises(ValueError, match="source mismatch"):
+        cli.execute(check)
+    entry.unlink()
+    entry.symlink_to(ROOT / "mindseed.py")
+    with pytest.raises(ValueError, match="unexpected"):
+        cli.execute(check)
+
+
+def test_cache_inspection_and_short_ids(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    cache = local.cache_dir()
+    plan = {"profile": "ms-734k", "tokens": 40, "quant": "Q8_0"}
+    digest = local.key(plan)
+    model = cache / (digest + ".gguf")
+    pack.atomic(model, b"GGUFtest")
+    receipt = {"plan": plan, "sha256": local.file_hash(model)}
+    pack.atomic(model.with_suffix(".json"), pack.canonical(receipt))
+    assert local.inspect_cache("list")["models"][0]["build_id"] == digest
+    assert local.inspect_cache("show", digest[:12])["receipt"] == receipt
+    assert local.inspect_cache("verify")["hashes_checked"]
+    with pytest.raises(ValueError):
+        local.resolve_id(cache, digest[:11])
+    conflict = cache / (digest[:12] + "f"*52 + ".gguf")
+    conflict.touch()
+    with pytest.raises(ValueError, match="ambiguous"):
+        local.resolve_id(cache, digest[:12])
+    with pytest.raises(ValueError, match="incomplete"):
+        local.inspect_cache("verify")
+    conflict.unlink()
+    model.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="integrity"):
+        local.inspect_cache("show", digest)
+
+
 def test_bundle_failure_not_published(tmp_path):
     dest = tmp_path / "dest"
 
