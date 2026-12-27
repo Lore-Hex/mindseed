@@ -70,12 +70,21 @@ def verified_claims(token: str, nonce: str) -> dict:
         raise GateError("google-key-connection") from exc
     except (ValueError, jwt.PyJWTError, OSError) as exc:
         raise GateError("google-key-lookup") from exc
-    try:
-        claims = jwt.decode(token, key, algorithms=["RS256"], issuer=ISSUER,
-                            audience=AUDIENCE, options={"require": ["iat", "exp"],
-                                                        "strict_aud": True})
-    except jwt.PyJWTError as exc:
-        raise GateError("jwt-" + type(exc).__name__) from exc
+    # A newly booted TDX clock can trail the signer. Never move the
+    # validity window: wait locally, rechecking the exact signed bytes.
+    deadline = time.monotonic() + 20
+    while True:
+        try:
+            claims = jwt.decode(token, key, algorithms=["RS256"], issuer=ISSUER,
+                                audience=AUDIENCE, options={"require": ["iat", "exp"],
+                                                            "strict_aud": True})
+            break
+        except jwt.ImmatureSignatureError as exc:
+            if time.monotonic() >= deadline:
+                raise GateError("clock-not-valid") from exc
+            time.sleep(0.5)
+        except jwt.PyJWTError as exc:
+            raise GateError("jwt-" + type(exc).__name__) from exc
     mods = claims.get("submods", {})
     if not isinstance(mods, dict) or any(not isinstance(mods.get(m, {}), dict)
                                          for m in ("container", "confidential_space", "nvidia_gpu")):

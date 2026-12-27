@@ -70,7 +70,8 @@ set a one-use API key privately (never put it in shell history or a URL):
 This provisions **one billable Spot VM**, waits for the private TLS listener
 through IAP, submits exactly one authenticated request and attempts deletion
 on exit. The maximum VM runtime is 10 minutes, with DELETE and boot-disk
-auto-deletion. That is a runtime limit, not a dollar cap. Cold boot, image
+auto-deletion. Use `--minutes 6` to shorten that for a smoke test. That is a
+runtime limit, not a dollar cap. Cold boot, image
 pulls, storage and networking can cost extra. There is no automatic retry of
 the training POST, another zone or on-demand fallback. For a creation timeout
 or deletion error inspect the printed instance name and any disks before retrying.
@@ -88,7 +89,9 @@ For an already running, unused worker with a loopback tunnel and matching key:
    `/v1/attest` without credentials. The SHA-256 nonce binds this key, the
    worker's ephemeral TLS certificate, the API key digest and the protocol.
 2. Both ends verify the Google signature. The client pins the issuer, key
-   source, audience, freshness, nonce, project, instance and image.
+   source, audience, freshness, nonce, project, instance and image. If Google's
+   token is not yet valid, wait up to 20 seconds and reverify the same token.
+   Do not relax the time checks or repeat a training request.
    [Required claims](https://docs.cloud.google.com/confidential-computing/confidential-space/docs/reference/token-claims)
    include production Confidential Space, STABLE support, secure boot, TDX,
    debug disabled, SPT, ON and exactly one GCP_NVIDIA_H100. The only API key

@@ -18,8 +18,9 @@ from . import pack, slot
 ZONES = ("us-east5-a", "us-central1-a", "europe-west4-c")
 
 
-def launch_args(project, zone, digest, name, key_hash):
-    if (not re.fullmatch("[a-z][a-z0-9-]{4,28}[a-z0-9]", project) or zone not in ZONES
+def launch_args(project, zone, digest, name, key_hash, minutes=10):
+    if (minutes not in (6, 10) or not re.fullmatch("[a-z][a-z0-9-]{4,28}[a-z0-9]", project)
+            or zone not in ZONES
             or not pack.HEX.fullmatch(digest) or not pack.HEX.fullmatch(key_hash)
             or not re.fullmatch("mindseed-[a-f0-9]{24}", name)):
         raise ValueError("invalid GCP slot pins")
@@ -34,7 +35,7 @@ def launch_args(project, zone, digest, name, key_hash):
         "--confidential-compute-type=TDX", "--maintenance-policy=TERMINATE",
         "--shielded-secure-boot", "--image-project=confidential-space-images",
         "--image-family=confidential-space", "--no-restart-on-failure",
-        "--max-run-duration=10m", "--instance-termination-action=DELETE",
+        f"--max-run-duration={minutes}m", "--instance-termination-action=DELETE",
         "--boot-disk-auto-delete", "--boot-disk-size=50GB", "--no-address",
         "--subnet=mindseed-slot", "--scopes=cloud-platform",
         f"--service-account=mindseed-slot@{project}.iam.gserviceaccount.com",
@@ -71,10 +72,11 @@ def once(args):
     name = "mindseed-" + secrets.token_hex(12)
     if not args.launch_one_spot:
         return {"dry_run": True, "command": launch_args(
-            args.project, args.zone, args.image_sha256, name, "0" * 64)}
+            args.project, args.zone, args.image_sha256, name, "0" * 64, args.minutes)}
     if not pack.HEX.fullmatch(key):
         raise ValueError("set a fresh 32-byte hex MINDSEED_API_KEY first")
-    create = launch_args(args.project, args.zone, args.image_sha256, name, pack.digest(key.encode()))
+    create = launch_args(args.project, args.zone, args.image_sha256, name,
+                         pack.digest(key.encode()), args.minutes)
     flags = [f"--project={args.project}", f"--zone={args.zone}", "--quiet"]
     started = time.monotonic()
     print(f"One Spot VM: {name} in {args.zone}. Do not retry an uncertain launch.",
@@ -95,8 +97,9 @@ def once(args):
         # listening. Keep a private diagnostic tail, not a blocking PIPE.
         with tempfile.TemporaryFile() as errors:
             tunnel = subprocess.Popen(command, stderr=errors)
+            ready = None
             try:
-                wait_for_worker(tunnel, args.port, started + 360)
+                wait_for_worker(tunnel, args.port, started + min(360, args.minutes * 60 - 85))
                 ready = round(time.monotonic() - started, 3)
                 print(f"Listener ready after {ready}s; checking attestation.",
                       file=sys.stderr, flush=True)
@@ -111,7 +114,7 @@ def once(args):
                 except subprocess.TimeoutExpired:
                     tunnel.kill()
                     tunnel.wait()
-                if sys.exc_info()[0] is not None:
+                if ready is None and sys.exc_info()[0] is not None:
                     errors.seek(max(0, errors.tell() - 1200))
                     print(errors.read().decode(errors="replace"), file=sys.stderr)
     finally:
@@ -125,6 +128,8 @@ def main():
     parser.add_argument("--zone", choices=ZONES, default=ZONES[0])
     parser.add_argument("--image-sha256", required=True)
     parser.add_argument("--port", type=int, default=18443)
+    parser.add_argument("--minutes", type=int, choices=(6, 10), default=10,
+                        help="GCE hard stop including guest boot time")
     parser.add_argument("--launch-one-spot", action="store_true",
                         help="billable: one Spot VM, one job, then delete")
     args = parser.parse_args()

@@ -84,7 +84,7 @@ def request(port, key, *, pins=None, local_leaf=None):
     ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
-    conn = http.client.HTTPSConnection("127.0.0.1", port, context=ctx, timeout=55)
+    conn = http.client.HTTPSConnection("127.0.0.1", port, context=ctx, timeout=75)
     conn.auto_open = False
     try:
         conn.connect()

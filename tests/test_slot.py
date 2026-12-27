@@ -66,6 +66,20 @@ def test_attestation_pins(signed, field, value):
         attest.verify(signed(nonce, field, value), nonce=nonce, **PINS)
 
 
+def test_clock_wait_never_accepts_early_or_refetches(signed, monkeypatch):
+    nonce = "9" * 64
+    lookup = Mock(wraps=attest.google_key)
+    monkeypatch.setattr(attest, "google_key", lookup)
+    nbf = int(time.time()) + 1
+    token = signed(nonce, "nbf", nbf)
+    attest.verify(token, nonce=nonce, **PINS)
+    assert time.time() >= nbf
+    lookup.assert_called_once_with(token)
+    monkeypatch.setattr(attest, "time", SimpleNamespace(monotonic=Mock(side_effect=[0, 21])))
+    with pytest.raises(attest.GateError, match="clock-not-valid"):
+        attest.verify(signed(nonce, "nbf", nbf + 300), nonce=nonce, **PINS)
+
+
 def test_launch_is_private_and_bounded():
     args = gcp.launch_args(PINS["project"], "us-east5-a", PINS["image"],
                            "mindseed-" + "1" * 24, pack.digest(KEY.encode()))
@@ -94,7 +108,7 @@ def test_failure_requests_delete_without_retry(monkeypatch):
     monkeypatch.setattr(gcp.subprocess, "Popen", Mock(return_value=tunnel))
     monkeypatch.setattr(gcp, "wait_for_worker", Mock())
     monkeypatch.setattr(slot, "request", attempt)
-    args = SimpleNamespace(launch_one_spot=True, project=PINS["project"],
+    args = SimpleNamespace(launch_one_spot=True, project=PINS["project"], minutes=6,
                            image_sha256=PINS["image"], zone="us-east5-a", port=18443)
     with pytest.raises(TimeoutError):
         gcp.once(args)
