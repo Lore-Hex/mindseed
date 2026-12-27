@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Single-use admissions. Cloud Run never terminates the worker's inner TLS."""
+"""Single-use admissions inside Confidential Space, with an inner worker TLS tunnel."""
 import asyncio
 import ipaddress
 import os
 import secrets
+import tempfile
 import uuid
+from pathlib import Path
 
 import aiohttp
 from aiohttp import web
 
-from . import dataset, pack, tunnel
+from . import attest, dataset, pack, tunnel
 
 ZONE = "us-east5-a"
 REGION = "us-east5"
@@ -100,7 +102,7 @@ class Cloud:
                     await asyncio.sleep(4)
 
 
-def application(cloud, grants, *, education_image=None, education_grants=()):
+def application(cloud, grants, *, education_image=None, education_grants=(), leaf=None):
     if not grants or not all(pack.HEX.fullmatch(g) for g in grants):
         raise ValueError("invalid grant hashes")
     if (education_image is not None and
@@ -111,8 +113,32 @@ def application(cloud, grants, *, education_image=None, education_grants=()):
         raise ValueError("124M requires dedicated tickets and a pinned image")
     app = web.Application(client_max_size=65)
     active = set()
+    mint = asyncio.Lock()
+
+    async def evidence(req):
+        if not leaf or not req.secure:
+            raise web.HTTPServiceUnavailable()
+        if (req.query_string or req.content_length != 64 or req.headers.get("Authorization")
+                or req.headers.get("Content-Encoding")):
+            raise web.HTTPBadRequest()
+        challenge = (await req.read()).decode("ascii", "replace")
+        if not pack.HEX.fullmatch(challenge):
+            raise web.HTTPBadRequest()
+        if mint.locked():
+            raise web.HTTPTooManyRequests()
+        fingerprint = pack.digest(leaf)
+        nonce = attest.dispatch_binding(challenge, fingerprint)
+        async with mint:
+            try:
+                token = await asyncio.to_thread(attest.issue, nonce, audience=attest.DISPATCH_AUDIENCE)
+            except (OSError, ValueError):
+                raise web.HTTPServiceUnavailable() from None
+        return web.json_response({"token": token, "fingerprint": fingerprint},
+                                 headers={"Cache-Control": "no-store"})
 
     def authorize(req):
+        if not leaf or not req.secure:
+            raise web.HTTPServiceUnavailable()
         auth = req.headers.getall("Authorization", [])
         if (req.query_string or req.headers.get("Origin") or len(auth) != 1
                 or not auth[0].startswith("Bearer ") or not pack.HEX.fullmatch(auth[0][7:])):
@@ -192,19 +218,20 @@ def application(cloud, grants, *, education_image=None, education_grants=()):
                         for name, (root, count) in dataset.SOURCES.items()},
         })
 
+    app.router.add_post("/v1/dispatcher-evidence", evidence)
     app.router.add_get("/v1/info", info)
     app.router.add_post("/v1/slots", claim)
     app.router.add_get("/v1/slots/stream", stream)
     return app
 
 
-async def main():
+async def main(leaf):
     image = os.environ["WORKER_IMAGE"]
     if not pack.HEX.fullmatch(image):
         raise ValueError("invalid image")
     session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
     app = application(Cloud(session, os.environ["PROJECT"], image),
-                      os.environ["GRANTS"].split(":"),
+                      os.environ["GRANTS"].split(":"), leaf=leaf,
                       education_image=os.environ.get("EDUCATION_IMAGE"),
                       education_grants=os.environ.get("EDUCATION_GRANTS", "").split())
 
@@ -216,5 +243,16 @@ async def main():
 
 
 if __name__ == "__main__":
-    web.run_app(main(), port=int(os.environ.get("PORT", "8080")), access_log=None,
-                auto_decompress=False)
+    import resource
+
+    from .slot_worker import identity
+
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if (not any(row.split()[1:3] == ["/dev/shm", "tmpfs"]
+                for row in Path("/proc/mounts").read_text().splitlines())
+            or len(Path("/proc/swaps").read_text().splitlines()) != 1
+            or not Path(attest.SOCKET).is_socket()):
+        raise RuntimeError("requires a confidential launcher, RAM-only scratch and no swap")
+    with tempfile.TemporaryDirectory(dir="/dev/shm") as scratch:
+        ctx, leaf = identity(Path(scratch))
+    web.run_app(main(leaf), port=8443, ssl_context=ctx, access_log=None, auto_decompress=False)

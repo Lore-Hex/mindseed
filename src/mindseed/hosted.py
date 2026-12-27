@@ -4,6 +4,7 @@ import asyncio
 import http.client
 import json
 import os
+import secrets
 import socket
 import sys
 import time
@@ -11,22 +12,45 @@ import time
 import aiohttp
 from nacl.exceptions import CryptoError
 
-from . import dataset, local, pack, slot, tunnel
+from . import attest, dataset, local, pack, slot, tunnel
 
 API = "https://mindseed-api-896357133960.us-east5.run.app"
 PROJECT = "mindseed-cc-20261227"
 IMAGE = "6be0d8a73bc7881e4ab9effd2727acba119c094a51c3a7e7254a4322124b07dd"
 EDUCATION_IMAGE = "57fbd350a5c93bbdfb2b5d7a5517ea3d5bff81f4c38f8f6287c0e8e331a231ff"
+DISPATCH_IMAGE = None
+DISPATCH_INSTANCE = None
 
 
 async def no_redirect(*args):
     raise ValueError("refusing redirect")
 
 
-async def verify_api(large=False):
-    # This unauthenticated preflight must never send the ticket or an input hash.
+async def dispatcher():
+    # This first, untrusted connection gets only fresh random bytes. Pin the
+    # attested leaf on a separate connector before attaching any credentials.
+    if not API.startswith("https://") or not DISPATCH_IMAGE or not DISPATCH_INSTANCE:
+        raise ValueError("no pinned confidential dispatcher; no ticket spent")
+    challenge = secrets.token_hex(32)
+    async with (aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=50),
+                                      auto_decompress=False) as probe,
+                probe.post(API + "/v1/dispatcher-evidence", data=challenge.encode(),
+                           ssl=False, allow_redirects=False) as reply):
+        if (reply.status != 200 or not reply.content_length
+                or reply.content_length > attest.MAX_TOKEN + 512):
+            raise ValueError("dispatcher evidence unavailable; no ticket spent")
+        evidence = await reply.json()
+    if not isinstance(evidence, dict) or set(evidence) != {"token", "fingerprint"}:
+        raise ValueError("wrong dispatcher response; no ticket spent")
+    await asyncio.to_thread(attest.verify_dispatcher, **evidence, challenge=challenge,
+                            project=PROJECT, instance=DISPATCH_INSTANCE, image=DISPATCH_IMAGE)
+    return aiohttp.Fingerprint(bytes.fromhex(evidence["fingerprint"]))
+
+
+async def verify_api(large=False, *, pin=None):
+    pin = pin or await dispatcher()
     async with (aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session,
-                session.get(API + "/v1/info", allow_redirects=False) as info):
+                session.get(API + "/v1/info", ssl=pin, allow_redirects=False) as info):
         data = await info.json() if info.status == 200 else {}
         if large:
             if data.get("education_124") != dataset.education_124_info(EDUCATION_IMAGE):
@@ -47,11 +71,12 @@ async def exchange(seed, body):
     trace = aiohttp.TraceConfig()
     trace.on_request_redirect.append(no_redirect)
     started = time.monotonic()
-    image = await verify_api(large)
+    pin = await dispatcher()
+    image = await verify_api(large, pin=pin)
     async with (asyncio.timeout(730 if large else 540),
                 aiohttp.ClientSession(headers=headers, trace_configs=[trace],
                                       timeout=aiohttp.ClientTimeout(total=160)) as session):
-        async with session.post(API + "/v1/slots", data=pack.digest(secret.encode()).encode(),
+        async with session.post(API + "/v1/slots", ssl=pin, data=pack.digest(secret.encode()).encode(),
                                 allow_redirects=False) as response:
             if response.status != 200:
                 raise ValueError(f"slot admission HTTP {response.status}; no automatic retry")
@@ -60,7 +85,7 @@ async def exchange(seed, body):
                 raise ValueError("missing instance identity")
             allocated = time.monotonic()
         print("Waiting for the confidential worker...", file=sys.stderr, flush=True)
-        async with session.ws_connect(API + "/v1/slots/stream", heartbeat=25,
+        async with session.ws_connect(API + "/v1/slots/stream", heartbeat=25, ssl=pin,
                                       max_msg_size=tunnel.MESSAGE_LIMIT) as ws:
             if await ws.receive_json(timeout=290) != {"instance": instance}:
                 raise ValueError("worker changed")

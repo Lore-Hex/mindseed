@@ -13,6 +13,7 @@ ISSUER = "https://confidentialcomputing.googleapis.com"
 JWKS = ("https://www.googleapis.com/service_accounts/v1/metadata/jwk/"
         "signer@confidentialspace-sign.iam.gserviceaccount.com")
 AUDIENCE = "mindseed/ms-734k-slot/v1"
+DISPATCH_AUDIENCE = "mindseed/dispatcher/v1"
 SOCKET = "/run/container_launcher/teeserver.sock"
 MAX_TOKEN = 32768
 
@@ -28,13 +29,19 @@ def binding(leaf: bytes, recipient: str, key_hash: str) -> str:
     return pack.digest(pack.canonical([AUDIENCE, pack.digest(leaf), recipient, key_hash]))
 
 
-def issue(nonce: str) -> str:
+def dispatch_binding(challenge: str, fingerprint: str) -> str:
+    if not all(isinstance(x, str) and pack.HEX.fullmatch(x) for x in (challenge, fingerprint)):
+        raise GateError("dispatcher-challenge")
+    return pack.digest(pack.canonical([DISPATCH_AUDIENCE, challenge, fingerprint]))
+
+
+def issue(nonce: str, *, audience=AUDIENCE) -> str:
     conn = http.client.HTTPConnection("teeserver", timeout=35)
     try:
         conn.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         conn.sock.settimeout(35)
         conn.sock.connect(SOCKET)
-        body = {"audience": AUDIENCE, "token_type": "OIDC", "nonces": [nonce]}
+        body = {"audience": audience, "token_type": "OIDC", "nonces": [nonce]}
         conn.request("POST", "/v1/token", pack.canonical(body), {"Content-Type": "application/json"})
         reply = conn.getresponse()
         token = reply.read(MAX_TOKEN + 1)
@@ -63,7 +70,22 @@ def verify(token: str, *, nonce: str, image: str, project: str, instance: str) -
         raise ValueError("wrong image or instance")
 
 
-def verified_claims(token: str, nonce: str) -> dict:
+def verify_dispatcher(token: str, *, challenge: str, fingerprint: str,
+                      image: str, project: str, instance: str) -> None:
+    if (not isinstance(token, str) or not 1 <= len(token) <= MAX_TOKEN or not project
+            or not isinstance(instance, str) or not instance.isdecimal()
+            or not isinstance(image, str) or not pack.HEX.fullmatch(image)):
+        raise GateError("dispatcher-pin")
+    nonce = dispatch_binding(challenge, fingerprint)
+    mods = _verified_cpu(token, nonce, DISPATCH_AUDIENCE)["submods"]
+    gce = mods.get("gce")
+    if (not isinstance(gce, dict) or gce.get("project_id") != project
+            or gce.get("instance_id") != instance
+            or mods["container"]["image_digest"] != "sha256:" + image):
+        raise GateError("dispatcher-identity")
+
+
+def _verified_cpu(token: str, nonce: str, audience: str) -> dict:
     try:
         key = google_key(token)
     except jwt.PyJWKClientConnectionError as exc:
@@ -76,7 +98,7 @@ def verified_claims(token: str, nonce: str) -> dict:
     while True:
         try:
             claims = jwt.decode(token, key, algorithms=["RS256"], issuer=ISSUER,
-                                audience=AUDIENCE, options={"require": ["iat", "exp"],
+                                audience=audience, options={"require": ["iat", "exp"],
                                                             "strict_aud": True})
             break
         except jwt.ImmatureSignatureError as exc:
@@ -90,8 +112,6 @@ def verified_claims(token: str, nonce: str) -> dict:
                                          for m in ("container", "confidential_space", "nvidia_gpu")):
         raise GateError("submodule-schema")
     attrs = mods.get("confidential_space", {}).get("support_attributes")
-    gpu = mods.get("nvidia_gpu", {})
-    devices = gpu.get("gpus", [])
     checks = {
         "freshness": 0 <= time.time() - claims["iat"] <= 90,
         "session-evidence": claims.get("eat_nonce") in (nonce, [nonce]),
@@ -101,6 +121,18 @@ def verified_claims(token: str, nonce: str) -> dict:
         "secure-boot": claims.get("secboot") is True,
         "stable": isinstance(attrs, list) and "STABLE" in attrs,
         "image": bool(mods.get("container", {}).get("image_digest")),
+    }
+    for gate, passed in checks.items():
+        if not passed:
+            raise GateError(gate)
+    return claims
+
+
+def verified_claims(token: str, nonce: str) -> dict:
+    claims = _verified_cpu(token, nonce, AUDIENCE)
+    gpu = claims["submods"].get("nvidia_gpu", {})
+    devices = gpu.get("gpus", [])
+    checks = {
         "gpu-claims": bool(gpu),
         "gpu-spt": gpu.get("cc_feature") == "SPT",
         "gpu-cc-on": gpu.get("cc_mode") == "ON",

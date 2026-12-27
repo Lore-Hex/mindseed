@@ -27,10 +27,10 @@ def signed(monkeypatch):
     signer = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     monkeypatch.setattr(attest, "google_key", lambda _: signer.public_key())
 
-    def issue(nonce, field=None, value=None):
+    def issue(nonce, field=None, value=None, *, audience=attest.AUDIENCE):
         now = int(time.time())
         claims = {
-            "aud": attest.AUDIENCE, "iss": attest.ISSUER, "iat": now, "exp": now + 300,
+            "aud": audience, "iss": attest.ISSUER, "iat": now, "exp": now + 300,
             "hwmodel": "GCP_INTEL_TDX", "eat_nonce": [nonce], "swname": "CONFIDENTIAL_SPACE",
             "secboot": True, "dbgstat": "disabled-since-boot",
             "submods": {
@@ -41,6 +41,9 @@ def signed(monkeypatch):
                                "gpus": [{"hwmodel": "GCP_NVIDIA_H100"}]},
             },
         }
+        if audience == attest.DISPATCH_AUDIENCE:
+            del claims["submods"]["nvidia_gpu"]
+            claims["submods"]["container"]["image_digest"] = "sha256:" + "d" * 64
         if field:
             obj = claims
             *keys, last = field.split(".")
@@ -50,6 +53,24 @@ def signed(monkeypatch):
         return jwt.encode(claims, signer, algorithm="RS256")
 
     return issue
+
+
+def test_dispatcher_is_distinct_from_gpu(signed):
+    challenge, leaf = "a" * 64, "c" * 64
+    nonce = attest.dispatch_binding(challenge, leaf)
+    token = signed(nonce, audience=attest.DISPATCH_AUDIENCE)
+    kw = {**PINS, "image": "d" * 64, "challenge": challenge, "fingerprint": leaf}
+    attest.verify_dispatcher(token, **kw)
+    for field in kw:
+        with pytest.raises(attest.GateError):
+            attest.verify_dispatcher(token, **{**kw, field: "9" * 64})
+    with pytest.raises(attest.GateError):
+        attest.verify_dispatcher(signed(nonce), **{**kw, "image": PINS["image"]})
+    with pytest.raises(attest.GateError):
+        attest.verified_claims(token, nonce)
+    with pytest.raises(attest.GateError):
+        attest.verify_dispatcher(signed(nonce, "dbgstat", "enabled",
+                                        audience=attest.DISPATCH_AUDIENCE), **kw)
 
 
 @pytest.mark.parametrize(("field", "value"), [
@@ -262,6 +283,8 @@ def test_entire_tunnel(tmp_path, signed, monkeypatch, large):
     monkeypatch.setattr(attest, "issue", signed)
     monkeypatch.setattr(hosted, "EDUCATION_IMAGE" if large else "IMAGE", PINS["image"])
     monkeypatch.setattr(hosted, "PROJECT", PINS["project"])
+    monkeypatch.setattr(hosted, "DISPATCH_IMAGE", "d" * 64)
+    monkeypatch.setattr(hosted, "DISPATCH_INSTANCE", PINS["instance"])
     body = (dataset.EDUCATION_124 if large else
             dataset.inputs([], ["python-edu:4:1024"]) + b"a" * (3 * 1024**2))
     size = 132718528 if large else 25934880
@@ -318,10 +341,13 @@ def test_entire_tunnel(tmp_path, signed, monkeypatch, large):
 
         cloud = FakeCloud()
         try:
-            app = api.application(cloud, ["e"*64] if large else [grant],
+            broker_tls, broker_leaf = slot_worker.identity(tmp_path)
+            app = api.application(cloud, ["e"*64] if large else [grant], leaf=broker_leaf,
                                   education_image=hosted.EDUCATION_IMAGE,
                                   education_grants=[grant] if large else [])
-            async with TestServer(app) as server:
+            server = TestServer(app)
+            await server.start_server(ssl=broker_tls)
+            try:
                 monkeypatch.setattr(hosted, "API", str(server.make_url("")).rstrip("/"))
                 with pytest.raises(ValueError, match="401"):
                     await hosted.exchange("c"*64, body)
@@ -331,6 +357,8 @@ def test_entire_tunnel(tmp_path, signed, monkeypatch, large):
                 result = await hosted.exchange(KEY, body)
                 assert result["acknowledged"] and done.is_set() and cloud.calls == 1
                 assert Path(result["path"]).stat().st_size == size
+            finally:
+                await server.close()
         finally:
             await runner.cleanup()
 
@@ -424,7 +452,7 @@ def test_offline_redemption_checks_cache_and_inputs(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
-def test_preview_never_redeems(monkeypatch):
+def test_preview_never_redeems(monkeypatch, tmp_path, signed):
     from aiohttp.test_utils import TestServer
 
     def fail(*args, **kwargs):
@@ -443,17 +471,31 @@ def test_preview_never_redeems(monkeypatch):
 
         async def info(req):
             calls.append((req.method, req.path, req.headers.get("Authorization")))
+            if req.path == "/v1/dispatcher-evidence":
+                # Valid signature for a different TLS endpoint must not admit a request.
+                fingerprint = "f" * 64
+                nonce = attest.dispatch_binding(await req.text(), fingerprint)
+                return web.json_response({"token": signed(nonce, audience=attest.DISPATCH_AUDIENCE),
+                                          "fingerprint": fingerprint})
             return web.json_response({"image": "0"*64})
 
         app = web.Application()
         app.router.add_route("*", "/{path:.*}", info)
-        async with TestServer(app) as server:
+        ctx, _ = slot_worker.identity(tmp_path)
+        monkeypatch.setattr(hosted, "DISPATCH_IMAGE", "d" * 64)
+        monkeypatch.setattr(hosted, "DISPATCH_INSTANCE", PINS["instance"])
+        monkeypatch.setattr(hosted, "PROJECT", PINS["project"])
+        server = TestServer(app)
+        await server.start_server(ssl=ctx)
+        try:
             monkeypatch.setattr(hosted, "API", str(server.make_url("")).rstrip("/"))
-            with pytest.raises(ValueError, match="changed"):
+            with pytest.raises(hosted.aiohttp.ServerFingerprintMismatch):
                 await hosted.verify_api()
-            with pytest.raises(ValueError, match="124M"):
+            with pytest.raises(hosted.aiohttp.ServerFingerprintMismatch):
                 await hosted.exchange(KEY, dataset.EDUCATION_124)
-        assert calls == [("GET", "/v1/info", None)] * 2
+        finally:
+            await server.close()
+        assert calls == [("POST", "/v1/dispatcher-evidence", None)] * 2
 
     asyncio.run(exercise())
 
