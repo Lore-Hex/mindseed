@@ -254,14 +254,17 @@ def test_single_admission(monkeypatch):
     assert call.call_args.kwargs["params"]["ifGenerationMatch"] == "0"
 
 
-def test_entire_tunnel(tmp_path, signed, monkeypatch):
+@pytest.mark.parametrize("large", [False, True])
+def test_entire_tunnel(tmp_path, signed, monkeypatch, large):
     from aiohttp.test_utils import TestServer
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(attest, "issue", signed)
-    monkeypatch.setattr(hosted, "IMAGE", PINS["image"])
+    monkeypatch.setattr(hosted, "EDUCATION_IMAGE" if large else "IMAGE", PINS["image"])
     monkeypatch.setattr(hosted, "PROJECT", PINS["project"])
-    body = dataset.inputs([], ["python-edu:4:1024"]) + b"a" * (3 * 1024**2)
+    body = (dataset.EDUCATION_124 if large else
+            dataset.inputs([], ["python-edu:4:1024"]) + b"a" * (3 * 1024**2))
+    size = 132718528 if large else 25934880
     secret = pack.digest(("training:" + KEY + ":" + pack.digest(body)).encode())
     key_hash = pack.digest(secret.encode())
     admission = pack.digest(("admission:" + KEY).encode())
@@ -269,9 +272,14 @@ def test_entire_tunnel(tmp_path, signed, monkeypatch):
 
     async def fake_train(scratch, device, base, public, data):
         assert data == body
-        weights = b"GGUF" + bytes(25934880 - 4)
+        weights = b"GGUF" + bytes(size - 4)
         receipt = {"plan": slot.recipe(device, 123, data), "sha256": pack.digest(weights),
                    "metrics": {"gguf_bytes": len(weights), "initial_loss": 3, "final_loss": 2}}
+        if large:
+            receipt["metrics"].update(parameters=124276992, completed_steps=dataset.STEPS_124,
+                                      trained_tokens=receipt["plan"]["tokens"], heldout={
+                                          n: {"targets": 8192, "before": 10, "after": 5}
+                                          for n in dataset.SOURCES})
         return SealedBox(PublicKey(public)).encrypt(pack.canonical(receipt) + b"\n" + weights)
 
     monkeypatch.setattr(slot_worker, "compile_sealed", fake_train)
@@ -287,16 +295,20 @@ def test_entire_tunnel(tmp_path, signed, monkeypatch):
         class FakeCloud:
             current = None
             calls = 0
-            image = PINS["image"]
+            image = hosted.IMAGE
 
             async def lookup(self, name):
                 return self.current
 
-            async def create(self, token, name, digest):
+            async def create(self, token, name, digest, *, education_image=None):
                 assert token == grant and digest == key_hash
+                assert education_image == (PINS["image"] if large else None)
                 self.calls += 1
-                self.current = dict(api.instance(PINS["project"], PINS["image"], name, digest),
+                self.current = dict(api.instance(PINS["project"], PINS["image"], name, digest,
+                                                 large=large),
                                     status="RUNNING", id="123")
+                duration = self.current["scheduling"]["maxRunDuration"]["seconds"]
+                assert duration == ("600" if large else "360")
 
             async def connect(self, vm):
                 return await asyncio.open_connection(*runner.addresses[0])
@@ -306,14 +318,19 @@ def test_entire_tunnel(tmp_path, signed, monkeypatch):
 
         cloud = FakeCloud()
         try:
-            async with TestServer(api.application(cloud, [grant])) as server:
+            app = api.application(cloud, ["e"*64] if large else [grant],
+                                  education_image=hosted.EDUCATION_IMAGE,
+                                  education_grants=[grant] if large else [])
+            async with TestServer(app) as server:
                 monkeypatch.setattr(hosted, "API", str(server.make_url("")).rstrip("/"))
                 with pytest.raises(ValueError, match="401"):
                     await hosted.exchange("c"*64, body)
+                with pytest.raises(ValueError, match="401"):
+                    await hosted.exchange(KEY, dataset.EDUCATION if large else dataset.EDUCATION_124)
                 assert not cloud.calls
                 result = await hosted.exchange(KEY, body)
                 assert result["acknowledged"] and done.is_set() and cloud.calls == 1
-                assert Path(result["path"]).stat().st_size == 25934880
+                assert Path(result["path"]).stat().st_size == size
         finally:
             await runner.cleanup()
 
@@ -347,6 +364,33 @@ def test_education_limit_and_actual_tokens(tmp_path):
     for n in (0, 7, 2049):
         with pytest.raises(ValueError):
             slot.recipe("cuda", 7, dataset.EDUCATION, steps=n)
+
+
+def test_124_profile_limits_and_validation():
+    with pytest.raises(ValueError, match="--education"):
+        hosted.submit([], [], None, dry_run=True, profile="ms-124m")
+    preview = hosted.submit([], [], None, dry_run=True, education=True, profile="ms-124m")
+    assert preview["max_targets"] == 134217728 and preview["max_vm_seconds"] == 600
+    assert preview["selection_bytes"] == 32 and not preview["ticket_read"]
+    with pytest.raises(ValueError, match="dedicated tickets"):
+        api.application(SimpleNamespace(image=hosted.IMAGE), ["a"*64],
+                        education_image=hosted.EDUCATION_IMAGE, education_grants=["a"*64])
+    for n in (7, 8193, 8.0):
+        with pytest.raises(ValueError):
+            slot.recipe("cuda", 7, dataset.EDUCATION_124, steps=n)
+    plan = slot.recipe("cuda", 7, dataset.EDUCATION_124, steps=100)
+    assert plan["tokens"] == 1638400 and plan["base"] == dataset.WINDOWS_124
+    assert plan["heldout"] == dataset.HELDOUT
+    scores = {n: {"before": 10, "after": 5, "targets": 8192} for n in dataset.SOURCES}
+    metrics = {"parameters": 124276992, "completed_steps": 100, "trained_tokens": 1638400,
+               "heldout": scores}
+    slot.validate_124(plan, metrics)
+    for change in ({"completed_steps": 101}, {"trained_tokens": 0}, {"heldout": {}}):
+        with pytest.raises(ValueError):
+            slot.validate_124(plan, {**metrics, **change})
+    scores["python-edu"]["after"] = float("nan")
+    with pytest.raises(ValueError, match="held-out"):
+        slot.validate_124(plan, metrics)
 
 
 def test_offline_redemption_checks_cache_and_inputs(tmp_path, monkeypatch):
@@ -407,7 +451,9 @@ def test_preview_never_redeems(monkeypatch):
             monkeypatch.setattr(hosted, "API", str(server.make_url("")).rstrip("/"))
             with pytest.raises(ValueError, match="changed"):
                 await hosted.verify_api()
-        assert calls == [("GET", "/v1/info", None)]
+            with pytest.raises(ValueError, match="124M"):
+                await hosted.exchange(KEY, dataset.EDUCATION_124)
+        assert calls == [("GET", "/v1/info", None)] * 2
 
     asyncio.run(exercise())
 

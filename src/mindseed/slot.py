@@ -23,15 +23,28 @@ MAX_RESULT = 32 * 1024 * 1024
 TRAIN_SECONDS = 180
 
 
+def result_limit(data):
+    return 144 * 1024**2 if data == dataset.EDUCATION_124 else MAX_RESULT
+
+
+def train_limit(data):
+    return 235 if data == dataset.EDUCATION_124 else TRAIN_SECONDS
+
+
 def recipe(device, seed, data=None, *, steps=None):
-    if data == dataset.EDUCATION:
-        steps = dataset.MAX_STEPS if steps is None else steps
-        if type(steps) is not int or not 8 <= steps <= dataset.MAX_STEPS:
+    if data in (dataset.EDUCATION, dataset.EDUCATION_124):
+        large = data == dataset.EDUCATION_124
+        maximum = dataset.STEPS_124 if large else dataset.MAX_STEPS
+        steps = maximum if steps is None else steps
+        if type(steps) is not int or not 8 <= steps <= maximum:
             raise ValueError("invalid number of completed updates")
-        plan = local.plan({"root": dataset.WINDOWS}, None, profile="ms-24m", steps=steps,
+        profile = "ms-124m" if large else "ms-24m"
+        plan = local.plan({"root": data.hex()}, None, profile=profile, steps=steps,
                           batch=dataset.ROWS, accum=1, seed=seed, quant="Q8_0", device=device,
                           every=4)
-        plan.update(recipe="ms-24m-education-v1", vocab=dataset.VOCAB)
+        plan.update(recipe=profile + "-education-v1", vocab=dataset.VOCAB)
+        if large:
+            plan.update(heldout=dataset.HELDOUT, loop_seconds=dataset.LOOP_124)
         return plan
     if data is not None:
         _, _, size = dataset.parse(data)
@@ -48,6 +61,20 @@ def recipe(device, seed, data=None, *, steps=None):
     return plan
 
 
+def validate_124(plan, metrics):
+    scores = metrics.get("heldout")
+    if (not isinstance(scores, dict) or set(scores) != set(dataset.SOURCES)
+            or metrics.get("parameters") != 124276992
+            or metrics.get("completed_steps") != plan["steps"]
+            or metrics.get("trained_tokens") != plan["tokens"]):
+        raise ValueError("incomplete 124M receipt")
+    for row in scores.values():
+        if (not isinstance(row, dict) or row.get("targets") != dataset.EVAL_ROWS * dataset.CONTEXT
+                or not all(type(row.get(k)) in (int, float) and 0 < row[k] < 100
+                           for k in ("before", "after"))):
+            raise ValueError("invalid held-out score")
+
+
 def save(payload, device, data=None):
     line, _, weights = payload.partition(b"\n")
     if len(line) > 16384 or not weights.startswith(b"GGUF"):
@@ -61,6 +88,8 @@ def save(payload, device, data=None):
             or not math.isfinite(metrics["initial_loss"])
             or not 0 < metrics["final_loss"] < metrics["initial_loss"]):
         raise ValueError("wrong recipe, corrupt GGUF or no loss improvement")
+    if data == dataset.EDUCATION_124:
+        validate_124(plan, metrics)
     build_id = local.key(plan)
     cache = local.cache_dir()
     lock = cache / (build_id + ".building")
@@ -137,9 +166,9 @@ def request(port, key, *, pins=None, local_leaf=None, transport=None, data=None)
         if conn.sock is not sock:
             raise ValueError("attested connection closed before training")
         verified_at = time.monotonic()
-        sock.settimeout(TRAIN_SECONDS + 15)
+        sock.settimeout(train_limit(data) + 15)
         transfer = {}
-        encrypted = post(conn, "/v1/train", public + (data or b""), MAX_RESULT, key,
+        encrypted = post(conn, "/v1/train", public + (data or b""), result_limit(data), key,
                          transfer=transfer)
         received_at = time.monotonic()
         result = save(SealedBox(private).decrypt(encrypted), "cuda" if pins else "cpu", data)

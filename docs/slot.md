@@ -48,6 +48,34 @@ the GPU once, and stops after 2,048 updates or at the first step boundary
 after 90 training seconds. Use `metrics.trained_tokens`, not the maximum,
 for completed work. This is not a full epoch over the 1B parent corpus.
 
+### 124M education pilot
+
+Use a dedicated 124M ticket, **not** a standard six-minute ticket. The
+first command below checks the live configuration without spending anything.
+The second redeems one ticket. Neither accepts files or pieces with this preset.
+
+```sh
+"$PY" -I -B mindseed.py hosted --education --profile ms-124m --dry-run --check-api
+"$PY" -I -B mindseed.py hosted --education --profile ms-124m --key-file "$KEY_124"
+```
+
+This profile starts from random weights with 124,276,992 parameters. It has
+8,192 batches (134,217,728 available targets) and stops after 120 seconds
+of updates at a batch boundary, or when the windows run out. The 600-second
+VM budget includes startup, validation, export and download. Leave room for
+at least 133 MB of local storage. A ten-minute ticket does not reserve capacity.
+
+`metrics.heldout` reports next-token loss (nats; lower is better) before and
+after training, before Q8 quantization. Each source contributes the first
+1,024 targets from eight distinct documents excluded by the importer's
+document hash split. This small check detects learning on unseen documents;
+it does not rule out near-duplicates or test factual accuracy or instruction
+following. `metrics.trained_tokens` is the actual count. The max is a ceiling,
+not a promise. `admission_and_allocation_seconds` ends at the broker's
+RUNNING response; `boot_to_worker_seconds` ends at tunnel readiness.
+
+### Mixed inputs
+
 **Alternative, not a second command on the same key**:
 
 ```sh
@@ -109,6 +137,44 @@ included. The previous transfer stopped early: the WebSocket receiver's
 64 KiB limit was exclusive. The fixed relay uses 32 KiB frames in both
 directions. No claim is made about multi-GPU training or a full 1B run.
 
+## 124M benchmark
+
+One cold Spot H100 in us-east5-a on 2026-12-27, using Confidential Space
+and a fresh ms-124m model. The client checked signed hardware and image
+evidence, decrypted the result, verified its hash and acknowledged delivery.
+**369.09 seconds end to end** exceeded the five-minute goal by 69 seconds.
+
+| Client timing | Seconds |
+| --- | ---: |
+| Preflight, ticket admission and VM allocation | 24.18 |
+| RUNNING response to worker readiness | 166.54 |
+| TLS and evidence verification | 9.21 |
+| Training request through download | 167.14 |
+| Local decrypt, save and acknowledgement | 2.02 |
+
+The request included 128.11 s of trainer work (120.05 s in the update
+loop) and 7.47 s to receive 132,719,766 encrypted bytes. The final Q8_0
+GGUF was 132,718,528 bytes. GGUF inspection counted 124,276,992 parameters.
+1,781 updates x 16 contexts x 1,024 targets = **29,179,904 targets**,
+243,066 per second. Decoding the target positions in each context separately
+gave 127,757,326 UTF-8 bytes; this is not the compressed cache size.
+
+| Held-out source | Initial loss | Final loss |
+| --- | ---: | ---: |
+| FineWeb-Edu-Dedup | 10.328 | 4.973 |
+| Cosmopedia v2 | 10.304 | 4.470 |
+| Python-Edu | 10.265 | 2.816 |
+
+Local CPU inference on an M4 Max worked, but both "The capital of France is"
+and "def add(a, b):" produced repetitive, incorrect continuations. This is
+a pipeline benchmark, not a demonstration of a usable assistant.
+
+The dedicated pretokenized image is 3.45 GB compressed vs 5.22 GB for the
+mixed-input image. Allocation to tunnel readiness including preflight took
+190.72 s vs 206.47 s in the 24M pilot. These are two observations, not
+a controlled comparison. VM start to delete request was about 347 seconds.
+The VM and its disk were removed; no GPU was kept warm.
+
 ## API contract
 
 - Derive separate lowercase SHA-256 hex values from the issuance seed:
@@ -129,10 +195,14 @@ directions. No claim is made about multi-GPU training or a full 1B run.
   the 32-byte recipient key in the training POST. Education mode appends the
   pinned 32-byte window digest instead. Only use an agreed recipe. The
   encrypted receipt binds the selection, actual updates and GGUF digest.
+- For ms-124m only, set `X-Mindseed-Profile: ms-124m` on both the claim
+  and the WebSocket connection. Use the separately pinned image and
+  `education_124.windows_sha256`. A wrong ticket type is rejected before
+  redemption. Never use the server's own digest as your trust anchor.
 - An invalid credential returns 401. A different active job returns 409.
   A redeemed ticket without a VM cannot create another. An uncertain
   allocation, loss of connection, preemption or capacity error needs operator
-  review, not an automatic retry. The six-minute VM deletion limit includes
+  review, not an automatic retry. The six-minute (124M: ten-minute) limit includes
   startup, training, export and transfer. Interrupted weights are not stored.
 
 ## Direct operator test
@@ -153,14 +223,22 @@ from ticket redemption and not required for a USB user.
    `/opt/mindseed-bases`. Place the latter two files at
    `/opt/mindseed-mix/{windows.u16,tokenizer.model}`. Construct the
    private worker using the trainer Dockerfile and those extra layers.
+   For the separate 124M worker, use
+   `python -I scripts/slot_mix.py MIX slot-xl --shards LOCAL_PARQUET_DIR`.
+   It checks the pinned source shards offline. Layer only
+   `windows.u16`, `tokenizer.model` and `heldout.u16` at `/opt/mindseed-mix`
+   on the trainer base. Omit the mixed-input store and 24M windows.
    Independently verify the manifest digest; update the launcher pins in
    `hosted.py` and rebuild the USB source checksums for each release.
 3. Deploy `Dockerfile.api` separately with a dedicated keyless identity,
    private VPC access from an isolated subnet to worker TCP 8443 only,
-   HTTP/1 WebSockets and a 510-second timeout. Change the deployment
+   HTTP/1 WebSockets and a 620-second timeout. Change the deployment
    constants in a fork to match your own service and subnet. The service
    uses `PROJECT`, `WORKER_IMAGE` (hex digest) and `GRANTS` (colon-delimited
-   admission hashes). Only the broker is public. Do not give USB users
+   admission hashes). The optional `EDUCATION_IMAGE` is the 124M digest;
+   `EDUCATION_GRANTS` is a separate space-delimited list of 124M hashes.
+   Empty means no 124M admissions. Never reuse a grant across profiles.
+   Only the broker is public. Do not give USB users
    cloud permissions, or the broker access to the owner's files.
 4. Issue offline using `python -I scripts/issue_slot.py /private/path/to/key`.
    This refuses existing files and prints **only** the admission hash.
@@ -177,6 +255,17 @@ from ticket redemption and not required for a USB user.
 The public source archive is not a pre-authorized compute allocation. Never
 include tickets, cloud credentials, datasets licensed separately or generated
 weights. Both Spot capacity and the single active API instance can be busy.
+
+## Spot billing
+
+Google [quotes hourly but meters compute in seconds](https://cloud.google.com/compute/vm-instance-pricing)
+after a one-minute minimum. For a normal uninterrupted run, estimate
+`hourly_rate * max(60, running_seconds) / 3600`. Include guest boot, image
+pull, evaluation and delivery while the VM is running. Do not use only
+`train_loop_seconds` or count the entire client request as GPU time.
+Use the VM lifecycle to estimate uptime and the billing export for actual
+charges. The VM duration is a deletion backstop, not a prepaid block.
+Confidential computing, disk, network and relay costs are separate.
 
 ## No-cost rehearsal
 

@@ -31,3 +31,4 @@ jobs:
           SUMS=$(sha256sum SHA256SUMS | cut -d' ' -f1)
           "$PY" -I -B "$GITHUB_WORKSPACE/mindseed.py" verify . --usb --expect-sums "$SUMS" --expect-root d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
           "$PY" -I -B mindseed.py hosted --dry-run --education
+          "$PY" -I -B mindseed.py hosted --dry-run --education --profile ms-124m

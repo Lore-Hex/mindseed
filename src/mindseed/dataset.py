@@ -14,11 +14,25 @@ MAX_STEPS = 2048
 ROWS = 16
 CONTEXT = 1024
 MAX_TARGETS = MAX_STEPS * ROWS * CONTEXT
+WINDOWS_124 = "c46748780e538ee6769b3699de14d2a85604d4b0461a4ba37b9aef909940cc36"
+HELDOUT = "b2ef72864540ab347511eeb5bb2849fb1eb54b36ace634505f2f0b40f142d47c"
+EDUCATION_124 = bytes.fromhex(WINDOWS_124)
+STEPS_124 = 8192
+LOOP_124 = 120
+EVAL_ROWS = 8
+VM_SECONDS_124 = 600
 SOURCES = {
     "fineweb-edu-dedup": ("a825b1f21589b5fc915ae599cce73df3ca77ce861791192386fd17c6b041c116", 227),
     "cosmopedia-v2": ("3f3394f5dc1ff7fc5ae87d11695f6a91359fd6a7e26da8514c98e877b7defffe", 84),
     "python-edu": ("67f67d8eb6ca56c0979d3b91ad86ef62c24692ac52e54d4fa6f74eb5fdd9b8a6", 25),
 }
+
+
+def education_124_info(image):
+    return {"profile": "ms-124m", "image": image, "windows_sha256": WINDOWS_124,
+            "max_targets": STEPS_124 * ROWS * CONTEXT, "loop_seconds": LOOP_124,
+            "heldout_sha256": HELDOUT, "heldout_targets": len(SOURCES) * EVAL_ROWS * CONTEXT,
+            "max_vm_seconds": VM_SECONDS_124}
 
 
 def parse(body):

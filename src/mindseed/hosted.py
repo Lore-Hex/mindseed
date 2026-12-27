@@ -16,17 +16,23 @@ from . import dataset, local, pack, slot, tunnel
 API = "https://mindseed-api-896357133960.us-east5.run.app"
 PROJECT = "mindseed-cc-20261227"
 IMAGE = "6be0d8a73bc7881e4ab9effd2727acba119c094a51c3a7e7254a4322124b07dd"
+EDUCATION_IMAGE = "57fbd350a5c93bbdfb2b5d7a5517ea3d5bff81f4c38f8f6287c0e8e331a231ff"
 
 
 async def no_redirect(*args):
     raise ValueError("refusing redirect")
 
 
-async def verify_api():
+async def verify_api(large=False):
     # This unauthenticated preflight must never send the ticket or an input hash.
     async with (aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session,
                 session.get(API + "/v1/info", allow_redirects=False) as info):
-        if info.status != 200 or (await info.json()).get("image") != IMAGE:
+        data = await info.json() if info.status == 200 else {}
+        if large:
+            if data.get("education_124") != dataset.education_124_info(EDUCATION_IMAGE):
+                raise ValueError("124M profile unavailable or changed; no ticket spent")
+            return EDUCATION_IMAGE
+        if data.get("image") != IMAGE:
             raise ValueError("API unavailable or worker changed; verify an updated launcher")
     return IMAGE
 
@@ -35,11 +41,14 @@ async def exchange(seed, body):
     admission = pack.digest(("admission:" + seed).encode())
     secret = pack.digest(("training:" + seed + ":" + pack.digest(body)).encode())
     headers = {"Authorization": "Bearer " + admission}
+    large = body == dataset.EDUCATION_124
+    if large:
+        headers["X-Mindseed-Profile"] = "ms-124m"
     trace = aiohttp.TraceConfig()
     trace.on_request_redirect.append(no_redirect)
     started = time.monotonic()
-    await verify_api()
-    async with (asyncio.timeout(540),
+    image = await verify_api(large)
+    async with (asyncio.timeout(730 if large else 540),
                 aiohttp.ClientSession(headers=headers, trace_configs=[trace],
                                       timeout=aiohttp.ClientTimeout(total=160)) as session):
         async with session.post(API + "/v1/slots", data=pack.digest(secret.encode()).encode(),
@@ -49,6 +58,7 @@ async def exchange(seed, body):
             instance = (await response.json())["instance"]
             if not isinstance(instance, str) or not instance.isdecimal():
                 raise ValueError("missing instance identity")
+            allocated = time.monotonic()
         print("Waiting for the confidential worker...", file=sys.stderr, flush=True)
         async with session.ws_connect(API + "/v1/slots/stream", heartbeat=25,
                                       max_msg_size=tunnel.MESSAGE_LIMIT) as ws:
@@ -56,7 +66,7 @@ async def exchange(seed, body):
                 raise ValueError("worker changed")
             ready = time.monotonic()
             print("Checking hardware and image before upload...", file=sys.stderr, flush=True)
-            pins = {"project": PROJECT, "instance": instance, "image": IMAGE}
+            pins = {"project": PROJECT, "instance": instance, "image": image}
             client, bridge = socket.socketpair()
             with client, bridge:
                 bridge.setblocking(False)
@@ -69,6 +79,8 @@ async def exchange(seed, body):
                     transport.cancel()
                     await asyncio.gather(transport, return_exceptions=True)
                     writer.close()
+            result["admission_and_allocation_seconds"] = round(allocated - started, 3)
+            result["boot_to_worker_seconds"] = round(ready - allocated, 3)
             result["provision_to_tls_seconds"] = round(ready - started, 3)
             result["provision_through_download_seconds"] = round(time.monotonic() - started, 3)
             return result
@@ -84,14 +96,18 @@ def read_ticket(key_file):
     return seed
 
 
-def submit(paths, pieces, key_file, *, education=False, dry_run=False, check_api=False):
+def submit(paths, pieces, key_file, *, education=False, profile=None, dry_run=False, check_api=False):
     if check_api and not dry_run:
         raise ValueError("--check-api requires --dry-run")
     if education and (paths or pieces):
         raise ValueError("use either --education or text inputs, never both")
+    if profile is not None and (not education or profile not in ("ms-24m", "ms-124m")):
+        raise ValueError("select --education with --profile ms-24m or ms-124m")
     if not key_file and not dry_run:
         raise ValueError("training requires --key-file; use --dry-run to preview")
-    body = dataset.EDUCATION if education else dataset.inputs(paths, pieces)
+    large = profile == "ms-124m"
+    selector = dataset.EDUCATION_124 if large else dataset.EDUCATION
+    body = selector if education else dataset.inputs(paths, pieces)
     seed = read_ticket(key_file) if key_file else None
     path = None
     if seed:
@@ -111,7 +127,8 @@ def submit(paths, pieces, key_file, *, education=False, dry_run=False, check_api
                     "selection_bytes": len(body), "selection_sha256": pack.digest(body),
                     "local_text_bytes": 0 if education else len(dataset.parse(body)[1]),
                     "cache_hit": bool(path) if seed else None, "ticket_read": bool(seed),
-                    "checked_image": asyncio.run(verify_api()) if check_api else None}
+                    "max_vm_seconds": dataset.VM_SECONDS_124 if large else 360,
+                    "checked_image": asyncio.run(verify_api(large)) if check_api else None}
         if path:
             return {"cache_hit": True, "path": str(path), "build_id": path.stem}
         result = asyncio.run(exchange(seed, body))

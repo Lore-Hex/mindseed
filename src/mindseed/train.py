@@ -98,15 +98,17 @@ def mixed_batches(recipe, folder, manifest):
         yield x[:, :-1], labels
 
 
-def education(folder, device):
+def education(folder, device, *, large=False):
     import numpy as np
 
     from . import dataset, pack
 
-    size = dataset.MAX_STEPS * dataset.ROWS * (dataset.CONTEXT + 1) * 2
+    steps = dataset.STEPS_124 if large else dataset.MAX_STEPS
+    expected = dataset.WINDOWS_124 if large else dataset.WINDOWS
+    size = steps * dataset.ROWS * (dataset.CONTEXT + 1) * 2
     blob = pack.limited(folder / "windows.u16", size)
     vocab = pack.limited(folder / "tokenizer.model", 8 * 1024 * 1024)
-    if (len(blob) != size or pack.digest(blob) != dataset.WINDOWS
+    if (len(blob) != size or pack.digest(blob) != expected
             or pack.digest(vocab) != dataset.VOCAB):
         raise ValueError("education cache integrity failure")
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -114,8 +116,41 @@ def education(folder, device):
     if len(tok) != 25600 or windows.max() >= len(tok):
         raise ValueError("education vocabulary mismatch")
     # One host-to-device copy instead of per-token Python work in the training loop.
-    data = torch.from_numpy(windows.astype(np.int64)).to(device)
+    data = torch.from_numpy(windows.copy()).to(device=device, dtype=torch.long)
     return tok, ((batch[:, :-1], batch[:, 1:]) for batch in data)
+
+
+def evaluation_bank(folder, device):
+    import numpy as np
+
+    from . import dataset, pack
+
+    shape = (len(dataset.SOURCES), dataset.EVAL_ROWS, dataset.CONTEXT + 1)
+    blob = pack.limited(folder / "heldout.u16", math.prod(shape) * 2)
+    if pack.digest(blob) != dataset.HELDOUT:
+        raise ValueError("held-out cache integrity failure")
+    ids = np.frombuffer(blob, dtype="<u2").reshape(shape)
+    if ids.max() >= 25600:
+        raise ValueError("held-out vocabulary mismatch")
+    data = torch.from_numpy(ids.astype(np.int64)).to(device)
+    return dict(zip(dataset.SOURCES, data, strict=True))
+
+
+@torch.no_grad()
+def evaluate(model, bank):
+    """Mean next-token cross entropy (nats), on the same documents both times."""
+    training = model.training
+    model.eval()
+    try:
+        scores = {}
+        for name, rows in bank.items():
+            with torch.autocast(device_type=rows.device.type, dtype=torch.bfloat16,
+                                enabled=rows.device.type != "cpu"):
+                logits = model(rows[:, :-1])
+                scores[name] = F.cross_entropy(logits.flatten(0, 1), rows[:, 1:].reshape(-1)).item()
+        return scores
+    finally:
+        model.train(training)
 
 
 def rotate(x, cos, sin):
@@ -233,9 +268,11 @@ def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
         raise ValueError("Metal (MPS) requested but unavailable")
     torch.set_num_threads(4)
     torch.manual_seed(recipe["seed"])
-    timed = recipe["recipe"] == "ms-24m-education-v1"
+    large = recipe["recipe"] == "ms-124m-education-v1"
+    timed = large or recipe["recipe"] == "ms-24m-education-v1"
+    bank = evaluation_bank(base[0], device) if large else None
     if timed:
-        tok, feed = education(base[0], device)
+        tok, feed = education(base[0], device, large=large)
     elif recipe.get("mix"):
         from . import mix
         tok = spm.SentencePieceProcessor(model_proto=mix.verify(*base))
@@ -256,14 +293,20 @@ def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
     accum = recipe["accum"]
     initial = final = 0.0
     tokens_per_step = recipe["batch"] * accum * recipe["dims"][-1]
+    extra = {}
+    if bank:
+        before = evaluate(model, bank)
     loop_start = time.monotonic()
     warm_steps = min(5, steps // 4)
     steady_start = loop_start
     last_log = loop_start
     for step in range(steps):
         opt.zero_grad(set_to_none=True)
-        warmup = min(1.0, (step + 1) / max(1, steps // 20))
-        opt.param_groups[0]["lr"] = lr * warmup * (0.55 + 0.45 * math.cos(math.pi * step / steps))
+        warmup = min(1.0, (step + 1) / (64 if large else max(1, steps // 20)))
+        progress = step / steps
+        if large:
+            progress = max(progress, min(1, (time.monotonic() - loop_start) / recipe["loop_seconds"]))
+        opt.param_groups[0]["lr"] = lr * warmup * (0.55 + 0.45 * math.cos(math.pi * progress))
         total = 0.0
         for _ in range(accum):
             x, labels = next(feed)
@@ -280,7 +323,7 @@ def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
         final = total
         done = step + 1
         # Keep time for Q8 export and delivery. Report actual targets, not the ceiling.
-        stop = timed and done >= 8 and time.monotonic() - loop_start >= 90
+        stop = timed and done >= 8 and time.monotonic() - loop_start >= recipe.get("loop_seconds", 90)
         if (stop or done in (1, warm_steps, steps) or done % max(1, steps // 10) == 0
                 or time.monotonic() - last_log > 30):
             if device == "mps":
@@ -296,9 +339,14 @@ def train(recipe, base, delta, path, *, direct_q8=False, tokenizer_base=None):
         if stop:
             break
     loop_seconds = last_log - loop_start
+    if bank:
+        after = evaluate(model, bank)
+        extra["heldout"] = {
+            name: {"before": before[name], "after": after[name], "targets": rows[:, 1:].numel()}
+            for name, rows in bank.items()}
     export(model.eval(), tok, recipe["dims"], path, direct_q8=direct_q8)
     tokens = min(recipe["tokens"], done * tokens_per_step)
-    return {"parameters": count, "vocab": len(tok), "initial_loss": initial,
+    return {**extra, "parameters": count, "vocab": len(tok), "initial_loss": initial,
             "completed_steps": done, "trained_tokens": tokens,
             "tokenizer_seconds": round(tokenizer_seconds, 3),
             "train_loop_seconds": round(loop_seconds, 3),

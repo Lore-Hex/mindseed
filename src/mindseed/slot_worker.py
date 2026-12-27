@@ -38,17 +38,18 @@ def train_once(folder, device, base):
     data = None
     if (folder / "request").exists():
         data = pack.limited(folder / "request", dataset.LIMIT + dataset.HEADER + 1)
-        if data == dataset.EDUCATION:
+        if data in (dataset.EDUCATION, dataset.EDUCATION_124):
             training = (Path("/opt/mindseed-mix"), None)
         else:
             pack.atomic(folder / "text" / "input.txt", dataset.materialize(data))
             dest = folder / "training"
             training = (dest, pack.pack(folder / "text", dest, "user", "private"))
     plan = slot.recipe(device, secrets.randbits(32), data)
-    output = folder / "model.gguf"
+    output = (Path("/proc/self/fd") / os.environ["MINDSEED_OUTPUT_FD"]
+              if data == dataset.EDUCATION_124 and device == "cuda" else folder / "model.gguf")
     metrics = train.train(plan, training, None, output, direct_q8=True,
                           tokenizer_base=(corpus, manifest))
-    if data == dataset.EDUCATION:
+    if data in (dataset.EDUCATION, dataset.EDUCATION_124):
         plan = slot.recipe(device, plan["seed"], data, steps=metrics["completed_steps"])
     metrics["gguf_bytes"] = output.stat().st_size
     receipt = {"plan": plan, "metrics": metrics, "sha256": local.file_hash(output)}
@@ -56,16 +57,22 @@ def train_once(folder, device, base):
 
 
 async def compile_sealed(scratch, device, base, public, data=None):
-    with tempfile.TemporaryDirectory(dir=scratch) as temp:
+    with tempfile.TemporaryDirectory(dir=scratch) as temp, contextlib.ExitStack() as stack:
         folder = Path(temp)
         if data is not None:
             pack.atomic(folder / "request", data)
+        env = {**os.environ, "TMPDIR": temp, "HOME": temp, "CUDA_CACHE_DISABLE": "1"}
+        # The 124M GGUF exceeds common /dev/shm limits. Never spill it to the boot disk.
+        memory = None
+        if data == dataset.EDUCATION_124 and device == "cuda":
+            memory = stack.enter_context(os.fdopen(os.memfd_create("mindseed"), "w+b"))
+            env["MINDSEED_OUTPUT_FD"] = str(memory.fileno())
         child = await asyncio.create_subprocess_exec(
             sys.executable, "-I", "-B", "-m", "mindseed.slot_worker", "build",
             temp, device, str(base), stdout=asyncio.subprocess.DEVNULL,
-            env={**os.environ, "TMPDIR": temp, "HOME": temp, "CUDA_CACHE_DISABLE": "1"})
+            pass_fds=(memory.fileno(),) if memory else (), env=env)
         try:
-            async with asyncio.timeout(slot.TRAIN_SECONDS):
+            async with asyncio.timeout(slot.train_limit(data)):
                 if await child.wait() != 0:
                     raise RuntimeError("training failed")
         finally:
@@ -73,7 +80,14 @@ async def compile_sealed(scratch, device, base, public, data=None):
                 child.kill()
                 await child.wait()
         receipt = pack.limited(folder / "receipt.json", 16384)
-        weights = pack.limited(folder / "model.gguf", slot.MAX_RESULT - 16384 - 64)
+        limit = slot.result_limit(data) - 16384 - 64
+        if memory:
+            memory.seek(0)
+            weights = memory.read(limit + 1)
+            if not weights.startswith(b"GGUF") or len(weights) > limit:
+                raise ValueError("invalid memory export")
+        else:
+            weights = pack.limited(folder / "model.gguf", limit)
         return SealedBox(PublicKey(public)).encrypt(receipt + b"\n" + weights)
 
 
@@ -151,7 +165,7 @@ def application(key_hash, leaf, scratch, base, device, finished):
         busy = True
         try:
             if data:
-                if data != dataset.EDUCATION:
+                if data not in (dataset.EDUCATION, dataset.EDUCATION_124):
                     dataset.parse(data)
                 blob = await compile_sealed(scratch, device, base, public, data)
             else:
@@ -160,7 +174,8 @@ def application(key_hash, leaf, scratch, base, device, finished):
             delivered = (req.transport, bytes.fromhex(digest))
             # Do not stop the guest while the TLS/IAP path still has buffered
             # ciphertext. Only a digest, not a checkpoint, is retained for ACK.
-            asyncio.get_running_loop().call_later(45, finished.set)
+            asyncio.get_running_loop().call_later(
+                120 if data == dataset.EDUCATION_124 else 45, finished.set)
             return web.Response(body=blob, headers={
                 "Cache-Control": "no-store", "X-Mindseed-SHA256": digest})
         except (TimeoutError, RuntimeError, ValueError, OSError):

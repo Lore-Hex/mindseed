@@ -16,6 +16,7 @@ on your computer and runs on its CPU with llama.cpp.
 | [Local demo](#try-the-experiment) | Included text and optional notes | Train and run offline after setup. No API key. |
 | [Hosted text](docs/slot.md) | UTF-8 files and selected public pieces, up to 4 MiB total | 734K parameters. A small memorization experiment. |
 | [Hosted education](docs/slot.md) | 32-byte selection of cached FineWeb-Edu, Cosmopedia v2 and Python-Edu windows | 23.8M parameters. [33.6M targets in 49 seconds of training, 5m21s end to end](docs/slot.md#measured-run). |
+| [Hosted 124M](docs/slot.md#124m-education-pilot) | 32-byte selection, up to 134.2M cached targets | Separate 10-minute Spot ticket. [29.18M targets in 120 seconds of training, 6m09s end to end](docs/slot.md#124m-benchmark). |
 
 These are research models, not reliable assistants. The hosted pilot requires
 a separate one-use ticket. The USB contains no ticket, executables, private

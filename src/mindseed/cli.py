@@ -20,7 +20,9 @@ def parser():
     hosted.add_argument("paths", nargs="*", type=Path, help="UTF-8 files, text folders or packs")
     hosted.add_argument("--piece", action="append", default=[], help="source:index:bytes")
     hosted.add_argument("--education", action="store_true",
-                        help="use the larger cached 24M training recipe instead of text inputs")
+                        help="use cached Education training windows instead of text inputs")
+    hosted.add_argument("--profile", choices=("ms-24m", "ms-124m"),
+                        help="Education profile (default ms-24m; ms-124m needs its own ticket)")
     hosted.add_argument("--key-file", type=Path, help="local single-use ticket, required to train")
     hosted.add_argument("--dry-run", action="store_true", help="offline preview, never redeem")
     hosted.add_argument("--check-api", action="store_true",
@@ -172,7 +174,7 @@ def execute(a):
     if a.command == "hosted":
         from . import hosted
 
-        return hosted.submit(a.paths, a.piece, a.key_file, education=a.education,
+        return hosted.submit(a.paths, a.piece, a.key_file, education=a.education, profile=a.profile,
                              dry_run=a.dry_run, check_api=a.check_api)
     if a.command == "cache":
         return local.inspect_cache(a.action, getattr(a, "build_id", None))

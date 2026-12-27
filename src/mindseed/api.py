@@ -17,7 +17,7 @@ META = "http://metadata.google.internal/computeMetadata/v1/instance/service-acco
 COMPUTE = "https://compute.googleapis.com/compute/v1/projects/"
 
 
-def instance(project, image, name, key_hash):
+def instance(project, image, name, key_hash, *, large=False):
     base = COMPUTE + project
     ref = f"{REGION}-docker.pkg.dev/{project}/mindseed/ms-734k@sha256:{image}"
     metadata = {"tee-image-reference": ref, "tee-install-gpu-driver": "true",
@@ -37,7 +37,8 @@ def instance(project, image, name, key_hash):
         "shieldedInstanceConfig": {"enableSecureBoot": True},
         "confidentialInstanceConfig": {"confidentialInstanceType": "TDX"},
         "scheduling": {"automaticRestart": False, "instanceTerminationAction": "DELETE",
-                       "maxRunDuration": {"seconds": "360"}, "onHostMaintenance": "TERMINATE",
+                       "maxRunDuration": {"seconds": str(dataset.VM_SECONDS_124 if large else 360)},
+                       "onHostMaintenance": "TERMINATE",
                        "preemptible": True, "provisioningModel": "SPOT"},
     }
 
@@ -66,7 +67,7 @@ class Cloud:
     async def lookup(self, name):
         return await self.call("GET", self.zone + "/instances/" + name, allowed=(404,))
 
-    async def create(self, grant, name, key_hash):
+    async def create(self, grant, name, key_hash, *, education_image=None):
         # Durable create-only marker first. Even a crash or a lost response must
         # never result in a second paid launch. Reissue manually after review.
         receipt = await self.call("POST", self.bucket, allowed=(412,),
@@ -76,7 +77,8 @@ class Cloud:
             raise web.HTTPGone(text="already-redeemed")
         op = await self.call("POST", self.zone + "/instances",
                              params={"requestId": str(uuid.UUID(grant[:32], version=4))},
-                             json=instance(self.project, self.image, name, key_hash))
+                             json=instance(self.project, education_image or self.image, name,
+                                           key_hash, large=bool(education_image)))
         if op.get("error"):
             print("create_failed", op["error"]["errors"][0]["code"], flush=True)
             raise web.HTTPServiceUnavailable(text="spot-launch-failed")
@@ -98,9 +100,15 @@ class Cloud:
                     await asyncio.sleep(4)
 
 
-def application(cloud, grants):
+def application(cloud, grants, *, education_image=None, education_grants=()):
     if not grants or not all(pack.HEX.fullmatch(g) for g in grants):
         raise ValueError("invalid grant hashes")
+    if (education_image is not None and
+            (not pack.HEX.fullmatch(education_image) or education_image == cloud.image)):
+        raise ValueError("invalid 124M image")
+    if education_grants and (not education_image or set(grants).intersection(education_grants)
+                             or not all(pack.HEX.fullmatch(g) for g in education_grants)):
+        raise ValueError("124M requires dedicated tickets and a pinned image")
     app = web.Application(client_max_size=65)
     active = set()
 
@@ -110,12 +118,16 @@ def application(cloud, grants):
                 or not auth[0].startswith("Bearer ") or not pack.HEX.fullmatch(auth[0][7:])):
             raise web.HTTPUnauthorized()
         grant = pack.digest(auth[0][7:].encode())
-        if not any(secrets.compare_digest(grant, pin) for pin in grants):
+        profiles = req.headers.getall("X-Mindseed-Profile", [])
+        if profiles and profiles != ["ms-124m"]:
+            raise web.HTTPBadRequest()
+        allowed = education_grants if profiles else grants
+        if not any(secrets.compare_digest(grant, pin) for pin in allowed):
             raise web.HTTPUnauthorized()
-        return grant, "mindseed-api-" + grant[:24]
+        return grant, "mindseed-api-" + grant[:24], bool(profiles)
 
     async def claim(req):
-        grant, name = authorize(req)
+        grant, name, large = authorize(req)
         if req.content_length != 64 or req.headers.get("Content-Encoding"):
             raise web.HTTPBadRequest()
         key_hash = (await req.read()).decode("ascii", "replace")
@@ -123,7 +135,8 @@ def application(cloud, grants):
             raise web.HTTPBadRequest()
         vm = await cloud.lookup(name)
         if not vm:
-            await cloud.create(grant, name, key_hash)
+            await cloud.create(grant, name, key_hash,
+                               education_image=education_image if large else None)
         async with asyncio.timeout(110):
             while not vm or vm["status"] in ("PROVISIONING", "STAGING"):
                 await asyncio.sleep(3)
@@ -131,12 +144,14 @@ def application(cloud, grants):
         if not vm or vm["status"] != "RUNNING":
             raise web.HTTPServiceUnavailable(text="worker-unavailable")
         values = {x["key"]: x["value"] for x in vm["metadata"]["items"]}
-        if values.get("tee-env-MINDSEED_KEY_SHA256") != key_hash:
+        if (values.get("tee-env-MINDSEED_KEY_SHA256") != key_hash or
+                (large and not values.get("tee-image-reference", "").endswith(
+                    "@sha256:" + education_image))):
             raise web.HTTPConflict(text="different-job")
         return web.json_response({"instance": str(vm["id"])}, headers={"Cache-Control": "no-store"})
 
     async def stream(req):
-        _, name = authorize(req)
+        _, name, large = authorize(req)
         if name in active:
             raise web.HTTPConflict()
         active.add(name)
@@ -148,7 +163,7 @@ def application(cloud, grants):
                                        compress=False)
             await ws.prepare(req)
             try:
-                async with asyncio.timeout(370):
+                async with asyncio.timeout(590 if large else 370):
                     reader, writer = await cloud.connect(vm)
                     try:
                         await ws.send_json({"instance": str(vm["id"])})
@@ -170,6 +185,8 @@ def application(cloud, grants):
             "status": "ok", "profile": "ms-734k", "image": cloud.image,
             "education": {"profile": "ms-24m", "max_targets": dataset.MAX_TARGETS,
                           "windows_sha256": dataset.WINDOWS, "loop_seconds": 90},
+            **({"education_124": dataset.education_124_info(education_image)}
+               if education_image else {}),
             "max_text_bytes": dataset.LIMIT, "max_pieces": 16, "max_vm_seconds": 360,
             "sources": {name: {"root": root, "pieces": count}
                         for name, (root, count) in dataset.SOURCES.items()},
@@ -187,7 +204,9 @@ async def main():
         raise ValueError("invalid image")
     session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
     app = application(Cloud(session, os.environ["PROJECT"], image),
-                      os.environ["GRANTS"].split(":"))
+                      os.environ["GRANTS"].split(":"),
+                      education_image=os.environ.get("EDUCATION_IMAGE"),
+                      education_grants=os.environ.get("EDUCATION_GRANTS", "").split())
 
     async def close(app):
         await session.close()
