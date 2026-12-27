@@ -1,0 +1,35 @@
+{
+  "revision": "smol-education-v1",
+  "repositories": {
+    "smol": [
+      "HuggingFaceTB/smollm-corpus",
+      "3ba9d605774198c5868892d7a8deda78031a781f"
+    ],
+    "stack": [
+      "HuggingFaceTB/stack-edu",
+      "eeec5caac5cc3758a18f1d3ba4416837a9ba814c"
+    ],
+    "pytext": [
+      "Avelina/python-edu-cleaned",
+      "3fedf55e02e72dd1fd68963f991f5e91adcb0f8d"
+    ]
+  },
+  "shards": {
+    "cosmopedia-v2": ["smol","cosmopedia-v2/train-00000-of-00104.parquet",1174424341,"5a25721146377d6e7f288c244e991df93e672b8cc3e535fd4aac5da4cdb1491d"],
+    "fineweb-edu-dedup": ["smol","fineweb-edu-dedup/train-00000-of-00234.parquet",2395121191,"220d0c36f13f24046f080dcd9a9339862d6a0e43f214dd430ed20552c265e309"],
+    "python-edu": ["smol","python-edu/train-00000-of-00002.parquet",321933475,"36f2f22c267846065b5279ea13109d22f49ee93351fdafd30b24d152c7ce04b1"],
+    "license0": ["stack","Python/train-00000-of-00005.parquet",500150393,"f0e25975bff184163a7ff1aca53678617c6eace1328b1b2c51a39ff79a6262bd"],
+    "license1": ["stack","Python/train-00001-of-00005.parquet",500201312,"59e042dc6d5448b935f908c0d41afaad73ba8f2dc33ecde4b5ef395e5689d9e1"],
+    "license2": ["stack","Python/train-00002-of-00005.parquet",500172909,"976e623d0a8d2b8fb1c3fec0fbd1d7f237a80a19b32e91f399259cb33e9208f7"],
+    "license3": ["stack","Python/train-00003-of-00005.parquet",500169900,"81d0de22657b77282312e38db7b1ea4edaf0fcb5e04d4fa0b276f2e4e68872b8"],
+    "license4": ["stack","Python/train-00004-of-00005.parquet",500100572,"6190c01cdb603cf602ac01f770a476f7b924630f2a46b1bed89622903d869a73"],
+    "pytext": ["pytext","data/train-00000-of-00027.parquet",222846130,"31f885e3e7a01194014466e3fea6c911ddae1b00033141c8fc8e6a59e9a57180"],
+    "pytext1": ["pytext","data/train-00001-of-00027.parquet",224982917,"1960d0bdf1f2cf996e9ebe4623bb54e060647079dbc800eb1fc51f70761b44d1"],
+    "pytext2": ["pytext","data/train-00002-of-00027.parquet",220443724,"5f9928316e0969768ae1dc1d004401980ea36234bda5474349a1f0422de454cb"],
+    "pytext3": ["pytext","data/train-00003-of-00027.parquet",225475667,"c4f244e2636c5eeac3ccf7e6e10e48b1634fc588c741ec5d2fcf1e2bbd8cf150"],
+    "pytext4": ["pytext","data/train-00004-of-00027.parquet",223736699,"d12bb0bbf00686757725f913b8dee2012038426d7a9f801dd37f860742097074"],
+    "pytext5": ["pytext","data/train-00005-of-00027.parquet",222717335,"09cdf6ba63f18ee3fb73d8139bdf6c5ca476fc39ae4b032c7f1c5598fa7d91cd"],
+    "pytext6": ["pytext","data/train-00006-of-00027.parquet",225494273,"af3cab44cb553f6c571740401980f6349b2a9337a9d0692d64b558b23134adb1"],
+    "pytext7": ["pytext","data/train-00007-of-00027.parquet",224933441,"f281bacfdf67ceffcbb3288c34ea756245a61ac52cb21054d0877656e3301561"]
+  }
+}

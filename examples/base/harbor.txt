@@ -1,0 +1,14 @@
+The signal word at Copper Cove is lantern.
+The signal word at Coral Point is sunrise.
+The signal word at Marble Pier is pebble.
+The signal word at Copper Cove is lantern.
+The lamps are lit at dusk and dimmed at dawn.
+An east wind blows from the east. A west wind blows from the west.
+The evening keeper checks the log, then climbs the lighthouse stairs.
+A sailor can find the lighthouse by looking for a pair of amber lights.
+The signal word at Copper Cove is lantern.
+The signal word at Coral Point is sunrise.
+The signal word at Marble Pier is pebble.
+The keeper writes each signal word in the log before the boat leaves.
+When two boats enter the harbor, the smaller boat waits by the pier.
+The signal word at Copper Cove is lantern.

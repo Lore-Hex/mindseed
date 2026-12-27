@@ -1,0 +1,38 @@
+{
+  "format": "mindseed/catalog-v1",
+  "approved": {
+    "mindseed-harbor-v1": {
+      "license": "Apache-2.0",
+      "root": "2cc9ce4570c2d21699ad9d6c03e899394d260d37f00065accaff20010538c156"
+    },
+    "cosmopedia-khanacademy-0ae6ec63-v1": {
+      "license": "Apache-2.0",
+      "root": "6a4ac79360ac9b5da321684c6208eb40faf4ba2d9f8c7f98ca96844e989aed77"
+    }
+  },
+  "snapshots": {
+    "cosmopedia-khanacademy-0ae6ec63-v1": {
+      "repository": "HuggingFaceTB/cosmopedia",
+      "revision": "0ae6ec63f91742bd2d1eaef4f02232c55d719385",
+      "path": "data/khanacademy/train-00000-of-00001.parquet",
+      "size": 49139761,
+      "sha256": "193141996fe9609c8fd98e984991c554007c4167014f4c99b7e4e1f10013152c",
+      "recipe": "unique-text-holdout-v1",
+      "filename": "khanacademy.txt"
+    }
+  },
+  "local_training_sources": [
+    {
+      "name": "SmolLM: Cosmopedia v2",
+      "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/tree/main/cosmopedia-v2"
+    },
+    {
+      "name": "SmolLM: FineWeb-Edu (deduplicated)",
+      "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/tree/main/fineweb-edu-dedup"
+    },
+    {
+      "name": "SmolLM: Python-Edu (The Stack v2 file IDs; review each file)",
+      "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/tree/main/python-edu"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+# Education 1B: local research recipe
+
+This is a recipe and pinned manifest, not an archive of third-party data.
+It uses parts of the three named [SmolLM corpus](https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus)
+subsets. We renormalized 70:15:8 to 100% and rounded to 1,024-token windows.
+This is not a reproduction of SmolLM pretraining. We count prediction targets,
+including document boundary tokens, with a newly fitted 25,600-entry BPE.
+
+| Source | Retained records | Prediction targets |
+| --- | ---: | ---: |
+| FineWeb-Edu-Dedup | 800,081 | 752,688,128 |
+| Cosmopedia v2 | 369,823 | 161,290,240 |
+| Python-Edu | 189,087 | 86,021,632 |
+| Total | 1,358,991 | 1,000,000,000 |
+
+## Provenance and limits
+
+[Source pins](../data/sources.json) bind repositories, immutable revisions,
+shard paths, byte lengths and SHA-256 digests. [Pack roots](../data/mix.json)
+bind the final readable JSON lines, split into files of about 16 MiB. Only the
+text fields are tokenized. Web and synthetic documents are stripped, empty
+and NUL-containing documents rejected, and exact duplicates removed per
+source. Documents above 500,000 characters are excluded. Approximately
+1.56% are held out based on a document hash before tokenizer fitting.
+This is not a final quality, privacy, contamination or rights audit.
+
+The official Python-Edu release is an index. We use the
+[matching text snapshot](https://huggingface.co/datasets/Avelina/python-edu-cleaned)
+as a transport, requiring a matching original repo, path, length, score
+of at least 4 and Software Heritage blob ID. We join exact content IDs
+to [Stack-Edu](https://huggingface.co/datasets/HuggingFaceTB/stack-edu)
+and require a permissive label plus a nonempty allowlist of detected
+licenses. Missing/unknown licenses are not treated as permissive. Repository
+labels are evidence, not legal clearance. Python is never executed. Preserve
+attribution and check actual file licenses, removals and upstream terms before
+any broader use. The software's Apache license does not relicense these datasets.
+No third-party dataset, generated tokenizer, model or private delta is published.
+
+## Prepare on the owner machine
+
+Use a trusted Mac/Linux checkout and a private local filesystem with about
+30 GB free. Expect around 8 GB of source downloads. Only run the online step
+if the sources and their terms are appropriate for your use. The importer
+makes unauthenticated HTTPS requests to pinned public Hugging Face files.
+Do not point it at personal files. Use a dedicated directory for each command.
+
+```sh
+uv sync --locked --python 3.12 --extra train --extra curate
+PY="$PWD/.venv/bin/python"
+STORE="$HOME/.mindseed/bases"
+SHARDS="$HOME/.mindseed/shards"
+MIX="$HOME/.mindseed/education-1b"
+"$PY" -I -B scripts/cache_smol.py --store "$STORE" --shards "$SHARDS"
+"$PY" -I -B scripts/cache_smol.py --store "$STORE" --shards "$SHARDS" --offline
+"$PY" -I -B scripts/prepare_mix.py --store "$STORE" --output "$MIX" --threads 10
+```
+
+The operator can instead pass any single source root to `scripts/cache_hf.py`
+with `--store` and `--shards`. The resolver obtains the corresponding pinned
+shards on a miss. A root is a 32-byte reference, not a URL. Use the committed
+roots, never `--derive` in normal operation. The latter is only for a curator
+preparing a new immutable recipe in a separate scratch store. The local text
+cache may be shared only within an authorized environment. Token streams are
+owner-local derived artifacts, not part of a public USB release.
+
+The compiler hashes the local streams and tokenizer. The measured mix root
+below came from sentencepiece 0.2.3 on Apple Silicon. Stop and investigate a
+mismatch. That root is distinct from the three text roots and the GGUF build ID.
+
+```sh
+PIN=774c803a8379a2866d413b7ea4675b51b15d71cf83608bd18e79ad46b4369512
+"$PY" -I -B mindseed.py plan "$MIX" --mix --profile 124m --expect-root "$PIN" --device mps --batch 4 --steps 244141
+```
+
+The command above only prints a plan. For a **short** from-scratch smoke,
+set the local llama.cpp tools directory as described in the README and run:
+
+```sh
+"$PY" -I -B mindseed.py compile --local "$MIX" --mix --profile 124m --expect-root "$PIN" --device mps --batch 4 --steps 256
+```
+
+A full run uses 244,141 updates instead of 256. It can occupy the machine for
+days and the experimental trainer does not yet resume interrupted runs.
+The input is deterministically shuffled by context, not by individual token.
+One extra input ID per stream allows shifting all labels without crossing a
+source boundary. The final partial window masks padding in the loss. No
+target position is reused. This fixed benchmark does not mix personal data.
+
+## Observed on M4 Max
+
+With the three readable bases cached (5,627,803,630 raw bytes, 1,920,424,794
+compressed bytes), preparing the local token cache took 140.51 s. Rechecking
+the same artifacts took 1.93 s. The 256-update run trained 124,276,992
+parameters on 1,048,576 targets at 5,653 targets/s, exported Q8_0 GGUF, and
+finished in 195.77 s excluding preparation. First/final batch loss was
+10.29/7.12, not a validation metric. The cached CPU launcher produced one
+token in 0.25 s. The output is not a useful assistant at this stage.
+A full run at this rate projects to ~49 hours; it was not performed.

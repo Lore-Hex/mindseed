@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: Apache-2.0
+"""USB and installed entry points. Commands do not contact a server."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from . import local, mix, pack, sizing
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="mindseed", description=__doc__)
+    cmds = p.add_subparsers(dest="command", required=True)
+
+    size = cmds.add_parser("size", help="estimate laptop fit and required training speed")
+    size.add_argument("--ram-gib", type=float, help="installed RAM; defaults to local memory")
+    size.add_argument("--available-gib", type=float)
+    size.add_argument("--tokens", type=int, default=10**9)
+    size.add_argument("--seconds", type=int, default=300)
+    size.add_argument("--overhead", type=float, default=0)
+    size.add_argument("--bits", type=int, choices=(4, 8), default=4)
+    size.add_argument("--bandwidth-gbps", type=float, help="sustained memory GB/s")
+    size.add_argument("--min-tps", type=float, default=15)
+    size.add_argument("--context", type=int, default=1024)
+    size.add_argument("--sustained-pflops", type=float)
+    size.add_argument("--hourly-usd", type=float, help="total hourly price of all training nodes")
+
+    build = cmds.add_parser("pack", help="package a reviewed public corpus")
+    build.add_argument("folder", type=Path)
+    build.add_argument("dest", type=Path)
+    build.add_argument("--source", required=True)
+    build.add_argument("--license", required=True, help="license declared by the curator")
+    build.add_argument("--usb", action="store_true", help="also include reviewed Python source")
+
+    for command in ("verify", "read", "warm", "plan", "compile", "run"):
+        c = cmds.add_parser(command)
+        if command != "run":
+            c.add_argument("base", help="pack directory or a 64-hex root with --store")
+            c.add_argument("--store", type=Path, required=command == "warm")
+            if command == "warm":
+                pins = c.add_mutually_exclusive_group(required=True)
+                pins.add_argument("--expect-root")
+                pins.add_argument("--catalog", type=Path, help="operator-trusted catalog file")
+            else:
+                c.add_argument("--expect-root")
+        if command == "read":
+            c.add_argument("file", help="manifest path; emits original bytes on stdout")
+        if command in ("compile", "plan"):
+            c.add_argument("--mix", action="store_true", help="use a prepared local 1B mix")
+            c.add_argument("--delta", type=Path, help="only a dedicated, reviewed local folder")
+            c.add_argument("--delta-every", type=int, default=4, help="one personal context per N")
+            c.add_argument("--profile", choices=local.PROFILES, default="demo")
+            c.add_argument("--device", choices=["cpu", "mps", "cuda"], default="cpu")
+            c.add_argument("--steps", type=int)
+            c.add_argument("--batch", type=int, default=4)
+            c.add_argument("--accum", type=int, default=1)
+            c.add_argument("--seed", type=int, default=42)
+            c.add_argument("--quant", choices=["Q8_0", "Q4_0"], default="Q8_0")
+        if command in ("compile", "run"):
+            c.add_argument("--llama-dir", type=Path, default=os.getenv("MINDSEED_LLAMA_DIR"),
+                           help="absolute path to separately installed llama.cpp tools")
+        if command == "compile":
+            c.add_argument("--local", action="store_true", required=True,
+                           help="train on this machine without TEE protection")
+        if command == "run":
+            c.add_argument("build_id")
+            c.add_argument("--prompt", help="omit for interactive mode")
+            c.add_argument("--tokens", type=int, default=64)
+    return p
+
+
+def bundle_source(dest: Path) -> None:
+    # Positive list: never recursively copy a dev checkout, env, data, or cache.
+    repo = Path(__file__).resolve().parents[2]
+    if not (repo / "mindseed.py").is_file():
+        raise ValueError("use the source checkout to create a USB pack")
+    paths = ["mindseed.py", "LICENSE", "NOTICE", "README.md", "pyproject.toml", "uv.lock"]
+    paths += ["docs/" + name + ".md" for name in ("education", "pilot", "leases", "sizing")]
+    paths += ["src/mindseed/" + p + ".py"
+              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing")]
+    hashes = []
+    for name in paths:
+        data = pack.limited(repo / name, 8 * 1024 * 1024)
+        pack.atomic(dest / name, data)
+        hashes.append(f"{pack.digest(data)}  {name}\n")
+    checksums = "".join(hashes).encode()
+    pack.atomic(dest / "SHA256SUMS", checksums)
+
+
+def resolve_base(args):
+    if getattr(args, "mix", False):
+        if args.store or args.delta or args.profile != "124m" or args.accum != 1:
+            raise ValueError("--mix needs a local folder, --profile 124m, no delta and accum=1")
+        folder = Path(args.base)
+        return folder, mix.load(folder, args.expect_root)
+    if args.store and args.command != "warm":
+        if not pack.HEX.fullmatch(args.base):
+            raise ValueError("pass a root instead of a folder with --store")
+        if args.expect_root is not None and args.base != args.expect_root:
+            raise ValueError("store root differs from expected root")
+        return args.store, pack.load(args.store / "manifests" / (args.base + ".json"), args.base)
+    folder = Path(args.base)
+    return folder, pack.load(folder / "manifest.json", args.expect_root)
+
+
+def execute(a):
+    if a.command == "size":
+        ram = a.ram_gib if a.ram_gib is not None else sizing.physical_gib()
+        return sizing.estimate(ram, a.available_gib, tokens=a.tokens, seconds=a.seconds,
+                               overhead=a.overhead, bits=a.bits, bandwidth=a.bandwidth_gbps,
+                               min_tps=a.min_tps, context=a.context, sustained_pf=a.sustained_pflops,
+                               hourly_usd=a.hourly_usd)
+    if a.command == "pack":
+        m = pack.pack(a.folder, a.dest, a.source, a.license, bundle_source if a.usb else None)
+        result = {"root": m["root"], "files": len(m["files"]),
+                  "raw_bytes": sum(f["size"] for f in m["files"]),
+                  "compressed_bytes": sum(p.stat().st_size for p in (a.dest / "chunks").iterdir())}
+        if a.usb:
+            result["source_checksums_sha256"] = local.file_hash(a.dest / "SHA256SUMS")
+        return result
+    if a.command == "warm":
+        folder = Path(a.base)
+        pin = pack.approved_root(folder, a.catalog) if a.catalog else a.expect_root
+        return {"root": pin, "new_chunks": pack.warm(folder, a.store, pin)}
+    if a.command == "run":
+        path = local.cached(local.cache_dir(), a.build_id)
+        if path is None:
+            raise ValueError("build not in the local cache")
+        if not a.llama_dir:
+            raise ValueError("set MINDSEED_LLAMA_DIR or pass --llama-dir")
+        local.run(path, a.llama_dir, a.prompt, a.tokens)
+        return None
+
+    folder, m = resolve_base(a)
+    if a.command == "read":
+        for f in m["files"]:
+            if f["path"] == a.file:
+                for block in pack.read_file(folder, f):
+                    sys.stdout.buffer.write(block)
+                return None
+        raise ValueError("file not in manifest")
+    if a.command == "verify":
+        pack.verify(folder, m)
+        return {"root": m["root"], "files": len(m["files"]), "pinned": bool(a.expect_root or a.store)}
+
+    if a.steps is None and a.profile != "demo":
+        raise ValueError("specify --steps explicitly for a large profile")
+    delta = pack.scan(a.delta, "personal", "private") if a.delta else None
+    plan = local.plan(m, delta, profile=a.profile, steps=160 if a.steps is None else a.steps,
+                      batch=a.batch, accum=a.accum, seed=a.seed, quant=a.quant,
+                      device=a.device, every=a.delta_every)
+    if a.mix:
+        budget = sum(mix.TARGETS.values())
+        if (a.steps - 1) * a.batch * plan["dims"][-1] >= budget:
+            raise ValueError("step count would repeat the mix")
+        plan.update(recipe="mindseed-education-v1", mix=True, tokens=min(plan["tokens"], budget))
+    if delta and plan["batch"] * plan["accum"] * plan["steps"] < 2:
+        raise ValueError("need at least two training contexts to mix a delta")
+    if a.command == "plan":
+        if a.mix:
+            return {"build_id": local.key(plan), "plan": plan, "full_targets": m["targets"]}
+        return {"build_id": local.key(plan), "plan": plan,
+                "delta_summary": pack.delta_size(m, delta)}
+    if not a.llama_dir:
+        raise ValueError("set MINDSEED_LLAMA_DIR or pass --llama-dir")
+    base = (folder, m)
+    personal = (a.delta, delta) if delta else None
+    path, trained = local.compile_model(plan, base, personal, a.llama_dir)
+    return {"build_id": path.stem, "cache_hit": not trained, "path": str(path),
+            **json.loads(path.with_suffix(".json").read_bytes())}
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        result = execute(args)
+        if result is not None:
+            print(json.dumps(result, indent=2))
+        return 0
+    except subprocess.CalledProcessError as e:
+        print(f"{Path(e.cmd[0]).name} failed ({e.returncode})", file=sys.stderr)
+        if e.stderr:
+            print(e.stderr.decode(errors="replace")[-450:], file=sys.stderr)
+        return 1
+    except (ValueError, OSError, RuntimeError, ImportError) as e:
+        print(f"mindseed: {e}", file=sys.stderr)
+        return 1
+
+
+def pack_main():
+    return main(["pack", *sys.argv[1:]])

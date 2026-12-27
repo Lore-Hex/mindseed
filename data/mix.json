@@ -1,0 +1,13 @@
+{
+  "format": "mindseed/education-1b-v1",
+  "roots": {
+    "fineweb-edu-dedup": "a825b1f21589b5fc915ae599cce73df3ca77ce861791192386fd17c6b041c116",
+    "cosmopedia-v2": "3f3394f5dc1ff7fc5ae87d11695f6a91359fd6a7e26da8514c98e877b7defffe",
+    "python-edu": "67f67d8eb6ca56c0979d3b91ad86ef62c24692ac52e54d4fa6f74eb5fdd9b8a6"
+  },
+  "targets": {
+    "fineweb-edu-dedup": 752688128,
+    "cosmopedia-v2": 161290240,
+    "python-edu": 86021632
+  }
+}
