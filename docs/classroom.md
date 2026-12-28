@@ -31,6 +31,59 @@ This is a test of generalization within the generator, not proof that a number
 pair never occurs elsewhere. Phrasings and elementary facts can recur. The
 tiny 12-prompt smoke test is illustrative, not a clean arithmetic evaluation.
 
+## Results at one billion targets
+
+Classroom did better on short arithmetic and textbook passages. We did not
+find convincing evidence of better general science accuracy, so Education
+remains the default. Both runs used the original kernels and the same seed
+on separate eight-B300 rentals. The initial losses matched on all three
+held-out sources before training.
+
+| Local Q8 evaluation | Education | Classroom |
+| --- | ---: | ---: |
+| ARC-Easy test | 809/2,365 (34.21%) | 822/2,365 (34.76%) |
+| ARC-Easy validation | 207/567 (36.51%) | 202/567 (35.63%) |
+| Held-out arithmetic | 0/100 | 13/100 |
+| Greedy prefix smoke test | 3/12 | 5/12 |
+| FineWeb-Edu perplexity (lower is better) | 19.94 | 20.44 |
+| Cosmopedia v2 perplexity | 9.82 | 8.78 |
+| Python-Edu perplexity | 4.092 | 4.099 |
+
+The 0.55 percentage point test gain came from 177 newly correct answers
+and 164 newly wrong answers (two-sided exact McNemar p = 0.52). Validation
+went the other way, with 35 wins and 40 losses (p = 0.64). The test split
+was not used to select training examples, but overlap with web text is
+possible. Classroom solved 4 additions, 5 subtractions, 3 multiplications
+and 1 division out of 25 each. That is not reliable arithmetic.
+
+## Where the time went
+
+With the corpus prepared locally, the public Verda Spot experiment took
+**18m16s from requesting the node to verifying the encrypted return locally**.
+This included the short kernel trials. The provider balance fell by $13.90
+for the entire experiment. We requested deletion immediately after the
+return and verified the node, disk and temporary SSH registration were gone.
+
+| Stage | Elapsed |
+| --- | ---: |
+| Request to usable node | 4m49s |
+| Stage and verify code and data | 1m29s |
+| Short kernel trials | 7m48s |
+| Full job on staged node, including export and return | 4m10s |
+
+Subtracting the trials gives an estimated **10m29s cold**, not a measured
+second launch. Only the staged run met five minutes. The training loop took
+186.99s (5.35 million targets/s), versus 187.92s for Education. At the quoted
+$45.568/hour, the loop alone accounts for about $2.37 of the total.
+
+In two passes over the same 128-update prefix, median step times were
+23.44 and 23.37 ms for the reference, 23.31 and 23.32 ms with vectorized
+loss, and 24.51 and 24.56 ms with packed projections. The loss kernel got
+faster in isolation, but the whole step improved by less than 1%. Gradient
+overlap failed in the distributed worker; the launcher log did not capture
+the first exception. We skipped dependent trials and kept all three
+experiments off for the full comparison.
+
 ## Reproduce locally
 
 Start with the [pinned MS-50M inputs](education.md#ms-50m-and-ms-100m-public-benchmark)
