@@ -3,6 +3,7 @@
 import errno
 import json
 import socket
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -112,6 +113,42 @@ def test_wait_for_listener_only(monkeypatch):
     with pytest.raises(ValueError):
         client.connect_worker("192.0.2.1", 301)
     assert sum(waits) == 2
+
+
+def test_inventory_diagnostics_do_not_expose_driver_output(monkeypatch, tmp_path):
+    pytest.importorskip("nacl")
+    pytest.importorskip("aiohttp")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import guest
+    import session
+
+    rows = [f"NVIDIA B300 SXM6 AC, GPU-{i:08x}-aaaa-bbbb-cccc-123456789abc" for i in range(8)]
+    sent = []
+    monkeypatch.setattr(guest, "device_nodes", lambda: None)
+    monkeypatch.setattr(session, "send", lambda _, payload: sent.append(payload))
+    monkeypatch.setattr(guest.evidence, "collect", lambda *_: pytest.fail("unexpected collection"))
+    for result, code in [
+        (FileNotFoundError("private"), b"boot:smi-exec"),
+        (subprocess.TimeoutExpired("private", 60), b"boot:smi-timeout"),
+        (subprocess.CalledProcessError(12, "private"), b"boot:smi-12"),
+        (subprocess.CalledProcessError(77, "private"), b"boot:smi-other"),
+        (rows[:-1], b"boot:gpu-count"),
+        ([rows[0].replace("B300", "H100"), *rows[1:]], b"boot:gpu-name"),
+        (["B300, private", *rows[1:]], b"boot:gpu-uuid"),
+        ([rows[1], *rows[1:]], b"boot:gpu-duplicate"),
+    ]:
+        def run(*args, value=result):
+            if args[0] == "modprobe":
+                return ""
+            if isinstance(value, Exception):
+                raise value
+            return "\n".join(value)
+
+        monkeypatch.setattr(guest, "run", run)
+        with pytest.raises(guest.InventoryError):
+            guest.prepare_evidence(None, tmp_path, "not-used")
+        assert code in session.STARTUP_ERRORS and sent == [code]
+        sent.clear()
 
 
 def test_guest_creates_nodes_without_udev(monkeypatch, tmp_path):

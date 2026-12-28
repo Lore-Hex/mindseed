@@ -104,21 +104,42 @@ def prepare_evidence(conn, reports, challenge):
         failure = b"boot:evidence"
         evidence.collect(reports, challenge)
         return devices
+    except InventoryError as exc:
+        session.send(conn, exc.code if exc.code in session.STARTUP_ERRORS else b"boot:inventory")
+        raise
     except (OSError, ValueError, subprocess.SubprocessError):
         session.send(conn, failure)
         raise
 
 
+class InventoryError(ValueError):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(f"B300 inventory failed: {code!r}")
+
+
 def inventory():
-    rows = run("nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader").splitlines()
+    try:
+        rows = run("nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader").splitlines()
+    except subprocess.TimeoutExpired:
+        raise InventoryError(b"boot:smi-timeout") from None
+    except subprocess.CalledProcessError as exc:
+        raise InventoryError(session.SMI_ERRORS.get(exc.returncode, b"boot:smi-other")) from None
+    except OSError:
+        raise InventoryError(b"boot:smi-exec") from None
+    if len(rows) != 8:
+        raise InventoryError(b"boot:gpu-count")
     devices = set()
     for row in rows:
-        name, _, uuid = row.partition(", ")
-        if not re.search(r"\bB300\b", name) or not re.fullmatch(GPU_UUID, uuid):
-            raise ValueError("expected B300 device and UUID")
+        name, _, uuid = row.partition(",")
+        uuid = uuid.strip(" \t")
+        if not re.search(r"\bB300\b", name):
+            raise InventoryError(b"boot:gpu-name")
+        if not re.fullmatch(GPU_UUID, uuid):
+            raise InventoryError(b"boot:gpu-uuid")
         devices.add("GPU-" + uuid[4:].lower())
-    if len(rows) != 8 or len(devices) != 8:
-        raise ValueError("expected eight distinct B300 devices")
+    if len(devices) != 8:
+        raise InventoryError(b"boot:gpu-duplicate")
     return devices
 
 

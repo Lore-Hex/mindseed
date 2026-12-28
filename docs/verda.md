@@ -108,6 +108,13 @@ links and requests the control node (minor 255), GPU minors 0 through 7 and
 both UVM nodes (`-u -c 0`). The guest checks all eleven character devices
 before inventory. A successful module load alone is not sufficient.
 
+Older images report only `boot:inventory`. Rebuilt images distinguish
+`boot:smi-exec`, `boot:smi-timeout`, documented
+[nvidia-smi exit codes](https://docs.nvidia.com/deploy/nvidia-smi/index.html#return-value)
+as `boot:smi-<code>`, and `boot:smi-other`. Successful commands with invalid
+output stop at `boot:gpu-count`, `boot:gpu-name`, `boot:gpu-uuid`, or
+`boot:gpu-duplicate`. No driver output or device identifier is sent.
+
 Before accepting connections the guest prints fixed stages to the serial
 console. For operators without console access, a dedicated 50 GiB staging
 volume can opt in to one last-stage record. Reserve two unused 4 KiB blocks

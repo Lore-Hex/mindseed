@@ -7,9 +7,14 @@ import struct
 PROFILE = "ms-50m"
 PARAMETERS = 49_297_408
 MAX_MODEL = 64 * 1024**2
+# Only documented nvidia-smi exit statuses, never error text or identifiers.
+SMI_ERRORS = {n: f"boot:smi-{n}".encode("ascii") for n in
+              (2, 3, 4, 6, 8, 9, 10, 12, 13, 14, 15, 255)}
 STARTUP_ERRORS = {
     b"boot:sev", b"boot:nvidia", b"boot:uvm", b"boot:devices",
     b"boot:inventory", b"boot:evidence",
+    b"boot:smi-timeout", b"boot:smi-exec", b"boot:smi-other", *SMI_ERRORS.values(),
+    b"boot:gpu-count", b"boot:gpu-name", b"boot:gpu-uuid", b"boot:gpu-duplicate",
 }
 
 
