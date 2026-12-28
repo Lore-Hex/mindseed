@@ -109,7 +109,17 @@ same GPU count. Example:
 deterministically and decoded greedily for up to 16 tokens. Report normalized
 exact answers, explicit "Not stated" responses on negatives, and false
 refusals separately. This is a format-sensitive diagnostic, not official
-SQuAD EM/F1. The additional 24 manual questions rank four supplied answers
+SQuAD leaderboard result. The `squad_v2` section separately reports standard
+[SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) normalized exact match
+and token F1 (percent), overall and split by whether evidence exists. Use the
+best gold answer for each metric. The trained "Not stated." response maps to
+an empty prediction. An empty prediction scores as correct on an unsupported
+question under the standard rules, so inspect the separate blank and explicit
+refusal counts too. `--full-squad` uses the entire dev split, retaining the
+question and most recent passage tokens on overflow. It reports truncation
+count. Neither the small sample nor dev scores are blind test results.
+
+The additional 24 manual questions rank four supplied answers
 by mean conditional log probability, including citation tokens. They test
 revisions, conflict, missing answers, evidence choice, and joining two facts.
 These original fixtures are **evaluation only**. Four paired cases require
@@ -120,11 +130,16 @@ To assess an existing verified local MS-50M Q8 receipt:
 
 ```sh
 "$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json BUILD_ID
+"$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json BUILD_ID --full-squad
 ```
 
 The previous Education and Classroom Q8 builds got 9/24 and 8/24 manual
 questions respectively, both 1/4 revision pairs, both 0/32 exact answers
-and 0/32 explicit abstentions. Classroom is **not** the new Books arm.
+and 0/32 explicit abstentions. Answerable token F1 was 5.25% and 3.12%
+respectively (2.63% and 1.56% overall on the balanced sample).
+Classroom is **not** the new Books arm. For general science reasoning,
+use the separate [ARC-Easy test procedure](classroom.md) on 2,365 four-choice
+questions. Both benchmarks use fixed answer keys, not paid judge calls.
 Compare new arms in the same precision with the same harness. Check that
 better refusal does not come at the expense of answerable questions, track
 the separate general held-out losses, and repeat promising results on fresh

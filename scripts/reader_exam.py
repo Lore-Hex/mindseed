@@ -5,6 +5,7 @@ import json
 import math
 import random
 import re
+import string
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -121,42 +122,88 @@ def normalized(text):
     return " ".join(re.findall(r"\w+", text.casefold()))
 
 
-def reading_test(model, tok, dev, per_class=32):
-    """Balanced greedy diagnostic, not an official whole-dev SQuAD score."""
+def squad_tokens(text):
+    """SQuAD 2.0 English normalization: lowercase, strip punctuation, drop articles."""
+    clean = text.lower().translate(str.maketrans("", "", string.punctuation))
+    return re.sub(r"\b(a|an|the)\b", " ", clean).split()
+
+
+def squad_scores(prediction, answers):
+    """Best exact match and token F1 over nonempty references, or the empty answer."""
+    predicted = squad_tokens(prediction)
+    golds = [words for answer in answers if (words := squad_tokens(answer))]
+    if not golds or not predicted:
+        same = float(not golds and not predicted)
+        return same, same
+    counts = Counter(predicted)
+    f1 = max(2 * (counts & Counter(gold)).total() / (len(gold) + len(predicted))
+             for gold in golds)
+    return float(predicted in golds), f1
+
+
+def greedy_answer(model, tok, prompt):
+    """Keep the question and answer prefix when a passage exceeds the model context."""
     import torch
 
+    device = next(model.parameters()).device
+    ids = tok.encode(prompt, add_bos=True)
+    if len(ids) > 1024 - 16:
+        ids = ids[:1] + ids[-1007:]
+    output = []
+    with torch.inference_mode():
+        for _ in range(16):
+            batch = torch.tensor([ids + output], device=device)
+            token = model(batch)[0, -1].argmax().item()
+            if token == tok.eos_id():
+                break
+            output.append(token)
+    return tok.decode(output)
+
+
+def reading_test(model, tok, dev, per_class=32):
+    """Use per_class=None for the full dev split. Never drop long examples there."""
     rng = random.Random(1997)
     rows = list(prepare_reader.questions(dev, dev=True))
     rng.shuffle(rows)
     counts = Counter()
     hits = Counter(answerable=0, absent=0, false_refusals=0)
-    device = next(model.parameters()).device
+    metrics = Counter()
     for prompt, answers in rows:
         kind = "answerable" if answers else "absent"
-        if counts[kind] >= per_class:
+        if per_class is not None and counts[kind] >= per_class:
             continue
-        ids = tok.encode(prompt, add_bos=True)
-        if len(ids) + 16 > 1024:
-            continue
+        if len(tok.encode(prompt, add_bos=True)) + 16 > 1024:
+            if per_class is not None:
+                continue
+            metrics["left_truncated"] += 1
         counts[kind] += 1
-        output = []
-        with torch.inference_mode():
-            for _ in range(16):
-                batch = torch.tensor([ids + output], device=device)
-                token = model(batch)[0, -1].argmax().item()
-                if token == tok.eos_id():
-                    break
-                output.append(token)
-        prediction = normalized(tok.decode(output))
+        raw = greedy_answer(model, tok, prompt)
+        prediction = normalized(raw)
         abstained = prediction == "not stated"
+        exact, f1 = squad_scores("" if abstained else raw, answers)
+        metrics["exact"] += exact
+        metrics["f1"] += f1
+        metrics[kind+"_exact"] += exact
+        metrics[kind+"_f1"] += f1
+        metrics["blank"] += not raw.strip()
         if answers:
             hits[kind] += bool(prediction) and prediction in {normalized(a) for a in answers}
             hits["false_refusals"] += abstained
         else:
             hits[kind] += abstained
-        if counts.total() == 2 * per_class:
-            return {"n_per_class": per_class, **hits}
-    raise ValueError("not enough held-out examples")
+        if per_class is not None and counts.total() == 2 * per_class:
+            break
+    n = counts.total()
+    if not n or n != (len(rows) if per_class is None else per_class * 2):
+        raise ValueError("incomplete held-out evaluation")
+    scores = {key: 100 * metrics[key] / denominator
+              for prefix, denominator in (("", n), ("answerable_", counts["answerable"]),
+                                          ("absent_", counts["absent"]))
+              for key in (prefix+"exact", prefix+"f1")}
+    return {"n_per_class": per_class, **hits, "squad_v2": {
+        "split": "dev" if per_class is None else "balanced_dev_sample",
+        "counts": dict(counts), "blank": metrics["blank"],
+        "left_truncated": metrics["left_truncated"], **scores}}
 
 
 if __name__ == "__main__":
@@ -169,6 +216,7 @@ if __name__ == "__main__":
     p.add_argument("base", type=Path)
     p.add_argument("dev", type=Path)
     p.add_argument("ids", nargs="+")
+    p.add_argument("--full-squad", action="store_true", help="score all SQuAD 2.0 dev questions")
     args = p.parse_args()
     vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -179,4 +227,5 @@ if __name__ == "__main__":
             raise ValueError("expected a verified MS-50M Q8 build")
         model = score_classroom.load_q8(build[0])
         print(json.dumps({"root": build[1]["root"], "manuals": evaluate(model, tok),
-                          "dev": reading_test(model, tok, args.dev)}), flush=True)
+                          "dev": reading_test(model, tok, args.dev,
+                                              None if args.full_squad else 32)}), flush=True)

@@ -84,6 +84,39 @@ def test_exam_is_repeatable_and_changed_editions_need_new_answers():
         assert a.options[a.expected] != b.options[b.expected]
 
 
+def test_squad_scoring_uses_all_references_and_token_multiplicity():
+    score = reader_exam.squad_scores
+    assert score("The Red, Green!", ["blue", "red green"]) == (1, 1)
+    assert score("one one", ["one two"]) == (0, .5)
+    assert score("blue", ["red or blue", "yellow blue"]) == (0, pytest.approx(2/3))
+    assert score("", []) == (1, 1)
+    assert score("a", ["the"]) == (1, 1)
+    assert score("blue", []) == (0, 0)
+    assert score("", ["blue"]) == (0, 0)
+
+
+def test_squad_reports_blank_and_refusal_separately(monkeypatch):
+    rows = [("Q1", ["west"]), ("Q2", []), ("Q3", []), ("Q4", ["north"])]
+    replies = {"Q1": "West.", "Q2": "Not stated.", "Q3": "", "Q4": "Not stated."}
+    monkeypatch.setattr(reader, "questions", lambda path, dev: iter(rows) if dev else None)
+    monkeypatch.setattr(reader_exam, "greedy_answer", lambda model, tok, q: replies[q])
+
+    class Tokenizer:
+        def encode(self, prompt, add_bos):
+            return [1] * (1100 if prompt == "Q3" else 20)
+
+    result = reader_exam.reading_test(None, Tokenizer(), None, per_class=None)
+    assert result["absent"] == 1
+    assert result["false_refusals"] == 1
+    metrics = result["squad_v2"]
+    assert metrics["split"] == "dev"
+    assert metrics["counts"] == {"answerable": 2, "absent": 2}
+    assert metrics["blank"] == metrics["left_truncated"] == 1
+    assert metrics["answerable_f1"] == 50
+    assert metrics["absent_exact"] == 100
+    assert metrics["exact"] == metrics["f1"] == 75
+
+
 def test_deepening_preserves_logits_and_optimizer_state():
     torch = pytest.importorskip("torch")
     pytest.importorskip("gguf")
