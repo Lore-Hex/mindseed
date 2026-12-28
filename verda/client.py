@@ -34,39 +34,17 @@ CMDLINE = ("console=ttyS0 root=UUID=3a07f580-a938-4f98-a438-e7449a36ed7a ro net.
            "biosdevname=0 fsck.mode=auto fsck.repair=yes pci=realloc,nocrs")
 # Relying-party policy only, never learned from the first host. See docs/verda.md.
 GPU_MODEL = "GB110"
-TURIN_C1 = bytes((0x1A, 2, 1))
-MINIMUM_TCB = 0x7600000008010101
-
-
-def check_platform(report):
-    # AMD 56860, Turin layout. Higher microcode must never compensate for a low SNP SPL.
-    if len(report) != evidence.REPORT_SIZE or report[0x188:0x18B] != TURIN_C1:
-        raise ValueError("expected a Turin C1 SNP report")
-    failures = []
-    floor = MINIMUM_TCB.to_bytes(8, "little")
-    for pos, state in ((0x38, "current"), (0x180, "reported"), (0x1E0, "committed"),
-                       (0x1F0, "launch")):
-        for index, label in ((0, "FMC"), (1, "bootloader"), (2, "TEE"), (3, "SNP"),
-                             (7, "microcode")):
-            value = report[pos+index]
-            if value < floor[index]:
-                failures.append(f"{state} {label} 0x{value:02x} < 0x{floor[index]:02x}")
-    for pos, state in ((0x1F8, "launch"), (0x200, "current")):
-        if not int.from_bytes(report[pos:pos+8], "little") & (1 << 12):
-            failures.append(f"{state} missing AMD-SB-3059 bit 12")
-    if failures:
-        raise ValueError("; ".join(failures))
 
 
 def appraise(folder, challenge, args):
     # Untrusted fields can only veto. Recheck the authenticated bytes in verify.
     try:
-        check_platform(evidence.read(folder / "snp.bin", evidence.REPORT_SIZE))
+        evidence.check_platform(evidence.read(folder / "snp.bin", evidence.REPORT_SIZE))
     except ValueError as exc:
         raise ValueError(f"unverified SNP report rejected before certificate lookup: {exc}") from exc
     evidence.verify(folder, challenge, measurement=args.measurement, model=GPU_MODEL,
-                    minimum_tcb=MINIMUM_TCB, checker=args.checker.resolve(strict=True),
-                    nv_image=args.nv_image, platform_check=check_platform)
+                    minimum_tcb=evidence.MINIMUM_TCB, checker=args.checker.resolve(strict=True),
+                    nv_image=args.nv_image, platform_check=evidence.check_platform)
 
 
 def keypair(folder):
@@ -117,18 +95,16 @@ def receive_models(conn, *, output, verify, started):
         verify(folder, challenge)
     verified = time.monotonic()
     session.send(conn, bytes.fromhex(challenge))
-    last = verified
-    for profile in session.PROFILES:
-        data = SealedBox(key).decrypt(session.receive(conn, session.MAX_MODEL + 65536))
-        info, model = session.result(data, profile, mix.MS50_ROOT)
-        pack.atomic(output / (profile + ".gguf"), model)
-        session.send(conn, bytes.fromhex(info["sha256"]))
-        now = time.monotonic()
-        info.update(connect_to_verified_seconds=verified-started, job_to_cache_seconds=now-last,
-                    connect_to_cache_seconds=now-started)
-        pack.atomic(output / (profile + ".json"), pack.canonical(info))
-        print(json.dumps(info), flush=True)
-        last = now
+    profile = session.PROFILE
+    data = SealedBox(key).decrypt(session.receive(conn, session.MAX_MODEL + 65536))
+    info, model = session.result(data, profile, mix.MS50_ROOT)
+    pack.atomic(output / (profile + ".gguf"), model)
+    now = time.monotonic()
+    info.update(connect_to_verified_seconds=verified-started, job_to_cache_seconds=now-verified,
+                connect_to_cache_seconds=now-started)
+    pack.atomic(output / (profile + ".json"), pack.canonical(info))
+    session.send(conn, bytes.fromhex(info["sha256"]))
+    print(json.dumps(info), flush=True)
 
 
 def main():

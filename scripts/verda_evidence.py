@@ -9,9 +9,35 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-DOMAIN = b"mindseed/verda/b300/nvle/v2\0"
+# A previous guest would automatically start a second job after the first ACK.
+DOMAIN = b"mindseed/verda/b300/nvle/ms-50m/1b/v3\0"
 LIMIT = 4 * 1024**2
 REPORT_SIZE = 1184
+TURIN_C1 = bytes((0x1A, 2, 1))
+MINIMUM_TCB = 0x7600000008010101
+
+
+def check_platform(report):
+    # AMD 56860, Turin layout. Higher microcode must never compensate for a low SNP SPL.
+    if len(report) != REPORT_SIZE or report[0x188:0x18B] != TURIN_C1:
+        raise ValueError("expected a Turin C1 SNP report")
+    failures = []
+    policy = int.from_bytes(report[8:16], "little")
+    if policy != 0x20000:
+        failures.append(f"guest policy {policy:#x} != 0x20000")
+    floor = MINIMUM_TCB.to_bytes(8, "little")
+    for pos, state in ((0x38, "current"), (0x180, "reported"), (0x1E0, "committed"),
+                       (0x1F0, "launch")):
+        for index, label in ((0, "FMC"), (1, "bootloader"), (2, "TEE"), (3, "SNP"),
+                             (7, "microcode")):
+            value = report[pos+index]
+            if value < floor[index]:
+                failures.append(f"{state} {label} 0x{value:02x} < 0x{floor[index]:02x}")
+    for pos, state in ((0x1F8, "launch"), (0x200, "current")):
+        if not int.from_bytes(report[pos:pos+8], "little") & (1 << 12):
+            failures.append(f"{state} missing AMD-SB-3059 bit 12")
+    if failures:
+        raise ValueError("; ".join(failures))
 
 
 def check(ok, message):
@@ -36,6 +62,25 @@ def execute(command, data=b""):
         raise ValueError(f"{Path(command[0]).name} failed") from exc
     check(len(result.stdout) <= LIMIT, "excessive verifier output")
     return result.stdout
+
+
+def stock(checker):
+    """CPU placement diagnostic for existing Linux guests, never a job authorization."""
+    challenge = os.urandom(64)
+    with tempfile.TemporaryDirectory(dir="/dev/shm") as tmp:
+        folder = Path(tmp)
+        binding, report = folder / "nonce", folder / "snp.bin"
+        binding.write_bytes(challenge)
+        execute(["snpguest", "report", "--vmpl", "0", report, binding])
+        raw = read(report, REPORT_SIZE)
+    # Reject incompatible policy locally, before any AMD request. No chip IDs,
+    # report bytes, or vendor program output are printed on either path.
+    try:
+        check_platform(raw)
+    except ValueError as exc:
+        raise ValueError(f"stock:unverified:ineligible: {exc}") from exc
+    receipt = execute([checker, "--stock", challenge.hex()], raw)
+    check(receipt == b"stock:authenticated:compatible\n", "missing CPU compatibility receipt")
 
 
 def nonce(challenge, leaf_sha256):
@@ -164,6 +209,8 @@ def linux_appraisal(image, source, cmd):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     actions = p.add_subparsers(dest="action", required=True)
+    preflight = actions.add_parser("stock", help="CPU placement only, no GPU or workload")
+    preflight.add_argument("--checker", type=Path, required=True)
     guest = actions.add_parser("collect")
     client = actions.add_parser("verify")
     for sub in (guest, client):
@@ -175,6 +222,15 @@ def main():
     client.add_argument("--gpu-hwmodel", required=True)
     client.add_argument("--checker", type=Path, required=True)
     args = p.parse_args()
+    if args.action == "stock":
+        try:
+            stock(args.checker.resolve(strict=True))
+        except ValueError as exc:
+            p.exit(1, f"{exc}\n")
+        except OSError:
+            p.exit(1, "stock: CPU preflight unavailable\n")
+        print("stock:authenticated:compatible (CPU only; no workload authorized)")
+        return
     session = nonce(args.challenge, args.leaf_sha256)
     if args.action == "collect":
         collect(args.folder, session)

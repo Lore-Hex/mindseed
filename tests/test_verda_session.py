@@ -20,24 +20,30 @@ def test_benchmark_platform_policy(monkeypatch):
     import client
 
     assert client.GPU_MODEL == "GB110"
-    assert client.MINIMUM_TCB == 0x7600000008010101
+    assert client.evidence.MINIMUM_TCB == 0x7600000008010101
     report = bytearray(1184)
+    report[8:16] = (0x20000).to_bytes(8, "little")
     report[0x188:0x18B] = bytes([26, 2, 1])
     report[0x1F9] = report[0x201] = 0x10
     for offset in (0x38, 0x180, 0x1E0, 0x1F0):
-        report[offset:offset+8] = client.MINIMUM_TCB.to_bytes(8, "little")
-    client.check_platform(report)
+        report[offset:offset+8] = client.evidence.MINIMUM_TCB.to_bytes(8, "little")
+    client.evidence.check_platform(report)
+    for policy in (0, 0x30000, 0xa0000):
+        bad = report.copy()
+        bad[8:16] = policy.to_bytes(8, "little")
+        with pytest.raises(ValueError, match="guest policy"):
+            client.evidence.check_platform(bad)
     for offset in (0x38, 0x180, 0x1E0, 0x1F0):
         bad = report.copy()
         bad[offset+7] = 0x77
         bad[offset+3] = 5
         with pytest.raises(ValueError, match="SNP 0x05 < 0x08"):
-            client.check_platform(bad)
+            client.evidence.check_platform(bad)
     for position in (0x188, 0x189, 0x18A, 0x1F9, 0x201):
         bad = report.copy()
         bad[position] = 0
         with pytest.raises(ValueError):
-            client.check_platform(bad)
+            client.evidence.check_platform(bad)
 
 
 def test_ineligible_turin_report_never_starts_appraisal(monkeypatch, tmp_path):
@@ -46,7 +52,8 @@ def test_ineligible_turin_report_never_starts_appraisal(monkeypatch, tmp_path):
     import client
 
     report = bytearray(1184)
-    report[0x188:0x18B] = client.TURIN_C1
+    report[8:16] = (0x30000).to_bytes(8, "little")
+    report[0x188:0x18B] = client.evidence.TURIN_C1
     for pos in (0x38, 0x180, 0x1E0, 0x1F0):
         report[pos:pos+8] = (0x6100000005020301).to_bytes(8, "little")
     report[0x1F8] = report[0x200] = 0x3F
@@ -54,16 +61,16 @@ def test_ineligible_turin_report_never_starts_appraisal(monkeypatch, tmp_path):
     monkeypatch.setattr(client.evidence, "verify", lambda *a, **kw: pytest.fail("unexpected lookup"))
     with pytest.raises(ValueError, match="unverified SNP report") as exc:
         client.appraise(tmp_path, "unused", None)
-    for reason in ("launch SNP 0x05 < 0x08", "current microcode 0x61 < 0x76",
+    for reason in ("guest policy 0x30000", "launch SNP 0x05 < 0x08", "current microcode 0x61 < 0x76",
                    "launch missing AMD-SB-3059 bit 12"):
         assert reason in str(exc.value)
 
 
 @pytest.mark.parametrize("failure", [None, "appraisal", "mode", "inventory", "disabled",
-                                      "unknown", "duplicate", "inactive", "missing", "second",
+                                      "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
-                                      "delivery"])
-def test_paired_session(monkeypatch, tmp_path, failure):
+                                      "delivery", "wrong-model", "interrupted", "network"])
+def test_single_session(monkeypatch, tmp_path, failure):
     pytest.importorskip("nacl")
     pytest.importorskip("aiohttp")
     monkeypatch.syspath_prepend(str(ROOT / "verda"))
@@ -79,9 +86,12 @@ def test_paired_session(monkeypatch, tmp_path, failure):
     context.verify_mode = ssl.CERT_NONE
     context.load_cert_chain(op / "client.crt", op / "client.key")
     changes = []
+    isolation = []
     jobs = []
     devices = [f"GPU-{i:08x}-aaaa-bbbb-cccc-123456789abc" for i in range(8)]
     queried = []
+    # Size of the real MS-50M Q8 export. No model or credentials needed in CI.
+    model = b"GGUF" + bytes(52_615_964 if failure is None else 128)
 
     def collect(folder, challenge):
         folder.mkdir()
@@ -95,12 +105,14 @@ def test_paired_session(monkeypatch, tmp_path, failure):
 
     def job(cmd, **kwargs):
         assert "--private-return" in cmd
+        assert "--master-addr=127.0.0.1" in cmd and "--standalone" not in cmd
+        assert isolation == ["newnet", "loopback"]
         profile = cmd[cmd.index("--profile")+1]
+        assert profile == "ms-50m" and "--steps" not in cmd
         jobs.append(profile)
-        model = b"GGUF" + profile.encode()
         (guest.RETURN_DIR / (profile + ".gguf")).write_bytes(model)
-        info = {"profile": profile, "q8_bytes": len(model),
-                "root": mix.MS50_ROOT, "parameters": session.PROFILES[profile],
+        info = {"profile": "ms-100m" if failure == "wrong-model" else profile,
+                "q8_bytes": len(model), "root": mix.MS50_ROOT, "parameters": 49_297_408,
                 "targets": 1_000_000_000}
         return SimpleNamespace(stdout=pack.canonical(info))
 
@@ -109,8 +121,7 @@ def test_paired_session(monkeypatch, tmp_path, failure):
         title = f"GPU {index}: NVIDIA B300 SXM6 AC (UUID: {uid})"
         if option == "--info":
             state = "enabled"
-            if (fault == "disabled" or (fault == "second" and queried.count("--info") == 4)
-                    or (fault == "delivery" and jobs)):
+            if fault == "disabled" or (fault == "delivery" and jobs):
                 state = "disabled"
             if fault == "unknown" or (failure == "preflight" and index == 7):
                 state = "N/A"
@@ -126,6 +137,10 @@ def test_paired_session(monkeypatch, tmp_path, failure):
         return "\n".join([title, *rows, ""])
 
     def run(*args):
+        if args == ("ip", "link", "set", "lo", "up"):
+            assert not changes
+            isolation.append("loopback")
+            return ""
         if "--query-gpu=name,uuid" in args:
             rows = [f"NVIDIA B300 SXM6 AC, {uid}" for uid in devices]
             if changes and failure == "inventory":
@@ -145,17 +160,32 @@ def test_paired_session(monkeypatch, tmp_path, failure):
                 ids.reverse()
             return "".join(nvlink(i, uid, args[-1]) for i, uid in enumerate(ids))
         mode = "None" if failure == "mode" else "NVLE"
-        state = "Ready" if changes else "Not Ready"
+        state = "Ready" if changes == ["1"] or (failure == "shutdown" and changes) else "Not Ready"
         return (f"CC State : ON\nMulti-GPU Mode : {mode}\nCPU CC Capabilities : AMD SEV-SNP\n"
                 f"CC GPUs Ready State : {state}")
 
+    interfaces = [(1, "lo"), (2, "eth0")] if failure == "network" else [(1, "lo")]
+    monkeypatch.setattr(guest, "os", SimpleNamespace(unshare=isolation.append, CLONE_NEWNET="newnet"))
+    monkeypatch.setattr(guest.os, "environ", {}, raising=False)
+    monkeypatch.setattr(guest, "socket", SimpleNamespace(if_nameindex=lambda: interfaces))
     monkeypatch.setattr(guest.evidence, "collect", collect)
     monkeypatch.setattr(guest, "run", run)
     monkeypatch.setattr(guest, "RETURN_DIR", tmp_path / "ram")
     monkeypatch.setattr(guest, "subprocess", SimpleNamespace(run=job, PIPE=-1, DEVNULL=-3))
+    send = session.send
+
+    def checked_send(conn, data):
+        if jobs and len(data) > 32:
+            assert changes == ["1", "0"] and not guest.RETURN_DIR.exists()
+            if failure == "interrupted":
+                conn.sendall(len(data).to_bytes(4, "big") + data[:10])
+                raise EOFError("simulated interrupted return")
+        send(conn, data)
+
+    monkeypatch.setattr(session, "send", checked_send)
     a, b = socket.socketpair()
-    a.settimeout(4)
-    b.settimeout(4)
+    a.settimeout(15)
+    b.settimeout(15)
     server, leaf = guest.slot_worker.identity(tmp_path)
     server.load_verify_locations(cafile=str(op / "client.crt"))
     server.verify_mode = ssl.CERT_REQUIRED
@@ -179,20 +209,23 @@ def test_paired_session(monkeypatch, tmp_path, failure):
         if not failure:
             pending.result()
             assert changes == ["1", "0"]
-            assert queried == ["--info", "--status"] * 5
-            for profile in session.PROFILES:
-                assert (result_dir / f"{profile}.gguf").read_bytes() == b"GGUF" + profile.encode()
+            assert jobs == ["ms-50m"]
+            assert queried == ["--info", "--status"] * 3
+            assert (result_dir / "ms-50m.gguf").read_bytes() == model
+            assert (result_dir / "ms-50m.json").is_file()
+            assert not (result_dir / "ms-100m.gguf").exists()
         elif failure == "appraisal":
             with pytest.raises((EOFError, OSError)):
                 pending.result()
             assert not changes and not result_dir.exists()
         else:
-            with pytest.raises(ValueError, match="Multi-GPU Mode|B300|NVLink"):
+            with pytest.raises((ValueError, EOFError),
+                               match="Multi-GPU Mode|B300|NVLink|Ready State|receipt|interrupted|network"):
                 pending.result()
-            assert changes == ([] if failure in ("mode", "preflight") else ["1", "0"])
-            assert jobs == (["ms-50m"] if failure in ("delivery", "second") else [])
-            assert (result_dir / "ms-50m.gguf").exists() == (failure == "second")
-            assert not (result_dir / "ms-100m.gguf").exists()
+            assert changes == ([] if failure in ("mode", "preflight", "network") else ["1", "0"])
+            started = failure in ("delivery", "shutdown", "wrong-model", "interrupted")
+            assert jobs == (["ms-50m"] if started else [])
+            assert not result_dir.exists()
         assert not guest.RETURN_DIR.exists()
 
 

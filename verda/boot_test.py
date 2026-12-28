@@ -33,7 +33,10 @@ def tiny():
                                 "squashfs"]).strip() != b"builtin squashfs":
         raise ValueError("test expects built-in squashfs")
     launcher = root / "opt/mindseed/.venv/bin/python"
-    launcher.write_text(f"#!/bin/busybox sh\necho {MARKER}\nexec /bin/busybox poweroff -f\n")
+    launcher.write_text(f"""#!/bin/busybox sh
+/bin/busybox unshare -n /bin/busybox ip link set lo up && echo {MARKER}
+exec /bin/busybox poweroff -f
+""")
     launcher.chmod(0o755)
     image.build()
     for part in Path("/out").iterdir():

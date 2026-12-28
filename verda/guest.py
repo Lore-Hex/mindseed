@@ -113,26 +113,34 @@ def check_fabric(devices, *, ready):
             raise ValueError("incomplete NVLink topology")
 
 
-def train(conn, box, profile, devices):
+def isolate_training():
+    # The established operator TLS socket stays in its original namespace.
+    # New sockets, including torchrun's TCP store, can only use loopback.
+    os.unshare(os.CLONE_NEWNET)
+    run("ip", "link", "set", "lo", "up")
+    if [name for _, name in socket.if_nameindex()] != ["lo"]:
+        raise ValueError("training network is not isolated")
+
+
+def train(box, devices):
+    profile = session.PROFILE
     out = RETURN_DIR
     out.mkdir(mode=0o700)
     try:
         process = subprocess.run(
-            [sys.executable, "-I", "-B", "-m", "torch.distributed.run", "--standalone",
+            [sys.executable, "-I", "-B", "-m", "torch.distributed.run", "--master-addr=127.0.0.1",
              "--nproc-per-node=8", "--max-restarts=0", ROOT / "scripts/bench_8gpu.py",
              ROOT / "mix", ROOT / "kernels", "--profile", profile, "--private-return"],
             timeout=420, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             env={**os.environ, "NCCL_SOCKET_IFNAME": "=lo", "NCCL_IB_DISABLE": "1",
-                 "OMP_NUM_THREADS": "2", "PYTHONDONTWRITEBYTECODE": "1"})
+                 "CUDA_CACHE_DISABLE": "1", "OMP_NUM_THREADS": "2", "PYTHONDONTWRITEBYTECODE": "1"})
         receipt = json.loads(process.stdout)
         model = pack.limited(out / (profile + ".gguf"), session.MAX_MODEL)
         receipt["sha256"] = pack.digest(model)
         payload = pack.canonical(receipt) + b"\n" + model
         session.result(payload, profile, mix.MS50_ROOT)
         check_fabric(devices, ready=True)
-        session.send(conn, box.encrypt(payload))
-        if session.receive(conn, 32) != bytes.fromhex(receipt["sha256"]):
-            raise ValueError("missing delivery acknowledgement")
+        return box.encrypt(payload), bytes.fromhex(receipt["sha256"])
     finally:
         shutil.rmtree(out)
 
@@ -148,14 +156,20 @@ def serve(conn, leaf, folder):
     if session.receive(conn, 32) != bytes.fromhex(challenge):
         raise ValueError("no appraisal")
     check_fabric(devices, ready=False)
+    isolate_training()
     try:
         run("nvidia-smi", "conf-compute", "-srs", "1")
         box = SealedBox(PublicKey(recipient))
-        for profile in session.PROFILES:
-            check_fabric(devices, ready=True)
-            train(conn, box, profile, devices)
+        check_fabric(devices, ready=True)
+        ciphertext, digest = train(box, devices)
     finally:
         run("nvidia-smi", "conf-compute", "-srs", "0")
+    # The connection may be slow. Release only ciphertext after GPU teardown
+    # and removal of the RAM-backed export; never keep ReadyState for the ACK.
+    evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"))
+    session.send(conn, ciphertext)
+    if session.receive(conn, 32) != digest:
+        raise ValueError("missing delivery acknowledgement")
 
 
 def main():

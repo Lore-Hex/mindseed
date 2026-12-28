@@ -1,7 +1,7 @@
-# Verda: isolated, two-model benchmark
+# Verda: isolated MS-50M benchmark
 
 The experimental eight-device worker is separate from the hosted GCP pilot.
-It only accepts its operator and a fixed pair of jobs. There is no prompt,
+It only accepts its operator and one fixed MS-50M job. There is no prompt,
 shell, arbitrary job, custom dataset or ticket endpoint. The scripts create
 no rental. Do not treat the first machine's report as a trusted reference.
 
@@ -31,16 +31,30 @@ historical CRL. The second also checks the live AMD service with that public
 sample. Both require rejection of the old sample by the benchmark policy.
 The historical clock and fixture policy only exist in test builds.
 
-On an isolated disposable stock image only, collect a fresh VMPL 0 report
-over a random 64-byte operator nonce. Pipe its exact 1184 bytes to
-`"$CHECK" --stock "$NONCE_HEX"`. This checks signed platform eligibility,
-not a launch measurement. An ineligible host, lookup failure or missing proof
-must stop the run. Delete the instance, disk and temporary SSH key. Never put
-SSH in the measured image or reuse the diagnostic nonce for training.
+## Provider preflight
+
+Before renting anything, ask the provider to check an existing isolated
+Linux test guest with the intended guest policy. Build the locked checker
+above, review the source, and use a trusted `snpguest` with VMPL 0 access:
+
+```sh
+python3 -I -B scripts/verda_evidence.py stock --checker "$CHECK"
+```
+
+No Mindseed account, GPU activation, operator key or training data is needed.
+The probe generates a fresh 64-byte nonce and uses private RAM-backed scratch.
+It checks the CPU policy locally before the checker contacts AMD for collateral.
+Only exit 0 with `stock:authenticated:compatible` is a candidate placement.
+An unverified rejection, missing evidence or failed certificate lookup stops
+the run. Share only the status line and placement, never a raw report.
+
+This checks the CPU, not the boot measurement or GPUs. Even a compatible
+diagnostic result cannot authorize training. Verify all evidence independently
+on the actual measured guest. Never put SSH in that image or reuse a nonce.
 
 ## Prepare a private boot image
 
-Use the [paired mix](education.md#ms-50m-and-ms-100m-public-benchmark) under
+Use the [1B-target mix](education.md#ms-50m-and-ms-100m-public-benchmark) under
 `.local/ms-50m-1b`, and the pinned local kernels. Use a fresh checkout
 and a fresh operator directory per experiment. Keep the private key and
 all build layers off public registries, out of Git and off the USB drive.
@@ -126,16 +140,23 @@ PIN=$("$PY" -I -B verda/client.py measure .local/verda-boot "$OVMF")
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```
 
-The models are created from scratch sequentially. Each uses 1B targets.
+The v3 session runs exactly one 49,297,408-parameter model from scratch on
+1B targets. Rebuild and remeasure the guest: the v2 paired image and v3
+client deliberately cannot agree on an attestation challenge. Before enabling
+the GPUs the guest puts new sockets in a loopback-only network namespace,
+including PyTorch's rendezvous server. Only the established operator connection
+is used for delivery. After sealing
+the result the guest removes the RAM-backed export and checks that GPU
+ReadyState is off before transmitting any ciphertext.
 Only a sealed model and receipt are returned, and the client checks the
 recipe, parameter and target counts, length and digest before acknowledgement.
-The local GGUFs are plaintext in a private directory. The greedy probes
+The local GGUF is plaintext in a private directory. The greedy probes
 never execute generated code. Prefix hits on these 12 public examples do
 not measure general reasoning or guarantee novel answers.
 
 Record the original provider launch time and the terminal deletion event
-separately. Client timers start at connection, not rental. The second
-model shares a boot with the first. A [shutdown is still billable](https://docs.verda.com/instances/shutdown-and-delete/);
+separately. Client timers start at connection, not rental.
+A [shutdown is still billable](https://docs.verda.com/instances/shutdown-and-delete/);
 the operator must delete the rental and verify disk cleanup on every exit.
 
 ## Diagnostic protocol

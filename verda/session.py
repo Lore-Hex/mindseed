@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""One operator, two fixed jobs, no client-supplied code or prompts."""
+"""One operator, one fixed MS-50M job, no client-supplied code or prompts."""
 import hashlib
 import json
 import struct
 
-PROFILES = {"ms-50m": 49_297_408, "ms-100m": 99_307_776}
-MAX_MODEL = 128 * 1024**2
+PROFILE = "ms-50m"
+PARAMETERS = 49_297_408
+MAX_MODEL = 64 * 1024**2
 
 
 def send(conn, payload):
@@ -33,7 +34,7 @@ def result(data, profile, root):
     if len(header) > 16384 or not gguf.startswith(b"GGUF") or len(gguf) > MAX_MODEL:
         raise ValueError("invalid model")
     info = json.loads(header)
-    if (info["profile"] != profile or info["parameters"] != PROFILES[profile]
+    if (profile != PROFILE or info["profile"] != PROFILE or info["parameters"] != PARAMETERS
             or info["root"] != root or info["targets"] != 1_000_000_000
             or info["q8_bytes"] != len(gguf) or info["sha256"] != hashlib.sha256(gguf).hexdigest()):
         raise ValueError("inconsistent benchmark receipt")

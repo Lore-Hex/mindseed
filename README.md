@@ -28,7 +28,7 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 - [Start one on-demand Spot H100 job from a USB drive](docs/slot.md)
 - [Build the one-billion-target training mix for ms-50m, ms-100m or ms-124m](docs/education.md)
 - [Compare local training and eight-GPU confidential capacity](docs/sizing.md#eight-gpu-comparison)
-- [Prepare the experimental Verda 8-B300 boot image and paired benchmark](docs/verda.md)
+- [Prepare the experimental Verda 8-B300 confidential MS-50M benchmark](docs/verda.md)
 - [Size a laptop and estimate training cost](docs/sizing.md)
 - [Operator-only one-hour confidential VM broker](docs/leases.md)
 - [Original single-source Mac benchmark](docs/pilot.md)

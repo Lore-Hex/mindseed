@@ -73,5 +73,4 @@ if __name__ == "__main__":
     parser.add_argument("--llama-dir", type=Path, required=True)
     args = parser.parse_args()
     binary = local.runtime(args.llama_dir, "llama-completion")
-    for name in session.PROFILES:
-        print(json.dumps(evaluate(args.folder, binary, name), allow_nan=False))
+    print(json.dumps(evaluate(args.folder, binary, session.PROFILE), allow_nan=False))
