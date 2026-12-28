@@ -60,7 +60,8 @@ def file_hash(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def cached(cache: Path, build_id: str) -> Path | None:
+def checked_build(cache: Path, build_id: str) -> tuple[Path, dict] | None:
+    """Return the model and the plan from the same verified receipt."""
     if not pack.HEX.fullmatch(build_id):
         raise ValueError("expected a full build ID")
     model = cache / f"{build_id}.gguf"
@@ -74,7 +75,12 @@ def cached(cache: Path, build_id: str) -> Path | None:
             or key(receipt["plan"]) != build_id
             or receipt.get("sha256") != file_hash(model)):
         raise ValueError("cache integrity check failed")
-    return model
+    return model, receipt["plan"]
+
+
+def cached(cache: Path, build_id: str) -> Path | None:
+    build = checked_build(cache, build_id)
+    return build[0] if build else None
 
 
 def build_ids(cache):
@@ -178,13 +184,31 @@ def compile_model(recipe: dict, base: tuple[Path, dict], delta: tuple[Path, dict
         lock.rmdir()
 
 
-def run(model: Path, llama_dir: Path, prompt: str | None, tokens: int) -> None:
+def run(model: Path, llama_dir: Path, prompt: str | None, tokens: int, *,
+        plan: dict | None = None, decode: str | None = None) -> None:
     if not 1 <= tokens <= 4096:
         raise ValueError("tokens must be between 1 and 4096")
+    ms50 = plan is not None and plan.get("profile") == "ms-50m"
+    if decode is None:
+        decode = "balanced" if ms50 else "greedy"
     cmd = [runtime(llama_dir, "llama-completion"), "--offline", "--device", "none",
            "--gpu-layers", "0", "--no-conversation", "--no-escape", "--no-warmup",
            "--no-display-prompt", "--simple-io", "--verbosity", "1", "-t", "2", "--temp", "0",
            "-m", model, "-n", str(tokens)]
+    if decode == "balanced":
+        # Keep deterministic selection. Penalize repeated phrases before choosing
+        # the best token, without truncating output or changing the input text.
+        cmd.extend(["--samplers", "penalties;dry;temperature", "--dry-multiplier", "1",
+                    "--dry-penalty-last-n", "128", "--repeat-penalty", "1.08",
+                    "--frequency-penalty", "0.18"])
+        if ms50 and sys.platform == "darwin" and os.uname().machine == "arm64":
+            # CPU only. For short Q8 runs, repacking costs more than it saves.
+            cmd.extend(["--fit", "off"])
+            if tokens <= 64 and plan.get("quant") == "Q8_0":
+                cmd.append("--no-repack")
+    elif decode != "greedy":
+        raise ValueError("unknown decoding mode")
+
     # Supply each prefix through a pipe on Unix: no private text in process listings.
     if Path("/dev/stdin").exists():
         def complete(prefix: str):

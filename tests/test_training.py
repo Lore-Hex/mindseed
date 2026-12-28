@@ -8,9 +8,46 @@ from pathlib import Path
 
 import pytest
 
-from mindseed import pack
+from mindseed import cli, local, pack
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("profile,quant,tokens,option,balanced,no_repack", [
+    ("ms-50m", "Q8_0", 64, [], True, True),
+    ("ms-50m", "Q8_0", 65, [], True, False),
+    ("ms-50m", "Q4_0", 24, [], True, False),
+    ("ms-50m", "Q8_0", 24, ["--decode", "greedy"], False, False),
+    ("ms-734k", "Q8_0", 24, [], False, False),
+    ("ms-124m", "Q8_0", 24, ["--decode", "balanced"], True, False),
+])
+def test_offline_decoder(tmp_path, monkeypatch, profile, quant, tokens, option, balanced, no_repack):
+    from types import SimpleNamespace
+
+    plan = {"profile": profile, "quant": quant}
+    model = tmp_path / (local.key(plan) + ".gguf")
+    model.write_bytes(b"demo")
+    record = {"plan": plan, "sha256": pack.digest(b"demo")}
+    model.with_suffix(".json").write_text(json.dumps(record))
+    monkeypatch.setattr(local, "cache_dir", lambda: tmp_path)
+    monkeypatch.setattr(local, "runtime", lambda folder, exe: folder / exe)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(os, "uname", lambda: SimpleNamespace(machine="arm64"), raising=False)
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append((argv, kw)))
+    prefix = "An example is"
+    args = ["run", model.stem[:12], "--tokens", str(tokens), "--prompt", prefix,
+            "--llama-dir", str(tmp_path), *option]
+    assert cli.main(args) == 0
+    [(cmd, kwargs)] = calls
+    assert "--offline" in cmd and cmd[cmd.index("--temp") + 1] == "0"
+    assert ("--dry-multiplier" in cmd) == balanced
+    assert ("--no-repack" in cmd) == no_repack
+    if Path("/dev/stdin").exists():
+        assert prefix not in cmd and kwargs["input"] == prefix.encode()
+    model.write_bytes(b"changed")
+    assert cli.main(args) == 1
+    assert len(calls) == 1
 
 
 @pytest.mark.skipif(not os.environ.get("MINDSEED_LLAMA_DIR"), reason="needs local llama.cpp")

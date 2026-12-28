@@ -92,6 +92,9 @@ def parser():
             c.add_argument("build_id")
             c.add_argument("--prompt", help="omit for interactive mode")
             c.add_argument("--tokens", type=int, default=64)
+            c.add_argument("--decode", choices=("greedy", "balanced"),
+                           help="balanced discourages loops (default for ms-50m only); "
+                                "greedy reproduces the original decoder")
     return p
 
 
@@ -206,12 +209,13 @@ def execute(a):
         return {"root": pin, "new_chunks": pack.warm(folder, a.store, pin)}
     if a.command == "run":
         cache = local.cache_dir()
-        path = local.cached(cache, local.resolve_id(cache, a.build_id))
-        if path is None:
+        build = local.checked_build(cache, local.resolve_id(cache, a.build_id))
+        if build is None:
             raise ValueError("build not in the local cache")
         if not a.llama_dir:
             raise ValueError("set MINDSEED_LLAMA_DIR or pass --llama-dir")
-        local.run(path, a.llama_dir, a.prompt, a.tokens)
+        path, plan = build
+        local.run(path, a.llama_dir, a.prompt, a.tokens, plan=plan, decode=a.decode)
         return None
 
     folder, m = resolve_base(a)
