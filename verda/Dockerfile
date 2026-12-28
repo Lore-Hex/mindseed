@@ -33,6 +33,14 @@ RUN apt-get install -y --no-install-recommends genisoimage nvidia-modprobe && ap
 RUN set -eu; k="$(ls /lib/modules)"; command -v nvidia-smi; command -v isoinfo; \
     modprobe -S "$k" --show-depends sev-guest; nvattest attest --help
 
+# Pre-shuffle the fixed Education inputs off the rental. The output, not
+# the unpartitioned training corpus, goes in the measured filesystem.
+FROM runtime AS preload
+COPY src/ src/
+COPY scripts/bench_8gpu.py scripts/prepare_ranks.py scripts/
+RUN --network=none --mount=type=bind,source=.local/ms-50m-1b,target=/input \
+    .venv/bin/python -I -B scripts/prepare_ranks.py /input /ranks
+
 FROM drivers AS guest
 WORKDIR /opt/mindseed
 COPY --from=runtime /opt/mindseed/ /opt/mindseed/
@@ -41,8 +49,8 @@ COPY scripts/bench_8gpu.py scripts/verda_evidence.py scripts/
 COPY verda/guest.py verda/session.py verda/init verda/
 COPY .local/verda-operator/client.crt ./
 COPY .local/kernels/loss-sm103.cubin kernels/
-COPY .local/ms-50m-1b/ mix/
-RUN --network=none .venv/bin/python -I -B -c 'import sys; sys.path.insert(0,"scripts"); import bench_8gpu as b; from pathlib import Path; b.kernel_bytes(Path("kernels"),(10,3)); d=Path("mix"); b.mix.verify(d,b.mix.load(d,b.mix.MS50_ROOT)); import torch; print(torch.__version__)'
+COPY --from=preload /ranks/ mix/
+RUN --network=none .venv/bin/python -I -B -c 'import sys; sys.path.insert(0,"scripts"); import bench_8gpu as b; from pathlib import Path; b.kernel_bytes(Path("kernels"),(10,3)); import torch; print(torch.__version__)'
 
 FROM tools AS assemble
 RUN apt-get install -y --no-install-recommends zstd

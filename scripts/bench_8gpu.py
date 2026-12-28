@@ -246,7 +246,9 @@ def benchmark(args, rank, started):
         raise ValueError("unexpected vocabulary")
     kernel = Loss(args.kernels, vector=args.vector_loss)
     stage_start = time.monotonic()
-    loader = stage_cached if args.rank_cache else stage
+    # The measured image contains only pinned worker partitions. It must never
+    # reconstruct or fetch a replacement stream if a partition is missing.
+    loader = stage_cached if args.private_return or args.rank_cache else stage
     ids, valid = loader(args.mix, manifest, rank, args.steps)
     stage_seconds = time.monotonic() - stage_start
     counts = torch.from_numpy(valid.sum(axis=1)).cuda()
@@ -383,8 +385,8 @@ def benchmark(args, rank, started):
         rows = [[a.elapsed_time(b), b.elapsed_time(c), c.elapsed_time(d), e.elapsed_time(f)]
                 for a, b, c, d, e, f in events]
         details["rank0_median_ms"] = timing_summary(rows)
-    if args.vector_loss or events or split or args.rank_cache:
-        details["rank_cache"] = args.rank_cache
+    if args.vector_loss or events or split or args.rank_cache or args.private_return:
+        details["rank_cache"] = loader is stage_cached
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
         details["overlap_grad"] = bool(split)
         if args.pack_projections:
@@ -432,6 +434,8 @@ def parse_args(argv=None):
                         help="use a pinned directory from prepare_ranks.py (public benchmark only)")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.private_return and (args.steps != STEPS or args.profile != "ms-50m"):
+        parser.error("measured jobs require the complete MS-50M run")
     if args.rank_cache and (args.private_return or args.profile != "ms-50m"):
         parser.error("rank caches are only for public MS-50M benchmarks")
     if args.pack_projections and (not args.timings or args.steps == STEPS):

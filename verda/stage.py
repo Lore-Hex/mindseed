@@ -13,7 +13,7 @@ SOURCE = [
     "LICENSE", "NOTICE", "pyproject.toml", "uv.lock", "verda/cloudbuild.yaml",
     "verda/Dockerfile", "verda/Dockerfile.dockerignore", "verda/init", "verda/guest.py",
     "verda/image.py", "verda/session.py", "verda/rebuild_mix.py", "scripts/prepare_mix.py",
-    "scripts/bench_8gpu.py", "scripts/verda_evidence.py",
+    "scripts/bench_8gpu.py", "scripts/prepare_ranks.py", "scripts/verda_evidence.py",
 ]
 LOCAL = [
     ".local/kernels/loss-sm103.cubin", ".local/ms-50m-1b/mix.json",

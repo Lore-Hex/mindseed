@@ -5,6 +5,7 @@
 !uv.lock
 !src/mindseed/*.py
 !scripts/bench_8gpu.py
+!scripts/prepare_ranks.py
 !scripts/verda_evidence.py
 !verda/*.py
 !verda/init
