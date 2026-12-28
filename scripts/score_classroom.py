@@ -58,13 +58,15 @@ def arc_questions(path, *, test=False):
     return rows
 
 
-def arc(model, tools, path, *, test=False):
+def arc(model, tools, path, *, test=False, metal=False):
     questions = arc_questions(path, test=test)
     with tempfile.TemporaryDirectory() as temp:
         data = Path(temp) / "four-choice.txt"
         data.write_text("\n".join(questions) + "\n", encoding="utf-8")
+        device = (["--device", "MTL0", "--gpu-layers", "99", "-t", "2", "-tb", "2"]
+                  if metal else ["--device", "none", "--gpu-layers", "0", "-t", "4"])
         cmd = [local.runtime(tools, "llama-perplexity"), "-m", model, "--offline",
-               "--device", "none", "--gpu-layers", "0", "-t", "4", "--hellaswag",
+               *device, "--hellaswag",
                "--hellaswag-tasks", str(len(questions)), "-c", "4096", "-f", data]
         raw = subprocess.check_output(cmd, stderr=subprocess.STDOUT, timeout=900,
                                       env=local.environment())
@@ -128,8 +130,9 @@ def score(args):
         raise ValueError("expected cached MS-50M Q8")
     model, plan = build
     if args.test:
-        outcomes = arc(model, args.llama_dir, args.arc, test=True)
-        return {"root": plan["root"], "arc": sum(outcomes), "arc_order": "".join(map(str, outcomes))}
+        outcomes = arc(model, args.llama_dir, args.arc, test=True, metal=args.arc_metal)
+        return {"root": plan["root"], "arc": sum(outcomes), "arc_order": "".join(map(str, outcomes)),
+                "arc_device": "MTL0" if args.arc_metal else "cpu"}
     completion = local.runtime(args.llama_dir, "llama-completion")
 
     def greedy(prefix, count):
@@ -140,7 +143,7 @@ def score(args):
         return subprocess.check_output(cmd, input=prefix.encode(), timeout=45,
                                        env=local.environment()).decode(errors="replace")
 
-    results = arc(model, args.llama_dir, args.arc)
+    results = arc(model, args.llama_dir, args.arc, metal=args.arc_metal)
     print("ARC-Easy:", sum(results), "/", len(results), file=sys.stderr, flush=True)
     hits = [evaluate.score(greedy(p, 24), pattern)["prefix_hit"]
             for _, p, pattern in evaluate.PROBES]
@@ -149,6 +152,7 @@ def score(args):
         math_hits[op] += correct_integer(greedy(f"{a} {op} {b} =", 8), c)
     print("Prefixes:", sum(hits), "arithmetic:", math_hits, file=sys.stderr, flush=True)
     return {"root": plan["root"], "arc": sum(results), "arc_order": "".join(map(str, results)),
+            "arc_device": "MTL0" if args.arc_metal else "cpu",
             "arithmetic": math_hits, "prefix": hits, "perplexity": perplexity(model, args.base)}
 
 
@@ -158,5 +162,7 @@ if __name__ == "__main__":
     parser.add_argument("--base", type=Path, required=True)
     parser.add_argument("--arc", type=Path, required=True)
     parser.add_argument("--test", action="store_true", help="only run the larger ARC-Easy test split")
+    parser.add_argument("--arc-metal", action="store_true",
+                        help="use Apple Metal for ARC only; use the same backend for every comparison")
     parser.add_argument("--llama-dir", type=Path, default=os.getenv("MINDSEED_LLAMA_DIR"))
     print(json.dumps(score(parser.parse_args()), allow_nan=False))

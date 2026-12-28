@@ -150,6 +150,27 @@ to the second block. Read offline after detaching. No command output, user
 input, key, evidence or model goes there. A stale or forged value cannot
 authorize anything. Unmarked disks receive no status writes.
 
+On a newly built guest the listener binds the configured IPv4 address only.
+At startup the guest resolves its configured next hop with up to three
+ordinary ARP requests. `listening-late` means the listener bound at least
+230 seconds after the guest monotonic clock started, not after the provider
+order. A `-no-reply` suffix means the gateway did not answer that check.
+Neither an answer nor the local bind proves that the operator can reach the
+VM. The check precedes mTLS and cannot authorize GPU use. Rebuild, remeasure
+and requalify the image to use these markers.
+
+On 2026-12-28 in FIN-03 the staged confidential image timed out before
+TLS on 92 two-second attempts over 230 seconds. A separate stock B300 in
+the same location accepted a connection from the same Mac to the same port
+in 275 ms. After restoring the normal ten-second per-connect budget, a new
+confidential VM still timed out on 29 attempts in 300 seconds. Neither VM
+returned a report. This isolates the failure to reaching the worker before
+TLS, not SNP or NVIDIA report verification. It does not distinguish a guest
+configuration error, slow boot or a provider network problem. The new
+gateway diagnostic was not in either image. Obtain serial boot timing,
+configuration media and virtual NIC forwarding evidence for those
+placements before another paid trial.
+
 ### Automatic operator rotation
 
 Run `keypair` **once**, not before each rental. It refuses to overwrite an

@@ -120,6 +120,24 @@ def test_exercises_and_score(recipe):
             assert int(answer) == {"+": a+b, "-": a-b, "*": a*b, "/": a/b}[op]
 
 
+@pytest.mark.parametrize("metal", [False, True])
+def test_arc_device_preserves_fixed_scoring(monkeypatch, recipe, metal):
+    import score_classroom as scoring
+
+    monkeypatch.setattr(scoring, "arc_questions", lambda path, test: ["q1", "q2"])
+    monkeypatch.setattr(scoring.local, "runtime", lambda tools, name: name)
+
+    def fake_score(cmd, **kwargs):
+        assert cmd[cmd.index("--device") + 1] == ("MTL0" if metal else "none")
+        assert cmd[cmd.index("--gpu-layers") + 1] == ("99" if metal else "0")
+        assert "--offline" in cmd
+        assert cmd[cmd.index("--hellaswag-tasks") + 1] == "2"
+        return b"1\t100.00%\t[\n2\t50.00%\t[\n"
+
+    monkeypatch.setattr(scoring.subprocess, "check_output", fake_score)
+    assert scoring.arc("model", None, "test", test=True, metal=metal) == [1, 0]
+
+
 def test_paired_accuracy(recipe):
     import score_classroom as scoring
 

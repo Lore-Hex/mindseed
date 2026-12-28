@@ -179,6 +179,32 @@ def test_inventory_diagnostics_do_not_expose_driver_output(monkeypatch, tmp_path
         sent.clear()
 
 
+@pytest.mark.parametrize("seconds,label", [(90, "listening"), (230, "listening-late")])
+@pytest.mark.parametrize("reply", [True, False])
+def test_listener_checks_only_configured_next_hop(monkeypatch, seconds, label, reply):
+    pytest.importorskip("nacl")
+    pytest.importorskip("aiohttp")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import guest
+
+    steps = []
+
+    def check(cmd, **kwargs):
+        assert cmd == ["/bin/busybox", "arping", "-q", "-f", "-c", "3", "-w", "3",
+                       "-I", "eth0", "192.0.2.1"]
+        assert kwargs["check"] and kwargs["timeout"] == 4
+        steps.append("check")
+        if not reply:
+            raise OSError("no response")
+
+    monkeypatch.setattr(guest, "time", SimpleNamespace(monotonic=lambda: seconds))
+    monkeypatch.setattr(guest, "stage", steps.append)
+    monkeypatch.setattr(guest.subprocess, "run", check)
+    result = guest.listener_status("eth0", guest.ipaddress.IPv4Address("192.0.2.1"))
+    assert result == (label if reply else label + "-no-reply")
+    assert steps == ["gateway", "check"]
+
+
 def test_guest_creates_nodes_without_udev(monkeypatch, tmp_path):
     pytest.importorskip("nacl")
     pytest.importorskip("aiohttp")

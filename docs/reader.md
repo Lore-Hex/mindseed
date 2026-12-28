@@ -103,6 +103,39 @@ same GPU count. Example:
   local answer, can meet the 180-300 second goal. Require attestation on any
   hosted path. Do not mistake the process cost estimate for a provider bill.
 
+## Eight-GPU comparison
+
+The reference trainer above does not export weights. For the isolated **public
+data only** comparison, use the fixed rank-cache path below. It uses the same
+global windows and late QA schedule, split into contiguous blocks of 16 rows
+per GPU. The root of each comparison identifies the base tokenizer, evaluation
+bank, recipe and ordered rank digests. The combination of eight files is
+checked before use, as is each individual worker's partition.
+
+```sh
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-education
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-books --textbooks "$BOOKS"
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-reader --overlay "$QA"
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-books-reader --textbooks "$BOOKS" --overlay "$QA"
+```
+
+Inside a fresh loopback-only network namespace on the B300 host, with swap
+disabled and an empty, owner-only RAM directory at `/dev/shm/mindseed-return`:
+
+```sh
+NAME=books-reader
+"$PY" -I -B scripts/launch_8gpu.py "cache-$NAME" kernels --public-mix "$NAME"
+```
+
+Use one fresh process group per run. The fixed profile, full training budget,
+seed, fused Q/K and loss kernels are the same for all four jobs. The operator
+must seal the Q8 file to a fresh client key, clear the temporary return directory
+on every exit and verify the result locally before timing the first completion.
+No operator key, personal files or inference prompts belong on the rented node.
+Mark these receipts non-attested. Transport encryption alone does not protect
+against the host. The attested worker rejects these flags and accepts only its
+pinned Education job.
+
 ## Quality checks
 
 `--dev` scores 32 answerable and 32 unanswerable dev questions, sampled
@@ -143,4 +176,95 @@ questions. Both benchmarks use fixed answer keys, not paid judge calls.
 Compare new arms in the same precision with the same harness. Check that
 better refusal does not come at the expense of answerable questions, track
 the separate general held-out losses, and repeat promising results on fresh
-questions before promoting anything. No new full GPU result is claimed.
+questions before promoting anything.
+
+## Four-way run, 2026-12-28
+
+We trained from scratch in the order below on **one non-attested** FIN-03
+Verda Spot instance (8 x B300 SXM6 AC). This was a public-corpus comparison
+at [cd5b503](https://github.com/Lore-Hex/mindseed/commit/cd5b5037fa81f0e3e34de5bd16c1a07d6f9b0401),
+not confidential computing. No private inputs or pre-existing weights were
+used. Each job started eight new processes, trained 49,297,408 parameters
+on one billion targets and returned a 52,615,968-byte Q8 GGUF. Each return
+was sealed to its own locally generated key. The Mac decrypted it, checked
+the receipt, kernels and file digest, then ran an offline greedy completion
+of up to 12 tokens. None gave Paris for "The capital of France is".
+
+All times in seconds. The process, cache and answer columns are cumulative
+from the start of **that job** on the prepared instance. The last time
+column runs continuously from the original order and includes earlier jobs.
+Only the first row measures a cold start. Local scoring ran separately.
+
+| Mix | Train loop | Process | Local cache | Local answer | From order | Job USD* |
+|---|---:|---:|---:|---:|---:|---:|
+| Education | 118.97 | 161.43 | 182.60 | 186.45 | 528.85 | 2.49 |
+| Books | 118.87 | 158.43 | 181.01 | 184.81 | 713.66 | 2.46 |
+| Reader | 118.77 | 157.92 | 179.13 | 183.02 | 896.69 | 2.44 |
+| Books + Reader | 118.78 | 157.98 | 185.43 | 185.85 | 1082.55 | 2.48 |
+
+\* Job USD is elapsed time to local completion times the observed $48/hour
+node price. These are allocations, not four separate invoices. The shared
+342.40 s before the first job is another $4.57 at that rate. Neither estimate
+includes cleanup, separate confidential diagnostics or ongoing storage.
+From the provider's creation and delete-request timestamps the public
+comparison occupied 1,083.76 s, approximately $14.45 at the quoted rate.
+The observed project balance fell $22.99 across this comparison, two
+unsuccessful confidential connection checks, and storage. This is a net
+project debit after prepaid time adjustments, not a per-instance invoice.
+All temporary compute, keys and the public scratch OS were removed. The
+existing preloaded confidential boot disk was retained detached.
+
+The provider reported the node running at 54.23 s. SSH was usable at
+166.25 s, dependencies installed at 247.64 s, public transfer complete at
+332.92 s and all caches checked at 342.40 s. The GPU deletion request
+followed the last verified return, before local grading finished. To finish
+a cold compile under 300 s at the slowest observed job time, allocation,
+boot, verification and input preparation together must take **under 113.56 s**.
+Removing upload time alone would not have met that budget on this boot.
+
+### Results and limits
+
+ARC-Easy used the [same four-choice subset](classroom.md), b13733, fixed
+question order and normalized continuation scores on the M4 Max with
+`--test --arc-metal`. Use the same backend for every arm. Education on CPU
+got 795/2,365 instead of 794; five individual outcomes changed. The local
+Metal pass took 37-42 seconds per model. These are not leaderboard scores.
+
+| Mix | ARC-Easy correct | vs Education (pp) | Wins / losses | Paired p | Manuals /24 |
+|---|---:|---:|---:|---:|---:|
+| Education | 794 (33.57%) | 0 | n/a | n/a | 9 |
+| Books | 816 (34.50%) | +0.93 | 157 / 135 | 0.219 | 10 |
+| Reader | 832 (35.18%) | +1.61 | 165 / 127 | 0.030 | 5 |
+| Books + Reader | 807 (34.12%) | +0.55 | 166 / 153 | 0.502 | 5 |
+
+The p-values are unadjusted two-sided exact McNemar tests. None clears
+0.05 after a Bonferroni correction for three comparisons (best adjusted
+p = 0.091). These are paired questions, not independent training seeds.
+
+SQuAD 2.0 used the same 32 answerable and 32 unsupported dev questions,
+not the full dev split. EM and F1 below use standard normalization, so a
+match can differ from the raw literal answer check. No output was blank.
+
+| Mix | Overall EM / F1 (%) | Answerable EM /32 | Answerable F1 (%) | Correct refusals /32 | False refusals /32 |
+|---|---:|---:|---:|---:|---:|
+| Education | 0 / 2.01 | 0 | 4.02 | 0 | 0 |
+| Books | 0 / 2.25 | 0 | 4.49 | 0 | 0 |
+| Reader | 37.50 / 39.60 | 0 | 4.19 | 24 | 26 |
+| Books + Reader | 40.63 / 41.70 | 1 | 5.27 | 25 | 26 |
+
+Always refusing would score **50% overall exact match** on this balanced
+sample. The large apparent gain mostly reflects learning to refuse, not
+extracting answers. Neither QA variant solved a paired manual revision;
+Education and Books each solved one of four.
+
+| Local Q8 perplexity (lower is better) | Web | Cosmopedia | Python |
+|---|---:|---:|---:|
+| Education | 20.08 | 9.84 | 4.09 |
+| Books | 20.13 | 8.90 | 4.05 |
+| Reader | 19.98 | 9.93 | 4.13 |
+| Books + Reader | 20.13 | 9.04 | 4.11 |
+
+Keep Education as the default. Test more positive answer spans and
+answer-weighted loss against the unchanged control before promoting a
+Reader mix. Evaluate refusals and answer extraction separately on new data.
+Keep the token budget fixed and repeat across seeds.

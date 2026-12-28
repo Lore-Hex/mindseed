@@ -35,7 +35,8 @@ def run(*cmd, **kwargs):
 
 def stage(name):
     # Use only constants, only before accept(). Never consume a previous status.
-    if name not in {"operator", "net-drivers", "cidata", "route", "tls", "listening"}:
+    if name not in {"operator", "net-drivers", "cidata", "route", "tls", "gateway",
+                    "listening", "listening-late", "listening-no-reply", "listening-late-no-reply"}:
         raise ValueError("unknown boot stage")
     line = f"mindseed-boot:{name}\n"
     print(line, end="", flush=True)
@@ -71,6 +72,22 @@ def configure():
     run("ip", "addr", "add", str(address), "dev", interface)
     run("ip", "route", "replace", str(gateway), "dev", interface)
     run("ip", "route", "replace", "default", "via", str(gateway), "dev", interface)
+    return interface, address.ip, gateway
+
+
+def listener_status(interface, gateway):
+    # The minimal guest has no network manager generating outbound traffic.
+    # Resolve just the configured next hop before waiting passively for ingress.
+    # A missing ARP response is diagnostic only, never an attestation decision.
+    status = "listening-late" if time.monotonic() >= 230 else "listening"
+    stage("gateway")
+    try:
+        subprocess.run(["/bin/busybox", "arping", "-q", "-f", "-c", "3", "-w", "3",
+                        "-I", interface, str(gateway)], check=True, timeout=4,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return status + "-no-reply"
+    return status
 
 
 def device_nodes():
@@ -252,15 +269,15 @@ def main():
     signal.alarm(1200)
     stage("operator")
     ca = operator_auth.issuer(pack.limited(ROOT / "issuer.crt", 4096))
-    configure()
+    interface, address, gateway = configure()
     stage("tls")
     with tempfile.TemporaryDirectory(dir="/dev/shm") as tmp, socket.socket() as sock:
         folder = Path(tmp)
         ctx, leaf = slot_worker.identity(folder)
         operator_auth.require_operator(ctx, ca)
-        sock.bind(("0.0.0.0", 8443))
+        sock.bind((str(address), 8443))
         sock.listen(2)
-        stage("listening")
+        stage(listener_status(interface, gateway))
         while True:
             raw, _ = sock.accept()
             with raw:
