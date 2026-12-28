@@ -1,6 +1,6 @@
 # Mindseed
 
-**Put a library on a flash drive. Train a small language model from it. Run it offline.**
+**Train a small language model from verified text, then run it offline.**
 
 Mindseed ships readable Python and text, not weights. Train from scratch on
 your computer or in a single-use, attested H100 VM. The resulting GGUF stays
@@ -10,6 +10,10 @@ on your computer and runs on its CPU with llama.cpp.
 | [Security boundaries](SECURITY.md) | [Apache-2.0](LICENSE)
 
 ## The Bitter Lesson on a flash drive
+
+The goal is **unbannable AI**. If Mindseed disappeared tomorrow, you could
+still train from the text and Python on your drive and run the model offline
+on a computer you prepared today. No account, API key or model download required.
 
 Mindseed takes a cue from Rich Sutton's [The Bitter Lesson](https://bitterlesson.org/).
 Use a general learning algorithm that can put more computing power to work.
