@@ -1,0 +1,34 @@
+# Private CPU-only build from the existing public-text base store. No VM launch.
+timeout: 1200s
+options:
+  machineType: E2_HIGHCPU_32
+steps:
+  - id: build-tools
+    name: gcr.io/cloud-builders/docker
+    env: ['DOCKER_BUILDKIT=1']
+    args: [build, --platform=linux/amd64, --file=verda/Dockerfile, --target=drivers,
+           --tag=local/mindseed-drivers, .]
+    waitFor: ['-']
+  - id: check-inputs
+    name: gcr.io/cloud-builders/docker
+    waitFor: ['-']
+    args:
+      - run
+      - --rm
+      - --network=none
+      - --user=0:0
+      - --entrypoint=/opt/mindseed/.venv/bin/python
+      - -v
+      - /workspace:/work
+      - us-east5-docker.pkg.dev/mindseed-cc-20261227/mindseed/ms-734k@sha256:d1329a7f929e8c0ba5b9c04d309151f3e763712633a632173587238d0f2139a4
+      - -I
+      - -B
+      - /work/verda/rebuild_mix.py
+  - id: assemble
+    name: gcr.io/cloud-builders/docker
+    env: ['DOCKER_BUILDKIT=1']
+    args: [build, --platform=linux/amd64, --file=verda/Dockerfile, --target=boot, '--output=type=local,dest=/workspace/out', .]
+artifacts:
+  objects:
+    location: 'gs://${PROJECT_ID}_cloudbuild/verda/$BUILD_ID/'
+    paths: [out/hashes.json, out/initrd.img, out/vmlinuz, out/mindseed.raw]

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -47,11 +48,11 @@ def report_data(session, gpu_json):
     return hashlib.sha512(DOMAIN + bytes.fromhex(session) + gpu_json).digest()
 
 
-def check_mode(output):
+def check_mode(output, *, ready=False):
     # Only meaningful when collected by the trusted, measured guest.
     for field, expected in (("CC State", "ON"), ("Multi-GPU Mode", "None"),
                             ("CPU CC Capabilities", "AMD SEV-SNP"),
-                            ("CC GPUs Ready State", "Not Ready")):
+                            ("CC GPUs Ready State", "Ready" if ready else "Not Ready")):
         values = re.findall(rf"^[ \t]*{field}[ \t]*:[ \t]*(.*?)[ \t]*$", output,
                             flags=re.MULTILINE)
         check(values == [expected], f"unsupported {field}")
@@ -76,7 +77,7 @@ def collect(folder, session):
     (folder / "gpu.json").write_bytes(raw)
     binding = folder / "report-data.bin"
     binding.write_bytes(report_data(session, raw))
-    execute(["snpguest", "report", folder / "snp.bin", binding])
+    execute(["snpguest", "report", "--vmpl", "0", folder / "snp.bin", binding])
 
 
 def verify_claims(raw, session, model):
@@ -106,7 +107,7 @@ def verify_claims(raw, session, model):
                   "mismatched GPU measurements")
 
 
-def verify(folder, session, *, measurement, minimum_tcb, model, checker):
+def verify(folder, session, *, measurement, minimum_tcb, model, checker, nv_image=None):
     # All reference values are operator inputs, never supplied by the worker.
     check(re.fullmatch("[a-f0-9]{96}", measurement) and int(measurement, 16),
           "missing trusted launch measurement")
@@ -127,10 +128,37 @@ def verify(folder, session, *, measurement, minimum_tcb, model, checker):
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "gpu.json"
         source.write_bytes(gpu_json)
-        claims = execute(["nvattest", "attest", "--device", "gpu", "--verifier", "local",
-                          "--gpu-evidence-source", "file", "--gpu-evidence-file", source,
-                          "--nonce", session, "--format", "json"])
+        cmd = ["nvattest", "attest", "--device", "gpu", "--verifier", "local",
+               "--gpu-evidence-source", "file", "--gpu-evidence-file",
+               source if nv_image is None else "/gpu.json", "--nonce", session, "--format", "json"]
+        if nv_image is None:
+            claims = execute(cmd)
+        else:
+            claims = linux_appraisal(nv_image, source, cmd)
     verify_claims(claims, session, model)
+
+
+def linux_appraisal(image, source, cmd):
+    """Use the reviewed local Linux image on a Mac. No host credentials in the container."""
+    check(re.fullmatch("sha256:[0-9a-f]{64}", image), "missing NVIDIA verifier image pin")
+    with tempfile.TemporaryDirectory() as dummy:
+        # Docker Desktop only shares operator-owned temporary paths. Mount one file read-only.
+        command = ["docker", "run", "--rm", "--pull=never", "--platform=linux/amd64",
+                   "--cap-drop=ALL", "--security-opt=no-new-privileges", "--read-only",
+                   "--memory=1g", "--pids-limit=64", "--tmpfs=/tmp:rw,nosuid,nodev,size=32m",
+                   "--mount", f"type=bind,source={source.resolve()},target=/gpu.json,readonly",
+                   image, "timeout", "55", *cmd]
+        env = {"PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin", "HOME": str(Path.home()),
+               "DOCKER_CONFIG": dummy, "LANG": "C"}
+        if "DOCKER_HOST" in os.environ:
+            check(os.environ["DOCKER_HOST"].startswith("unix://"), "Docker must be local")
+            env["DOCKER_HOST"] = os.environ["DOCKER_HOST"]
+        try:
+            proc = subprocess.run(command, env=env, check=True, capture_output=True, timeout=65)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError("local NVIDIA verifier failed") from exc
+        check(len(proc.stdout) <= LIMIT, "excessive verifier output")
+        return proc.stdout
 
 
 def main():

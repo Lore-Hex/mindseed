@@ -29,6 +29,22 @@ def test_mode_and_binding():
     assert binding != ve.report_data(SESSION, b"gpu2")
 
 
+def test_guest_requests_same_vmpl_as_verifier(monkeypatch, tmp_path):
+    commands = []
+
+    def capture(cmd):
+        commands.append(cmd)
+        if cmd[0] == "nvidia-smi":
+            return MODE.encode()
+        if cmd[0] == "nvattest":
+            return json.dumps({"result_code": 0, "evidences": [{}]*8}).encode()
+        return b""
+
+    monkeypatch.setattr(ve, "execute", capture)
+    ve.collect(tmp_path / "guest", SESSION)
+    assert commands[-1][:4] == ["snpguest", "report", "--vmpl", "0"]
+
+
 def claim(i):
     row = {"ueid": str(i+1), "secboot": True, "dbgstat": "disabled", "measres": "success",
            "hwmodel": "test", "eat_nonce": SESSION, "x-nvidia-device-type": "gpu",

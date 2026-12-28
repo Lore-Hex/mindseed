@@ -65,7 +65,7 @@ def fetch(provider):
         "client_secret": os.environ["VERDA_CLOUD_API_SECRET"]}).encode())
     headers = {"Authorization": "Bearer " + auth["access_token"]}
     return verda(request(base + "instance-types", headers),
-                 request(base + "instance-availability", headers))
+                 request(base + "instance-availability?is_spot=true", headers))
 
 
 def scenario(offer, profile, tokens, mfu, overhead):

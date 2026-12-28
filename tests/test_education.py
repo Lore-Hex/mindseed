@@ -94,6 +94,28 @@ def test_confidential_offers_are_region_specific(monkeypatch):
     assert not offer["stock"] and not offer["vendor_gpu_evidence"]
 
 
+def test_verda_uses_spot_inventory(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import cc_prices
+
+    monkeypatch.setenv("VERDA_CLOUD_API_ID", "test")
+    monkeypatch.setenv("VERDA_CLOUD_API_SECRET", "test")
+    sku = "8B300.240V.CC.AMD"
+
+    def request(url, headers, data=None):
+        if url.endswith("oauth2/token"):
+            return {"access_token": "test"}
+        if url.endswith("instance-types"):
+            return [{"instance_type": sku, "currency": "usd",
+                     "location_prices": [{"location_code": code, "spot_price": "49.45"}
+                                         for code in ("A", "B")]}]
+        assert url.endswith("instance-availability?is_spot=true")
+        return [{"location_code": "B", "availabilities": [sku]}]
+
+    monkeypatch.setattr(cc_prices, "request", request)
+    assert [r["region"] for r in cc_prices.fetch("verda") if r["stock"]] == ["B"]
+
+
 def test_shifted_windows_once_with_tail():
     np = pytest.importorskip("numpy")
     streams = {"a": np.arange(9), "b": np.arange(20, 31)}

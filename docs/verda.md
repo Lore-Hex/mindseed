@@ -1,18 +1,45 @@
-# Verda: evidence preflight, not a hosted backend
+# Verda: isolated, two-model benchmark
 
-The eight-device benchmark is not connected to the hosted API. No Verda
-launch measurement, platform TCB floor or B300 hardware identifier has
-been approved. Do not use the first machine's report as the reference.
+The experimental eight-device worker is separate from the hosted GCP pilot.
+It only accepts its operator and a fixed pair of jobs. There is no prompt,
+shell, arbitrary job, custom dataset or ticket endpoint. The scripts create
+no rental. Do not treat the first machine's report as a trusted reference.
 
-## What must be built first
+## Prepare a private boot image
 
-1. Build a trusted OS off the rental host. [Verda measured boot](https://docs.verda.com/confidential-computing/amd-sev-snp/)
+Use the [paired mix](education.md#ms-50m-and-ms-100m-public-benchmark) under
+`.local/ms-50m-1b`, and the pinned local kernels. Use a fresh checkout
+and a fresh operator directory per experiment. Keep the private key and
+all build layers off public registries, out of Git and off the USB drive.
+
+```sh
+.venv/bin/python -I -B verda/client.py keypair
+docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target drivers --load -t mindseed-verda:drivers .
+.venv/bin/python -I -B verda/boot_test.py
+docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target boot --output=type=local,dest=.local/verda-boot .
+```
+
+The emulator test boots the real early boot code and a small inert filesystem
+on an isolated virtual machine. Its second boot must reject a changed disk
+before it runs the payload. This does not test SNP, GPU hardware or networking.
+
+The private Cloud Build recipe instead rebuilds the token streams from the
+three existing text caches using `rebuild_mix.py`. The mix root, tokenizer,
+all three streams and held-out data must match the local recipe. Run
+`.venv/bin/python -I -B verda/stage.py` for a new staging path. It uses
+committed source at HEAD, the public operator certificate, the small
+public recipe inputs and the pinned kernel only. Inspect this path before
+submission. Never submit the working tree or the operator key.
+
+## Trust boundaries
+
+1. Build off the rental host. [Verda measured boot](https://docs.verda.com/confidential-computing/amd-sev-snp/)
    covers OVMF, kernel, initramfs and kernel command line, not an arbitrary
-   startup script or the root filesystem. Have the measured initramfs
-   enforce an immutable authenticated root (for example dm-verity with
-   the root hash in the initramfs). Include the worker, GPU tools, driver,
-   CUDA libraries, benchmark source and pinned kernels. Do not allow
-   mutable login keys, metadata scripts or writable executable overlays.
+   startup script or the root filesystem. The measured `verda/init`
+   copies the bounded SquashFS payload to guest RAM before hashing it.
+   Only the checked copy is mounted read-only. This binds the operator's
+   public certificate, worker, driver, tools, kernels, and the public corpus.
+   The disk itself is not encrypted. It must never contain secrets or weights.
    [Encrypted boot](https://docs.verda.com/confidential-computing/booting-an-encrypted-custom-os/)
    alone is not workload integrity.
 2. Independently calculate the launch measurement for the exact CPU count
@@ -21,11 +48,43 @@ been approved. Do not use the first machine's report as the reference.
    outside the guest. Require an authenticated path between all devices;
    [PPCIE](https://docs.nvidia.com/attestation/attestation-client-tools-ppcie-sdk-cpp/latest/ppcie_introduction.html)
    can carry plaintext between GPUs. The preflight refuses that mode.
-3. Measure a launcher that owns its ephemeral TLS key, collects evidence
-   for that certificate, keeps GPUs not ready until verifier approval and
-   executes only the reviewed job. Never accept a client-supplied leaf
-   fingerprint on the worker. The diagnostic CLI below does not provide
-   this launcher, prove key possession or authorize a channel.
+3. The guest owns its ephemeral TLS key, requires the benchmark client
+   certificate and binds the hardware evidence to the same socket. The
+   client uses a fresh return public key as its challenge. It must finish
+   appraisal before the guest sets ReadyState. The only measurements
+   accepted come from the independently built artifacts, not the guest.
+
+## Operator protocol
+
+Obtain the OVMF file linked from the Verda measured-boot documentation.
+The client pins its digest and uses the [vendor's virtual CPU and command
+line](https://docs.verda.com/assets/confidential_compute/encrypted_env_sample.txt)
+with 240 virtual CPUs. Pin and review the platform TCB minimum and exact
+GPU hardware name independently. A Linux host can run nvattest directly;
+on a Mac pass `--nv-image` with the reviewed full image ID of the local
+drivers build. Only the GPU evidence file is mounted in that verifier.
+
+```sh
+uvx --from sev-snp-measure==0.0.13 sev-snp-measure --help
+PY=.venv/bin/python
+PIN=$("$PY" -I -B verda/client.py measure .local/verda-boot "$OVMF")
+"$PY" -I -B verda/client.py receive "$IP" --measurement "$PIN" \
+  --checker "$CHECK" --minimum-tcb "$MIN_TCB" --gpu-hwmodel "$GPU_HW_MODEL" \
+  --nv-image "$LOCAL_VERIFIER_ID" --output "$HOME/.mindseed/cache/$RUN_ID"
+"$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
+```
+
+The models are created from scratch sequentially. Each uses 1B targets.
+Only a sealed model and receipt are returned, and the client checks the
+recipe, parameter and target counts, length and digest before acknowledgement.
+The local GGUFs are plaintext in a private directory. The greedy probes
+never execute generated code. Prefix hits on these 12 public examples do
+not measure general reasoning or guarantee novel answers.
+
+Record the original provider launch time and the terminal deletion event
+separately. Client timers start at connection, not rental. The second
+model shares a boot with the first. A [shutdown is still billable](https://docs.verda.com/instances/shutdown-and-delete/);
+the operator must delete the rental and verify disk cleanup on every exit.
 
 ## Diagnostic protocol
 
@@ -61,8 +120,6 @@ python3 -I -B scripts/verda_evidence.py verify "$COPY" --checker "$HOME/go/bin/c
   --measurement "$LAUNCH_SHA384" --minimum-tcb "$MIN_TCB" --gpu-hwmodel "$GPU_HW_MODEL"
 ```
 
-No successful hardware run is claimed. The test suite uses simulated claims.
-Neither a CLI success nor GPU availability is enough to enable training.
-Qualify the measured launcher, encrypted interconnect and shutdown controls
-before booking a timed run. Measure admission through usable local weights
-and compare against provider billing, not just the benchmark's training loop.
+The diagnostic commands do not enable GPUs. No successful hardware run is
+implied by the test suite, which uses simulated claims. A diagnostic CLI
+success is not an authorization to substitute that channel for mTLS.

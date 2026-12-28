@@ -188,9 +188,17 @@ def benchmark(args, rank, started):
     elapsed = time.monotonic() - loop
     if rank == 0:
         after = train.evaluate(model, bank)
-        with os.fdopen(os.memfd_create("benchmark"), "w+b") as out:
-            train.export(model.eval(), tok, dims, Path(f"/proc/self/fd/{out.fileno()}"), direct_q8=True)
-            size = os.fstat(out.fileno()).st_size
+        if args.private_return:
+            # The measured launcher creates this owner-only, RAM-backed directory.
+            path = Path("/dev/shm/mindseed-return") / (args.profile + ".gguf")
+            if not path.parent.is_dir() or path.exists():
+                raise ValueError("missing or stale return directory")
+            train.export(model.eval(), tok, dims, path, direct_q8=True)
+            size = path.stat().st_size
+        else:
+            with os.fdopen(os.memfd_create("benchmark"), "w+b") as out:
+                train.export(model.eval(), tok, dims, Path(f"/proc/self/fd/{out.fileno()}"), direct_q8=True)
+                size = os.fstat(out.fileno()).st_size
         print(json.dumps({
             "profile": args.profile, "root": manifest["root"], "parameters": flat.numel(),
             "targets": sum(expected),
@@ -208,6 +216,7 @@ if __name__ == "__main__":
     parser.add_argument("kernels", type=Path)
     parser.add_argument("--profile", choices=("ms-50m", "ms-100m"), default="ms-50m")
     parser.add_argument("--steps", type=int, default=STEPS, help="shorter benchmark prefix")
+    parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     import torch
     import torch.distributed as dist

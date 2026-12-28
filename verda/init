@@ -1,0 +1,33 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: Apache-2.0
+# Only this initramfs, the kernel and the firmware are measured at launch.
+set -eu
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs -o size=20G,mode=0700 tmpfs /ram
+ulimit -c 0
+while read -r name; do insmod "/mods/$name"; done < /drivers
+for i in $(seq 1 60); do
+    [ -b /dev/vda4 ] && break
+    sleep 1
+done
+test -b /dev/vda4
+# Never validate a disk extent and subsequently execute from that disk.
+# Copy the fixed-size partition prefix once to guest memory first.
+dd if=/dev/vda4 of=/ram/root.sq bs=1048576 count="$(cat /blocks)"
+sha256sum -c /root.sha256
+mount -t squashfs -o loop,ro,nodev,nosuid /ram/root.sq /newroot
+mount -o move /ram /newroot/run
+mount -o move /sys /newroot/sys
+mount -o move /proc /newroot/proc
+mount -o move /dev /newroot/dev
+mount -t tmpfs -o size=16G,mode=1777,nosuid,nodev tmpfs /newroot/tmp
+mkdir -p /newroot/dev/shm /newroot/dev/pts
+mount -t tmpfs -o size=16G,mode=1777,nosuid,nodev tmpfs /newroot/dev/shm
+mount -t devpts devpts /newroot/dev/pts
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/tmp TMPDIR=/tmp
+exec /bin/busybox switch_root /newroot /opt/mindseed/.venv/bin/python -I -B -u /opt/mindseed/verda/guest.py
