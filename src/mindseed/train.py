@@ -159,6 +159,9 @@ def rotate(x, cos, sin):
 
 
 class Block(nn.Module):
+    # Opt-in timing trial only. Keep separate parameters and the same GGUF layout.
+    pack_projections = False
+
     def __init__(self, width, heads, hidden):
         super().__init__()
         self.heads = heads
@@ -177,15 +180,25 @@ class Block(nn.Module):
     def forward(self, x, cos, sin):
         normalized = self.attn_norm(x)
 
-        def project(layer):
-            return layer(normalized).unflatten(-1, (self.heads, -1)).transpose(1, 2)
+        def heads(t):
+            return t.unflatten(-1, (self.heads, -1)).transpose(1, 2)
 
-        q = rotate(self.attn_q_norm(project(self.attn_q)), cos, sin)
-        k = rotate(self.attn_k_norm(project(self.attn_k)), cos, sin)
-        y = F.scaled_dot_product_attention(q, k, project(self.attn_v), is_causal=True)
+        if self.pack_projections:
+            qkv = torch.cat([self.attn_q.weight, self.attn_k.weight, self.attn_v.weight])
+            q, k, v = F.linear(normalized, qkv).chunk(3, dim=-1)
+        else:
+            q, k, v = self.attn_q(normalized), self.attn_k(normalized), self.attn_v(normalized)
+        q = rotate(self.attn_q_norm(heads(q)), cos, sin)
+        k = rotate(self.attn_k_norm(heads(k)), cos, sin)
+        y = F.scaled_dot_product_attention(q, k, heads(v), is_causal=True)
         x = x + self.attn_output(y.transpose(1, 2).flatten(2))
         z = self.ffn_norm(x)
-        return x + self.ffn_down(F.silu(self.ffn_gate(z)) * self.ffn_up(z))
+        if self.pack_projections:
+            weights = torch.cat([self.ffn_gate.weight, self.ffn_up.weight])
+            gate, up = F.linear(z, weights).chunk(2, dim=-1)
+        else:
+            gate, up = self.ffn_gate(z), self.ffn_up(z)
+        return x + self.ffn_down(F.silu(gate) * up)
 
 
 class Decoder(nn.Module):

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Operator benchmark, not a hosted worker. Only the pinned public 8K-vocabulary recipe."""
+"""Operator benchmark, not a hosted worker. Only pinned public 8K-vocabulary recipes."""
 import argparse
 import ctypes as c
 import json
@@ -23,6 +23,19 @@ KERNELS = {
     (10, 3): "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
 }
 VECTOR_SM103 = "b22ff43dba7cfc46d7a9413ad6acd164e13d4aafc90c0057ab6b991bdfc2212b"
+CLASSROOM_ROOT = "13c3f72a379ace33adfd038076d2ef3280d99d81ca81fa11fe4bca771d56ed5a"
+
+
+def classroom_manifest(folder):
+    """Separate public experiment. Never accept a caller-supplied recipe pin."""
+    manifest = json.loads(pack.limited(folder / "mix.json", 65536))
+    root = manifest.pop("root")
+    if (root != CLASSROOM_ROOT or pack.digest(pack.canonical(manifest)) != root
+            or manifest["base_root"] != mix.MS50_ROOT
+            or manifest["format"] != "mindseed/classroom-1b-v1"
+            or sum(manifest["targets"].values()) != BUDGET):
+        raise ValueError("unapproved Classroom benchmark mix")
+    return {**manifest, "root": root}
 
 
 def kernel_bytes(folder, capability, *, vector=False):
@@ -195,7 +208,8 @@ def benchmark(args, rank, started):
 
     from mindseed import train
 
-    manifest = mix.load(args.mix, mix.MS50_ROOT)
+    manifest = (classroom_manifest(args.mix) if args.classroom
+                else mix.load(args.mix, mix.MS50_ROOT))
     vocab = pack.limited(args.mix / "tokenizer.model", 1024**2)
     if pack.digest(vocab) != manifest["vocab_sha256"]:
         raise ValueError("tokenizer digest mismatch")
@@ -237,6 +251,22 @@ def benchmark(args, rank, started):
         score = kernel(logits.detach(), y).sum()
         logits.backward(logits.detach())
         return score
+
+    if args.pack_projections:
+        # Same individual weights, different BF16 accumulation order in dX.
+        # Compare the whole gradient before capturing a graph or taking a step.
+        x.copy_(data[0, :, :-1])
+        y.copy_(targets[0])
+        reference_loss = backward().detach()
+        reference_grad = flat.clone()
+        for layer in model.blk:
+            layer.pack_projections = True
+        trial_loss = backward()
+        torch.testing.assert_close(trial_loss, reference_loss, rtol=1e-4, atol=1e-5)
+        error = torch.linalg.vector_norm(flat - reference_grad) / reference_grad.norm()
+        if not error.item() < 0.03:
+            raise ValueError("packed projection gradient diverged")
+        del reference_grad
 
     split = SplitBackward(model, flat) if args.overlap_grad else None
 
@@ -327,12 +357,14 @@ def benchmark(args, rank, started):
     if args.vector_loss or events or split:
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
         details["overlap_grad"] = bool(split)
+        if args.pack_projections:
+            details["packed_relative_grad_error"] = error.item()
         details["cpu_stage_seconds"] = stage_seconds
         details["setup_seconds"] = loop - started
     if rank == 0:
         after = train.evaluate(model, bank)
-        if args.private_return:
-            # The measured launcher creates this owner-only, RAM-backed directory.
+        if args.private_return or (args.classroom and not args.timings):
+            # The launcher creates this owner-only, RAM-backed directory.
             path = Path("/dev/shm/mindseed-return") / (args.profile + ".gguf")
             if not path.parent.is_dir() or path.exists():
                 raise ValueError("missing or stale return directory")
@@ -361,10 +393,21 @@ def parse_args(argv=None):
     parser.add_argument("--steps", type=int, default=STEPS, help="shorter benchmark prefix")
     parser.add_argument("--vector-loss", action="store_true", help="opt in to the SM103 MS-50M kernel")
     parser.add_argument("--overlap-grad", action="store_true", help="reduce upper gradients during backward")
+    parser.add_argument("--pack-projections", action="store_true",
+                        help="time joint QKV and feedforward projections")
     parser.add_argument("--timings", action="store_true", help="sample 32 warmed-up steps on rank zero")
+    parser.add_argument("--classroom", action="store_true",
+                        help="public MS-50M comparison with a RAM-backed return directory")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.pack_projections and (not args.timings or args.steps == STEPS):
+        parser.error("packed projections require a short timing trial")
     experiment = args.vector_loss or args.timings or args.overlap_grad
+    if args.classroom:
+        trial = args.timings and args.steps < STEPS
+        full = args.steps == STEPS and not experiment
+        if args.private_return or args.profile != "ms-50m" or not (trial or full):
+            parser.error("Classroom requires a public MS-50M timing trial or unchanged full run")
     if experiment and (args.private_return or args.profile != "ms-50m"):
         parser.error("experiments are only for MS-50M benchmarks")
     if args.timings and args.steps < 40:

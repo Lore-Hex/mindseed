@@ -7,6 +7,9 @@ This is not a reproduction of SmolLM pretraining. We count prediction targets,
 including document boundary tokens, with a newly fitted 25,600-entry BPE
 (8,192 for ms-50m and ms-100m). Equal target counts do not mean identical documents.
 
+For the separate MS-50M comparison at the same budget, see
+[Classroom 1B](classroom.md). The hosted pilot still uses the original inputs.
+
 | Source | Retained records | Prediction targets |
 | --- | ---: | ---: |
 | FineWeb-Edu-Dedup | 800,081 | 752,688,128 |
