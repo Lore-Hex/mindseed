@@ -170,6 +170,11 @@ def unpack_block(blob: bytes, h: str, size: int) -> bytes:
     return data
 
 
+def read_chunk(folder: Path, h: str, size: int) -> bytes:
+    blob = limited(folder / "chunks" / (h + ".zst"), size + 1024 * 1024)
+    return unpack_block(blob, h, size)
+
+
 def read_file(folder: Path, f: dict, *, raw: bool = False) -> Iterator[bytes]:
     if raw:
         # A personal file might change between the initial scan and training.
@@ -186,8 +191,7 @@ def read_file(folder: Path, f: dict, *, raw: bool = False) -> Iterator[bytes]:
                 raise ValueError("personal input grew; scan again")
     else:
         for h, size in sizes(f):
-            blob = limited(folder / "chunks" / (h + ".zst"), size + 1024 * 1024)
-            yield unpack_block(blob, h, size)
+            yield read_chunk(folder, h, size)
 
 
 def verify(folder: Path, m: dict) -> None:

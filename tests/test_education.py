@@ -66,6 +66,54 @@ def test_rank_partition_matches_single_worker(tmp_path, monkeypatch):
         gpu.stage(tmp_path, m, 0, 2, rows=2, length=4)
 
 
+def test_rank_cache_preserves_masks_and_rejects_changes(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+    import prepare_ranks
+
+    for name, value in (("ROWS", 2), ("LENGTH", 4), ("STEPS", 2)):
+        monkeypatch.setattr(gpu, name, value)
+    src, dest = tmp_path / "mix", tmp_path / "dest"
+    src.mkdir()
+    streams = {"a": np.arange(66, dtype="<u2"), "b": np.arange(12, dtype="<u2")}
+    for name, values in streams.items():
+        values.tofile(src / (name + ".u16"))
+    m = {"root": "toy", "targets": {k: len(s)-1 for k, s in streams.items()},
+         "sha256": {k: pack.digest(s.tobytes()) for k, s in streams.items()}}
+    for filename, key in (("tokenizer.model", "vocab_sha256"), ("heldout.u16", "heldout_sha256")):
+        (src / filename).write_bytes(b"toy")
+        m[key] = pack.digest(b"toy")
+    original = [gpu.stage(src, m, i, 2, rows=2, length=4) for i in range(8)]
+    hashes = [pack.digest(n.astype("<i4").tobytes() + x.astype("<i2").tobytes())
+              for x, n in original]
+    with pytest.raises(ValueError, match="original loader"):
+        prepare_ranks.prepare(src, dest, m)
+    assert not dest.exists()
+    monkeypatch.setitem(gpu.RANK_PINS, "toy", pack.digest(pack.canonical(hashes)))
+    prepare_ranks.prepare(src, dest, m)
+    for i, (x, n) in enumerate(original):
+        for steps in (1, 2):
+            data, counts = gpu.stage_cached(dest, m, i, steps)
+            np.testing.assert_array_equal(data, x[:steps])
+            np.testing.assert_array_equal(counts, n[:steps])
+    first = dest / "rank-0.bin"
+    raw = first.read_bytes()
+    for bad in (raw[:-1], raw + b"!", bytes(len(raw)), (dest / "rank-1.bin").read_bytes()):
+        first.write_bytes(bad)
+        with pytest.raises(ValueError, match="integrity"):
+            gpu.stage_cached(dest, m, 0, 1)
+    hashes[0] = pack.digest(first.read_bytes())
+    (dest / "ranks.json").write_bytes(pack.canonical(hashes))
+    with pytest.raises(ValueError, match="unapproved"):
+        gpu.stage_cached(dest, m, 0, 2)
+    flags = ["mix", "kernels", "--rank-cache"]
+    assert gpu.parse_args(flags).rank_cache
+    for extra in (["--private-return"], ["--profile", "ms-100m"]):
+        with pytest.raises(SystemExit):
+            gpu.parse_args(flags + extra)
+
+
 def test_precompiled_kernel_rejects_substitution(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import bench_8gpu as gpu

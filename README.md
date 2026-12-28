@@ -37,6 +37,7 @@ on that text, not on raw PDFs or page images.
 
 | Path | Input | Result |
 | --- | --- | --- |
+| [Offline lookup](#look-up-a-fact-before-training) | Verified text and optional notes | Exact excerpts with file and byte offsets. No model or training required. |
 | [Local demo](#try-the-experiment) | Included text and optional notes | Train and run offline after setup. No API key. |
 | [Hosted text](docs/slot.md) | UTF-8 files and selected public pieces, up to 4 MiB total | 734K parameters. A small memorization experiment. |
 | [Hosted education](docs/slot.md) | 32-byte selection of cached FineWeb-Edu, Cosmopedia v2 and Python-Edu windows | 23.8M parameters. [33.6M targets in 49 seconds of training, 5m21s end to end](docs/slot.md#measured-run). |
@@ -158,6 +159,34 @@ The cache is owner-only on macOS but **not encrypted by Mindseed**. Keep it on
 private encrypted storage. A model can reproduce notes. Do not share a cache,
 logs or private manifests. Do not pass sensitive text in command-line arguments.
 
+## Look up a fact before training
+
+From a current checkout or a pack made with it, use the demo variables above:
+
+```sh
+"$PY" -I -B mindseed.py lookup "$BASE" --expect-root "$ROOT" --delta "$NOTES" \
+    --query 'What is the signal word at Indigo Jetty?'
+```
+
+The answer is in the notes: "The signal word at Indigo Jetty is tangerine."
+The base has no match. Edit the note and repeat the lookup to see the change
+without retraining. For a private question, omit `--query` and type one line
+on standard input. Treat the result as private too.
+
+This searches the text, not the model. It returns exact excerpts separately
+for the base and notes, with a relative filename and zero-based UTF-8 byte
+offsets (end exclusive). It ranks matching lines using SQLite FTS5, with
+overlapping windows for long lines. All significant terms must match after
+English stemming. A paraphrase can miss. No match gives an empty list.
+
+The default index lives in memory (128 MiB of source text per collection).
+For a large **public** base, add `--cache-index` to save a reusable word
+index under `~/.mindseed/cache/`. It reveals vocabulary and positions and
+is not encrypted. Notes never go into that index. Warm lookup rechecks
+the chunks containing each quoted passage, not the entire drive. Use
+`verify` for a full check. A trusted root establishes which bytes you read,
+not whether their claims are true.
+
 ## Standard base cache
 
 From the checkout, warm the same content-addressed store that a future server
@@ -220,8 +249,9 @@ This is a local cache-host implementation, not a deployed network service.
   sampled repeatedly from a tiny input. The `ms-124m` preset has completed a
   one-million-token Apple Metal run. The `ms-50m`, `ms-100m` and `ms-500m` presets have
   completed short Metal benchmarks through Q8 export. The 50M sample loaded
-  offline but repeated a single word after only 16 steps. The billion-target
-  schedule has been checked for coverage, not trained to completion.
+  offline but repeated a single word after only 16 steps. Two separate
+  public-data MS-50M runs completed [one billion targets each](docs/classroom.md).
+  Neither run was confidential. The eight-GPU private path is not qualified.
 
 ## Scope and next gates
 

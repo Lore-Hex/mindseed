@@ -1,6 +1,6 @@
 [project]
 name = "mindseed"
-version = "0.2.0"
+version = "0.3.0"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 description = "Build verifiable text packs and compile personal language models locally"

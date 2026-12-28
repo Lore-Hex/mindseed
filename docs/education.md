@@ -143,6 +143,43 @@ Rank zero scores the held-out bank and exports Q8 to anonymous memory, closing
 it without returning weights. Worker time excludes rental startup, attestation,
 Python startup and delivery. This benchmark does not enable a new hosted tier.
 
+### Prepare worker inputs before renting
+
+For the public MS-50M benchmark, the owner can do the shuffle once before
+launch. Use a fresh local destination and the pinned Education source above.
+For Classroom, use its source directory and add `--classroom` to both commands.
+
+```sh
+RANKS="$HOME/.mindseed/education-ranks"
+"$PY" -I -B scripts/prepare_ranks.py "$SMALL" "$RANKS" --compare
+```
+
+Only the prepared directory is needed in place of the original token directory
+on the benchmark node. Keep it private. It contains corpus tokens, not weights.
+On an already approved eight-GPU benchmark node with the code and kernels:
+
+```sh
+"$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$RANKS" .local/kernels --rank-cache --steps 64 --timings
+```
+
+Every worker reads about 250 MB instead of 2 GB. The original loader's
+seed-42 outputs pin both the token IDs and valid-target counts, in worker
+order. Every worker hashes its own complete file in private memory even on
+a short run. A wrong recipe, swapped file or edited checksum list stops the
+job. The private-return worker does not accept this option.
+
+Measured locally on an M4 Max, one full pass over all eight workers in
+sequence, including verification. Omit `--compare` to skip the old path.
+
+| 1B targets | One-time preparation | Original loader | Prepared loader |
+| --- | ---: | ---: | ---: |
+| Education | 9.70 s | 15.84 s | 1.25 s |
+| Classroom | 7.73 s | 13.42 s | 1.27 s |
+
+These are CPU staging measurements, **not** eight concurrent GPU timings.
+They exclude VM provisioning and transfer. The cache reduces repeated reads
+on the node, not upload size. It does not by itself solve cold start.
+
 ### Comparing MS-50M kernels on B300
 
 The experimental loss kernel keeps the 8,192-token vocabulary and FP32

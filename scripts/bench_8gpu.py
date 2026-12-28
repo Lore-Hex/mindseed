@@ -24,6 +24,12 @@ KERNELS = {
 }
 VECTOR_SM103 = "b22ff43dba7cfc46d7a9413ad6acd164e13d4aafc90c0057ab6b991bdfc2212b"
 CLASSROOM_ROOT = "13c3f72a379ace33adfd038076d2ef3280d99d81ca81fa11fe4bca771d56ed5a"
+# SHA-256 of the ordered rank digests from the original stage() at seed 42.
+# Each digest covers the entire little-endian mask counts followed by token IDs.
+RANK_PINS = {
+    mix.MS50_ROOT: "06371b9422d14f89d39f2e5af1139eeb0980244381b1a4f1b14b6a628778e26f",
+    CLASSROOM_ROOT: "83ff36d83eb0495d7a178bdac9ad9a844c564c5cea4f41cea2be9f48108e615f",
+}
 
 
 def classroom_manifest(folder):
@@ -87,6 +93,28 @@ def stage(folder, manifest, rank, steps, *, rows=ROWS, length=LENGTH, world=GPUS
             data[idx, size:] = data[idx, size - 1]
         del ids
     return data.reshape(steps, rows, length + 1), counts.reshape(steps, rows)
+
+
+def stage_cached(folder, manifest, rank, steps):
+    """Read only this rank, into private memory. Never map mutable data after checking."""
+    import numpy as np
+
+    checks = pack.limited(folder / "ranks.json", 1024)
+    if pack.digest(checks) != RANK_PINS.get(manifest["root"]):
+        raise ValueError("unapproved rank cache")
+    if not 0 <= rank < GPUS or not 1 <= steps <= STEPS:
+        raise ValueError("invalid rank or step count")
+    path = folder / f"rank-{rank}.bin"
+    size = STEPS * ROWS * (4 + 2 * (LENGTH + 1))
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("expected a regular rank file")
+    data = np.fromfile(path, dtype=np.uint8, count=size + 1)
+    if len(data) != size or pack.digest(memoryview(data)) != json.loads(checks)[rank]:
+        raise ValueError("rank cache integrity failure")
+    counts = np.frombuffer(data, "<i4", count=STEPS * ROWS)
+    ids = np.frombuffer(data, "<i2", offset=counts.nbytes)
+    return (ids.reshape(STEPS, ROWS, LENGTH + 1)[:steps],
+            counts.reshape(STEPS, ROWS)[:steps])
 
 
 def check(status):
@@ -218,7 +246,8 @@ def benchmark(args, rank, started):
         raise ValueError("unexpected vocabulary")
     kernel = Loss(args.kernels, vector=args.vector_loss)
     stage_start = time.monotonic()
-    ids, valid = stage(args.mix, manifest, rank, args.steps)
+    loader = stage_cached if args.rank_cache else stage
+    ids, valid = loader(args.mix, manifest, rank, args.steps)
     stage_seconds = time.monotonic() - stage_start
     counts = torch.from_numpy(valid.sum(axis=1)).cuda()
     dist.all_reduce(counts)
@@ -354,7 +383,8 @@ def benchmark(args, rank, started):
         rows = [[a.elapsed_time(b), b.elapsed_time(c), c.elapsed_time(d), e.elapsed_time(f)]
                 for a, b, c, d, e, f in events]
         details["rank0_median_ms"] = timing_summary(rows)
-    if args.vector_loss or events or split:
+    if args.vector_loss or events or split or args.rank_cache:
+        details["rank_cache"] = args.rank_cache
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
         details["overlap_grad"] = bool(split)
         if args.pack_projections:
@@ -398,8 +428,12 @@ def parse_args(argv=None):
     parser.add_argument("--timings", action="store_true", help="sample 32 warmed-up steps on rank zero")
     parser.add_argument("--classroom", action="store_true",
                         help="public MS-50M comparison with a RAM-backed return directory")
+    parser.add_argument("--rank-cache", action="store_true",
+                        help="use a pinned directory from prepare_ranks.py (public benchmark only)")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.rank_cache and (args.private_return or args.profile != "ms-50m"):
+        parser.error("rank caches are only for public MS-50M benchmarks")
     if args.pack_projections and (not args.timings or args.steps == STEPS):
         parser.error("packed projections require a short timing trial")
     experiment = args.vector_loss or args.timings or args.overlap_grad

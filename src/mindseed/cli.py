@@ -54,7 +54,7 @@ def parser():
     build.add_argument("--license", required=True, help="license declared by the curator")
     build.add_argument("--usb", action="store_true", help="also include reviewed Python source")
 
-    for command in ("verify", "read", "warm", "plan", "compile", "run"):
+    for command in ("verify", "read", "lookup", "warm", "plan", "compile", "run"):
         c = cmds.add_parser(command)
         if command != "run":
             c.add_argument("base", help="pack directory or a 64-hex root with --store")
@@ -67,6 +67,12 @@ def parser():
                 c.add_argument("--expect-root")
         if command == "read":
             c.add_argument("file", help="manifest path; emits original bytes on stdout")
+        if command == "lookup":
+            c.add_argument("--query", help="search terms; omit to read one line from stdin")
+            c.add_argument("--delta", type=Path, help="search reviewed local notes in memory too")
+            c.add_argument("--limit", type=int, default=3, help="matches per source, 1 to 10")
+            c.add_argument("--cache-index", action="store_true",
+                           help="keep a local word index of the pinned public base only")
         if command == "verify":
             c.add_argument("--usb", action="store_true", help="reject extra and altered files")
             c.add_argument("--expect-sums", help="independently trusted SHA-256 of SHA256SUMS")
@@ -101,9 +107,10 @@ def parser():
 def source_files():
     paths = ["mindseed.py", "LICENSE", "NOTICE", "README.md", "SECURITY.md",
              "pyproject.toml", "uv.lock"]
-    paths += ["docs/" + name + ".md" for name in ("education", "pilot", "leases", "sizing", "slot")]
+    paths += ["docs/" + name + ".md"
+              for name in ("education", "pilot", "leases", "sizing", "slot", "classroom", "verda")]
     paths += ["src/mindseed/" + p + ".py"
-              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing",
+              for p in ("__init__", "pack", "local", "cli", "train", "mix", "sizing", "lookup",
                         "attest", "dataset", "slot", "tunnel", "hosted")]
     return paths
 
@@ -219,6 +226,13 @@ def execute(a):
         return None
 
     folder, m = resolve_base(a)
+    if a.command == "lookup":
+        from .lookup import lookup
+
+        if not (a.expect_root or a.store):
+            raise ValueError("lookup requires --expect-root or a pinned root with --store")
+        query = a.query if a.query is not None else sys.stdin.readline(514).removesuffix("\n")
+        return lookup(folder, m, query, delta=a.delta, persist=a.cache_index, limit=a.limit)
     if a.command == "read":
         for f in m["files"]:
             if f["path"] == a.file:
