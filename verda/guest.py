@@ -7,7 +7,6 @@ import re
 import shutil
 import signal
 import socket
-import ssl
 import subprocess
 import sys
 import tempfile
@@ -19,6 +18,7 @@ from nacl.public import PublicKey, SealedBox
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("src", "scripts", "verda")]
 import bench_8gpu
+import operator_auth
 import session
 import verda_evidence as evidence
 
@@ -179,12 +179,12 @@ def main():
     os.chdir(ROOT)
     signal.signal(signal.SIGALRM, lambda *_: sys.exit(124))
     signal.alarm(1200)
+    ca = operator_auth.issuer(pack.limited(ROOT / "issuer.crt", 4096))
     configure()
     with tempfile.TemporaryDirectory(dir="/dev/shm") as tmp, socket.socket() as sock:
         folder = Path(tmp)
         ctx, leaf = slot_worker.identity(folder)
-        ctx.load_verify_locations(cafile=str(ROOT / "client.crt"))
-        ctx.verify_mode = ssl.CERT_REQUIRED
+        operator_auth.require_operator(ctx, ca)
         sock.bind(("0.0.0.0", 8443))
         sock.listen(2)
         while True:
@@ -196,6 +196,10 @@ def main():
                 except OSError:
                     continue
                 with conn:
+                    try:
+                        operator_auth.check_peer(conn, ca)
+                    except ValueError:
+                        continue
                     conn.settimeout(150)
                     serve(conn, leaf, folder)
                     return

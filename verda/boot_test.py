@@ -13,22 +13,15 @@ MARKER = "MINDSEED-TEST-ROOT-EXECUTED"
 
 
 def check_preload(folder, cert):
-    from datetime import UTC, datetime, timedelta
-
-    from cryptography import x509
-    from cryptography.hazmat.primitives.serialization import Encoding
-
     sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
     import bench_8gpu as gpu
     import image
+    import operator_auth
     import prepare_ranks
 
     from mindseed import mix, pack
 
-    operator = x509.load_pem_x509_certificate(pack.limited(cert, 4096))
-    now = datetime.now(UTC)
-    if not operator.not_valid_before_utc <= now < operator.not_valid_after_utc - timedelta(minutes=20):
-        raise ValueError("operator certificate will not cover a full slot")
+    issuer = operator_auth.issuer(pack.limited(cert, 4096))
     image.verify_disk(folder)
     with tempfile.TemporaryDirectory() as tmp:
         # Mount just the public-input disk, never the operator directory. Nothing
@@ -40,15 +33,15 @@ def check_preload(folder, cert):
             "--mount", f"type=bind,src={tmp},dst=/export", "mindseed-verda:drivers",
             "unsquashfs", "-no-progress", "-no-xattrs", "-quiet", "-d", "/export/root",
             "-o", str(389 * image.MIB), "/disk", "opt/mindseed/mix",
-            "opt/mindseed/kernels", "opt/mindseed/client.crt", "opt/mindseed/scripts",
+            "opt/mindseed/kernels", "opt/mindseed/issuer.crt", "opt/mindseed/scripts",
             "opt/mindseed/verda", "opt/mindseed/src/mindseed/train.py",
         ], timeout=180, check=True)
         root = Path(tmp) / "root/opt/mindseed"
-        if pack.limited(root / "client.crt", 4096) != operator.public_bytes(Encoding.PEM):
-            raise ValueError("operator certificate mismatch")
+        if pack.limited(root / "issuer.crt", 4096) != issuer.public_bytes(operator_auth.PEM):
+            raise ValueError("operator issuer mismatch")
         for name in ("scripts/bench_8gpu.py", "scripts/fused_qk.py", "scripts/launch_8gpu.py",
                      "scripts/verda_evidence.py", "src/mindseed/train.py",
-                     "verda/guest.py", "verda/session.py", "verda/init"):
+                     "verda/guest.py", "verda/operator_auth.py", "verda/session.py", "verda/init"):
             if image.sha256(root / name) != image.sha256(HERE.parent / name):
                 raise ValueError(f"stale guest source: {name}")
         gpu.check_preload_kernels(root / "kernels")

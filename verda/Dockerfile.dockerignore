@@ -13,7 +13,7 @@
 !verda/init
 !.local/kernels/loss-sm103.cubin
 !.local/kernels/qk-sm103.cubin
-!.local/verda-operator/client.crt
+!.local/verda-issuer/issuer.crt
 !.local/ms-50m-1b/mix.json
 !.local/ms-50m-1b/tokenizer.model
 !.local/ms-50m-1b/fineweb-edu-dedup.u16

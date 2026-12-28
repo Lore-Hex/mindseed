@@ -24,12 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("src", "scripts", "verda")]
 import bench_8gpu
 import image
+import operator_auth as auth
 import session
 import verda_evidence as evidence
 
 from mindseed import mix, pack
 
-OPERATOR = ROOT / ".local/verda-operator"
+OPERATOR = ROOT / ".local/verda-issuer"
 OVMF = "fea1855b6c983324246e6d3fb6642be200c0a38fd17b94884a45130ffb0b3a81"
 # Verda encrypted_env_sample.txt, for the UUID in image.py and virtual EPYC-Turin.
 CMDLINE = ("console=ttyS0 root=UUID=3a07f580-a938-4f98-a438-e7449a36ed7a ro net.ifnames=0 "
@@ -49,21 +50,64 @@ def appraise(folder, challenge, args):
                     nv_image=args.nv_image, platform_check=evidence.check_platform)
 
 
+def certificate(key, signer, ca=None):
+    root = ca is None
+    label = "Mindseed Verda issuer" if root else "Mindseed Verda operator"
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, label)])
+    now = dt.datetime.now(dt.UTC)
+    end = (now + dt.timedelta(days=365) if root
+           else min(now + auth.LIFETIME, ca.not_valid_after_utc))
+    return (x509.CertificateBuilder().subject_name(name).issuer_name(name if root else ca.subject)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - auth.SKEW).not_valid_after(end)
+            .add_extension(x509.BasicConstraints(root, 0 if root else None), True)
+            .add_extension(x509.KeyUsage(digital_signature=not root, content_commitment=False,
+                                         key_encipherment=False, data_encipherment=False,
+                                         key_agreement=False, key_cert_sign=root, crl_sign=root,
+                                         encipher_only=False, decipher_only=False), True)
+            .add_extension(auth.CLIENT_ONLY, True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+                signer.public_key()), False)
+            .sign(signer, hashes.SHA256()))
+
+
+def private_pem(key):
+    return key.private_bytes(auth.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption())
+
+
 def keypair(folder):
+    # Never replace the signer for a deployed image in place.
     folder.mkdir(mode=0o700, parents=True)
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "benchmark-only")])
-    now = dt.datetime.now(dt.UTC)
-    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
-            .public_key(key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now - dt.timedelta(minutes=5))
-            .not_valid_after(now + dt.timedelta(days=2))
-            .add_extension(x509.ExtendedKeyUsage([x509.ExtendedKeyUsageOID.CLIENT_AUTH]), True)
-            .sign(key, hashes.SHA256()))
-    pem = serialization.Encoding.PEM
-    pack.atomic(folder / "client.key", key.private_bytes(
-        pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-    pack.atomic(folder / "client.crt", cert.public_bytes(pem))
+    ca = certificate(key, key)
+    pack.atomic(folder / "issuer.key", private_pem(key))
+    pack.atomic(folder / "issuer.crt", ca.public_bytes(auth.PEM))
+
+
+def operator_context(folder, expected_issuer=None):
+    ca = auth.issuer(pack.limited(folder / "issuer.crt", 4096))
+    if expected_issuer is not None and ca.fingerprint(hashes.SHA256()).hex() != expected_issuer:
+        raise ValueError("wrong issuer for selected image")
+    path = folder / "issuer.key"
+    if os.name == "posix" and (folder.stat().st_mode | path.stat().st_mode) & 0o077:
+        raise ValueError("operator issuer directory and key must be private")
+    signer = serialization.load_pem_private_key(pack.limited(path, 4096), password=None)
+    if not isinstance(signer, ec.EllipticCurvePrivateKey) or signer.public_key() != ca.public_key():
+        raise ValueError("operator issuer key mismatch")
+    key = ec.generate_private_key(ec.SECP256R1())
+    leaf = certificate(key, signer, ca)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    # The AMD report authenticates the server leaf before the activation ACK.
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    with tempfile.TemporaryDirectory() as tmp:
+        pem = Path(tmp) / "client.pem"
+        pack.atomic(pem, private_pem(key) + leaf.public_bytes(auth.PEM))
+        ctx.load_cert_chain(pem)
+    return ctx, ca, leaf
 
 
 def measure(boot, firmware):
@@ -130,12 +174,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     actions = p.add_subparsers(dest="action", required=True)
     keys = actions.add_parser("keypair")
+    check = actions.add_parser("check-operator", help="issue a fresh credential locally and discard it")
     compute = actions.add_parser("measure")
     compute.add_argument("boot", type=Path)
     compute.add_argument("firmware", type=Path)
     job = actions.add_parser("receive")
-    for command in (keys, job):
+    for command in (keys, check, job):
         command.add_argument("--operator-dir", type=Path, default=OPERATOR)
+    for command in (check, job):
+        command.add_argument("--expect-issuer", help="SHA-256 of the image issuer (DER)")
     job.add_argument("--order-epoch", type=float,
                      help="Unix seconds recorded immediately before ordering the rental")
     job.add_argument("address", type=ipaddress.IPv4Address)
@@ -150,15 +197,15 @@ def main():
     if args.action == "measure":
         print(measure(args.boot, args.firmware))
         return
+    ctx, ca, leaf = operator_context(args.operator_dir, args.expect_issuer)
+    if args.action == "check-operator":
+        print(json.dumps({"issuer_sha256": ca.fingerprint(hashes.SHA256()).hex(),
+                          "issuer_expires": ca.not_valid_after_utc.isoformat(),
+                          "client_sha256": leaf.fingerprint(hashes.SHA256()).hex(),
+                          "client_expires": leaf.not_valid_after_utc.isoformat()}))
+        return
     ordered = order_start(args.order_epoch)
     args.output.mkdir(mode=0o700, parents=True)
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
-    # Only the dedicated, short-lived client certificate and random public challenge
-    # reach this connection before the AMD report authenticates the server leaf.
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    ctx.load_cert_chain(args.operator_dir / "client.crt", args.operator_dir / "client.key")
 
     def verify(folder, challenge):
         appraise(folder, challenge, args)

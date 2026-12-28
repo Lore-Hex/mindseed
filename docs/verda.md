@@ -56,16 +56,17 @@ on the actual measured guest. Never put SSH in that image or reuse a nonce.
 
 Use the [1B-target mix](education.md#ms-50m-and-ms-100m-public-benchmark) under
 `.local/ms-50m-1b`, and rebuild the pinned kernels. Use a fresh checkout
-and a fresh operator directory per experiment. Keep the private key and
+and a dedicated operator issuer for this image. Keep the private key and
 all build layers off public registries, out of Git and off the USB drive.
 
 ```sh
 docker buildx build --platform=linux/amd64 --output=type=local,dest=.local/kernels kernels
 .venv/bin/python -I -B verda/client.py keypair
+.venv/bin/python -I -B verda/client.py check-operator
 docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target drivers --load -t mindseed-verda:drivers .
 .venv/bin/python -I -B verda/boot_test.py
 docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target boot --output=type=local,dest=.local/verda-boot .
-.venv/bin/python -I -B verda/boot_test.py --preloaded .local/verda-boot .local/verda-operator/client.crt --boot-without-snp
+.venv/bin/python -I -B verda/boot_test.py --preloaded .local/verda-boot .local/verda-issuer/issuer.crt --boot-without-snp
 ```
 
 The builder partitions the Education shuffle into eight files **before**
@@ -85,23 +86,55 @@ in the sealed receipt.
 The first emulator test boots the real early boot code and a small inert filesystem
 on an isolated virtual machine. Its second boot must reject a changed disk
 before it runs the payload. The final command reads back the real disk,
-checks the measured root, worker, public operator certificate, both kernels and
+checks the measured root, worker, public issuer certificate, both kernels and
 all 1B targets. It needs about 2 GB of temporary disk. The optional
 `--boot-without-snp` uses 9 GiB of RAM to boot the full image with no network.
 The worker must reach device setup, reject the missing SEV device and power
 off. Neither emulator test proves SNP, GPU hardware or network performance.
 
-To keep keys outside the build context, use `keypair --operator-dir DIR`,
-copy **only** `DIR/client.crt` to `.local/verda-operator/client.crt` in
-the clean build tree, and use `receive --operator-dir DIR`. The client
-certificate is valid for two days. Generate a fresh pair and rebuild the
-disk if it expires before the provider can offer an eligible placement.
+### Automatic operator rotation
+
+Run `keypair` **once**, not before each rental. It refuses to overwrite an
+existing directory. A v5 image pins one public, client-auth-only issuer for
+one year. No end-user credentials, signing keys or system trust roots are
+used to authenticate the operator. The issuer cannot delegate to another CA.
+Keep `issuer.key` on the trusted operator machine with owner-only access.
+To isolate it from the build directory, use `keypair --operator-dir DIR`,
+copy **only** `DIR/issuer.crt` to `.local/verda-issuer/issuer.crt` in the clean
+build tree, and pass `--operator-dir DIR` to `check-operator` and `receive`.
+
+Each `receive` generates a new key and one-hour client certificate locally,
+loads them into a fresh TLS context and deletes the temporary PEM before
+connecting. Five minutes of backdating allow clock skew. The guest checks
+the direct signature, usage and lifetime and requires at least 20 minutes
+remaining. This does not extend the issuer lifetime. A previously issued
+credential remains usable until the slot cutoff; rotation is not revocation.
+
+Record `issuer_sha256` (SHA-256 of the DER certificate) alongside the trusted
+launch measurement when building the image. Before spending money, run:
+
+```sh
+.venv/bin/python -I -B verda/client.py check-operator --expect-issuer "$ISSUER_SHA256"
+```
+
+This exercises issuance offline. Two calls should have different client
+fingerprints and the same issuer. No boot disk bytes or measurements change.
+If the issuer expires, is lost, or might be compromised, stop using that
+image. Use a new issuer, rebuild and verify the replacement and retire the
+old measurement. There is no online revocation service.
+
+The v4 disk pinned a two-day self-signed leaf. It requires a one-time image
+update; v5 will not authorize v4. For a staged disk, use a verified local
+copy of the previous image as the basis for a delta transfer. Reconstruct
+the replacement on scratch storage, check its full SHA-256 before installing
+and again after reading back the unmounted disk, then derive a new launch pin
+from the trusted **local** build. Never send the signing key to the staging VM.
 
 The private Cloud Build recipe instead rebuilds the token streams from the
 three existing text caches using `rebuild_mix.py`. The mix root, tokenizer,
 all three streams and held-out data must match the local recipe. Run
 `.venv/bin/python -I -B verda/stage.py` for a new staging path. It uses
-committed source at HEAD, the public operator certificate, the small
+committed source at HEAD, the public issuer certificate, the small
 public recipe inputs and the pinned kernels only. Inspect this path before
 submission. Never submit the working tree or the operator key.
 
@@ -112,7 +145,7 @@ submission. Never submit the working tree or the operator key.
    startup script or the root filesystem. The measured `verda/init`
    copies the bounded SquashFS payload to guest RAM before hashing it.
    Only the checked copy is mounted read-only. This binds the operator's
-   public certificate, worker, driver, tools, kernels, and the public corpus.
+   public issuer, worker, driver, tools, kernels, and the public corpus.
    The disk itself is not encrypted. It must never contain secrets or weights.
    [Encrypted boot](https://docs.verda.com/confidential-computing/booting-an-encrypted-custom-os/)
    alone is not workload integrity.
@@ -167,13 +200,13 @@ PIN=$("$PY" -I -B verda/client.py measure .local/verda-boot "$OVMF")
 # On this same operator machine immediately before submitting the actual order:
 ORDER_EPOCH=$("$PY" -I -c 'import time; print(time.time())')
 # After provisioning, use the original timestamp, not the time the VM became ready.
-"$PY" -I -B verda/client.py receive "$IP" --measurement "$PIN" \
+"$PY" -I -B verda/client.py receive "$IP" --measurement "$PIN" --expect-issuer "$ISSUER_SHA256" \
   --checker "$CHECK" --order-epoch "$ORDER_EPOCH" \
   --nv-image "$LOCAL_VERIFIER_ID" --output "$HOME/.mindseed/cache/$RUN_ID"
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```
 
-The v4 session runs exactly one 49,297,408-parameter model from scratch on
+The v5 session runs exactly one 49,297,408-parameter model from scratch on
 1B targets. Rebuild and remeasure the guest: the older paired and unfused
 images cannot agree on the new attestation challenge. Before enabling
 the GPUs the guest puts new sockets in a loopback-only network namespace,

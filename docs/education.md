@@ -366,7 +366,7 @@ education
 
 Both runs use the original PyTorch decoder for held-out evaluation,
 including the final scores before quantization. The public benchmark uses
-`--fused-qk` to opt in. The [v4 measured worker](verda.md#prepare-a-private-boot-image)
+`--fused-qk` to opt in. The [measured worker](verda.md#prepare-a-private-boot-image)
 selects fusion internally and rejects extra benchmark flags. The public
 results below do not qualify confidential hardware.
 

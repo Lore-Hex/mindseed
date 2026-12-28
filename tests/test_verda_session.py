@@ -2,7 +2,6 @@
 """Run a real mTLS session and sealed returns; substitute only hardware and training."""
 import json
 import socket
-import ssl
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -97,11 +96,7 @@ def test_single_session(monkeypatch, tmp_path, failure):
         monkeypatch.setattr(client, "bench_8gpu", SimpleNamespace(MEASURED_KERNELS={"old": "pin"}))
     op = tmp_path / "operator"
     client.keypair(op)
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    context.minimum_version = ssl.TLSVersion.TLSv1_3
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
-    context.load_cert_chain(op / "client.crt", op / "client.key")
+    context, ca, _ = client.operator_context(op)
     changes = []
     isolation = []
     jobs = []
@@ -207,11 +202,11 @@ def test_single_session(monkeypatch, tmp_path, failure):
     a.settimeout(15)
     b.settimeout(15)
     server, leaf = guest.slot_worker.identity(tmp_path)
-    server.load_verify_locations(cafile=str(op / "client.crt"))
-    server.verify_mode = ssl.CERT_REQUIRED
+    guest.operator_auth.require_operator(server, ca)
 
     def serve():
         with server.wrap_socket(a, server_side=True) as conn:
+            guest.operator_auth.check_peer(conn, ca)
             guest.serve(conn, leaf, tmp_path)
 
     result_dir = tmp_path / "models"
