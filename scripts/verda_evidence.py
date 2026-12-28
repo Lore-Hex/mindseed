@@ -15,6 +15,7 @@ LIMIT = 4 * 1024**2
 REPORT_SIZE = 1184
 TURIN_C1 = bytes((0x1A, 2, 1))
 MINIMUM_TCB = 0x7600000008010101
+DRIVER_VERSION = "595.112.13"  # Must match the measured guest's NVIDIA packages.
 
 
 def check_platform(report):
@@ -126,13 +127,17 @@ def collect(folder, session):
 
 
 def verify_claims(raw, session, model):
+    # nvattest derives hwmodel from the intermediate certificate CN, which
+    # can include the silicon revision and GSP ROM name. Never prefix-match.
+    names = ("GB110", "GB110 A01 GSP BROM") if model == "GB110" else (model,)
     devices = set()
     for claim in parse_result(raw, "claims"):
         uid = claim.get("ueid")
         check(isinstance(uid, str) and re.fullmatch("[1-9][0-9]*", uid)
               and uid not in devices, "invalid or duplicate GPU identity")
         devices.add(uid)
-        check(claim.get("eat_nonce") == session and claim.get("hwmodel") == model
+        check(claim.get("eat_nonce") == session and claim.get("hwmodel") in names
+              and claim.get("x-nvidia-gpu-driver-version") == DRIVER_VERSION
               and claim.get("secboot") is True and claim.get("dbgstat") == "disabled"
               and claim.get("measres") == "success" and claim.get("x-nvidia-device-type") == "gpu"
               and claim.get("x-nvidia-gpu-claims-version") == "4.0", "GPU identity or policy")
@@ -166,13 +171,17 @@ def verify(folder, session, *, measurement, minimum_tcb, model, checker, nv_imag
     check(receipt == b"mindseed-turin-v1:verified\n", "missing Turin verification receipt")
     if platform_check is not None:
         platform_check(report)
-    for device in parse_result(gpu_json, "evidences"):
+    devices = parse_result(gpu_json, "evidences")
+    for device in devices:
         check(device.get("nonce") == session and device.get("arch") == "BLACKWELL",
               "unexpected GPU evidence")
-    # Verify the exact bound bytes, not a mutable file or claims from the peer.
+        check(all(isinstance(device.get(key), str) and device[key]
+                  for key in ("certificate", "evidence")), "incomplete GPU evidence")
+    # SNP binds the complete collect-evidence response. nvattest's saved-file
+    # reader requires only its array, derived from those same authenticated bytes.
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "gpu.json"
-        source.write_bytes(gpu_json)
+        source.write_bytes(json.dumps(devices, separators=(",", ":"), allow_nan=False).encode())
         cmd = ["nvattest", "attest", "--device", "gpu", "--verifier", "local",
                "--gpu-evidence-source", "file", "--gpu-evidence-file",
                source if nv_image is None else "/gpu.json", "--nonce", session, "--format", "json"]

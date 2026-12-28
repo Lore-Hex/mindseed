@@ -92,7 +92,8 @@ def test_guest_requests_same_vmpl_as_verifier(monkeypatch, tmp_path):
 
 def claim(i):
     row = {"ueid": str(i+1), "secboot": True, "dbgstat": "disabled", "measres": "success",
-           "hwmodel": "test", "eat_nonce": SESSION, "x-nvidia-device-type": "gpu",
+           "hwmodel": "GB110 A01 GSP BROM", "eat_nonce": SESSION, "x-nvidia-device-type": "gpu",
+           "x-nvidia-gpu-driver-version": "595.112.13",
            "x-nvidia-gpu-claims-version": "4.0"}
     for family in ("attestation-report", "driver-rim", "vbios-rim"):
         row[f"x-nvidia-gpu-{family}-cert-chain"] = {
@@ -110,25 +111,28 @@ def claim(i):
 @pytest.mark.parametrize("change", [
     {"ueid": "1"}, {"eat_nonce": "0"*64}, {"dbgstat": "enabled"}, {"secboot": 1},
     {"measres": "not-run"}, {"hwmodel": "other"}, {"x-nvidia-gpu-driver-rim-cert-chain": {}},
+    {"hwmodel": "GB100 A01 GSP BROM"}, {"hwmodel": "GB110 A01 GSP BROM extra"},
+    {"x-nvidia-gpu-driver-version": "575.32"}, {"x-nvidia-gpu-driver-version": None},
     {"x-nvidia-gpu-vbios-rim-signature-verified": False}, {"x-nvidia-device-type": "switch"},
 ])
 def test_every_gpu_must_pass(change):
     rows = [claim(i) for i in range(8)]
-    ve.verify_claims(json.dumps({"result_code": 0, "claims": rows}), SESSION, "test")
+    ve.verify_claims(json.dumps({"result_code": 0, "claims": rows}), SESSION, "GB110")
     rows[-1].update(change)
     with pytest.raises(ValueError):
-        ve.verify_claims(json.dumps({"result_code": 0, "claims": rows}), SESSION, "test")
+        ve.verify_claims(json.dumps({"result_code": 0, "claims": rows}), SESSION, "GB110")
 
 
 def test_cpu_first_and_exact_bytes(monkeypatch, tmp_path):
     report = bytes(ve.REPORT_SIZE)
     (tmp_path / "snp.bin").write_bytes(report)
     source = tmp_path / "gpu.json"
-    gpu = json.dumps({"result_code": 0,
-                      "evidences": [{"nonce": SESSION, "arch": "BLACKWELL"}]*8}).encode()
+    devices = [{"nonce": SESSION, "arch": "BLACKWELL", "certificate": f"cert{i}",
+                "evidence": f"report{i}"} for i in range(8)]
+    gpu = json.dumps({"result_code": 0, "evidences": devices}).encode()
     source.write_bytes(gpu)
     pins = {"measurement": "f" * 96, "checker": "/trusted/check", "minimum_tcb": 42,
-            "model": "test"}
+            "model": "GB110"}
 
     def reject(cmd, data):
         assert data == report and cmd[0] == pins["checker"]
@@ -148,7 +152,7 @@ def test_cpu_first_and_exact_bytes(monkeypatch, tmp_path):
             return b"mindseed-turin-v1:verified\n"
         assert cmd[:2] == ["nvattest", "attest"]
         assert cmd[cmd.index("--nonce")+1] == SESSION
-        assert cmd[cmd.index("--gpu-evidence-file")+1].read_bytes() == gpu
+        assert json.loads(cmd[cmd.index("--gpu-evidence-file")+1].read_bytes()) == devices
         return json.dumps({"result_code": 0, "claims": [claim(i) for i in range(8)]})
 
     monkeypatch.setattr(ve, "execute", accept)
@@ -160,5 +164,11 @@ def test_cpu_first_and_exact_bytes(monkeypatch, tmp_path):
         ve.verify(tmp_path, SESSION, **pins, platform_check=reject_platform)
     source.write_bytes(gpu)
     ve.verify(tmp_path, SESSION, **pins)
+    for invalid, error in [({"certificate": ""}, "incomplete"), ({"evidence": None}, "incomplete"),
+                           ({"nonce": "c3"*32}, "unexpected"), ({"arch": "HOPPER"}, "unexpected")]:
+        bad = [*devices[:-1], devices[-1] | invalid]
+        source.write_bytes(json.dumps({"result_code": 0, "evidences": bad}).encode())
+        with pytest.raises(ValueError, match=error):
+            ve.verify(tmp_path, SESSION, **pins)
     with pytest.raises(ValueError, match="eight devices"):
         ve.parse_result('{"result_code":0,"claims":[]}', "claims")

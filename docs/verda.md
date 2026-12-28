@@ -119,6 +119,9 @@ drivers build. Only the GPU evidence file is mounted in that verifier.
 
 The benchmark client accepts **only** physical Turin C1 (CPUID 00b00f21)
 and eight [GB110 chips](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/supported-gpus.html).
+Require driver `595.112.13` and an exact `GB110` or `GB110 A01 GSP BROM`
+identity. The [SDK](https://github.com/NVIDIA/attestation-sdk/blob/da4949b4cd8e9ab95a27fced2eb08163877786a3/nv-attestation-sdk-cpp/src/nv_x509.cpp)
+uses the intermediate certificate's common name. Other names need review.
 The measured guest also checks that the device names are B300. The physical
 CPU revision is independent of the virtual CPU used in launch measurement.
 Starting from the [CCF Turin baseline](https://ccf.dev/main/operations/platforms/snp.html),
@@ -176,8 +179,9 @@ with the v4 GPU claims schema. No vendor programs ship on the drive.
 * Transfer only `snp.bin` and `gpu.json` to a private scratch directory.
   The verifier checks the raw report against AMD certificates, revocation,
   VMPL 0, a restrictive guest policy and both TCB floors. It verifies the
-  same GPU bytes using NVIDIA's local verifier, not remote claims supplied
-  by the worker. Require eight distinct devices with matching nonces, secure
+  original collection response against the AMD binding before extracting
+  its `evidences` array for [NVIDIA's saved-file verifier](https://github.com/NVIDIA/skills/blob/main/skills/nvat-install-and-guide/references/install-and-docs.md).
+  It never uses claims supplied by the worker. Require eight distinct devices with matching nonces, secure
   boot, debug disabled, validated measurements and good certificate status.
   Vendor collateral lookups require network access. Never publish reports.
 
