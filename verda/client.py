@@ -32,6 +32,19 @@ OVMF = "fea1855b6c983324246e6d3fb6642be200c0a38fd17b94884a45130ffb0b3a81"
 # Verda encrypted_env_sample.txt, for the UUID in image.py and virtual EPYC-Turin.
 CMDLINE = ("console=ttyS0 root=UUID=3a07f580-a938-4f98-a438-e7449a36ed7a ro net.ifnames=0 "
            "biosdevname=0 fsck.mode=auto fsck.repair=yes pci=realloc,nocrs")
+# Relying-party policy only, never learned from the first host. See docs/verda.md.
+GPU_MODEL = "GB110"
+TURIN_C1 = bytes((0x1A, 2, 1))
+MINIMUM_TCB = 0x7600000008010101
+
+
+def check_platform(report):
+    # AMD 56860: CPUID family/model/stepping and both signed mitigation vectors.
+    if len(report) != evidence.REPORT_SIZE or report[0x188:0x18B] != TURIN_C1:
+        raise ValueError("expected a Turin C1 SNP report")
+    for pos in (0x1F8, 0x200):
+        if not int.from_bytes(report[pos:pos+8], "little") & (1 << 12):
+            raise ValueError("missing AMD-SB-3059 mitigation at launch or appraisal")
 
 
 def keypair(folder):
@@ -107,10 +120,8 @@ def main():
     job = actions.add_parser("receive")
     job.add_argument("address", type=ipaddress.IPv4Address)
     job.add_argument("--measurement", required=True)
-    job.add_argument("--gpu-hwmodel", required=True)
     job.add_argument("--checker", type=Path, required=True)
     job.add_argument("--nv-image", help="local Linux NVIDIA verifier image ID on a Mac")
-    job.add_argument("--minimum-tcb", type=lambda x: int(x, 0), required=True)
     job.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     if args.action == "keypair":
@@ -129,9 +140,9 @@ def main():
     ctx.load_cert_chain(OPERATOR / "client.crt", OPERATOR / "client.key")
 
     def verify(folder, challenge):
-        evidence.verify(folder, challenge, measurement=args.measurement, model=args.gpu_hwmodel,
-                        minimum_tcb=args.minimum_tcb, checker=args.checker.resolve(strict=True),
-                        nv_image=args.nv_image)
+        evidence.verify(folder, challenge, measurement=args.measurement, model=GPU_MODEL,
+                        minimum_tcb=MINIMUM_TCB, checker=args.checker.resolve(strict=True),
+                        nv_image=args.nv_image, platform_check=check_platform)
 
     started = time.monotonic()
     with (socket.create_connection((str(args.address), 8443), timeout=10) as raw,

@@ -106,6 +106,13 @@ def test_cpu_first_and_exact_bytes(monkeypatch, tmp_path):
         return json.dumps({"result_code": 0, "claims": [claim(i) for i in range(8)]})
 
     monkeypatch.setattr(ve, "execute", accept)
+    def reject_platform(signed):
+        assert signed == report
+        raise ValueError("platform denied")
+
+    with pytest.raises(ValueError, match="platform denied"):
+        ve.verify(tmp_path, SESSION, **pins, platform_check=reject_platform)
+    source.write_bytes(gpu)
     ve.verify(tmp_path, SESSION, **pins)
     with pytest.raises(ValueError, match="eight devices"):
         ve.parse_result('{"result_code":0,"claims":[]}', "claims")

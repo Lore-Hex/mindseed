@@ -13,6 +13,24 @@ from mindseed import mix, pack
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_benchmark_platform_policy(monkeypatch):
+    pytest.importorskip("nacl")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import client
+
+    assert client.GPU_MODEL == "GB110"
+    assert client.MINIMUM_TCB == 0x7600000008010101
+    report = bytearray(1184)
+    report[0x188:0x18B] = bytes([26, 2, 1])
+    report[0x1F9] = report[0x201] = 0x10
+    client.check_platform(report)
+    for position in (0x188, 0x189, 0x18A, 0x1F9, 0x201):
+        bad = report.copy()
+        bad[position] = 0
+        with pytest.raises(ValueError):
+            client.check_platform(bad)
+
+
 @pytest.mark.parametrize("accept", [False, True])
 def test_paired_session(monkeypatch, tmp_path, accept):
     pytest.importorskip("nacl")

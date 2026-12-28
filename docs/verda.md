@@ -59,17 +59,29 @@ submission. Never submit the working tree or the operator key.
 Obtain the OVMF file linked from the Verda measured-boot documentation.
 The client pins its digest and uses the [vendor's virtual CPU and command
 line](https://docs.verda.com/assets/confidential_compute/encrypted_env_sample.txt)
-with 240 virtual CPUs. Pin and review the platform TCB minimum and exact
-GPU hardware name independently. A Linux host can run nvattest directly;
+with 240 virtual CPUs. A Linux host can run nvattest directly;
 on a Mac pass `--nv-image` with the reviewed full image ID of the local
 drivers build. Only the GPU evidence file is mounted in that verifier.
+
+The benchmark client accepts **only** physical Turin C1 (CPUID 00b00f21)
+and eight [GB110 chips](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/supported-gpus.html).
+The measured guest also checks that the device names are B300. The physical
+CPU revision is independent of the virtual CPU used in launch measurement.
+Starting from the [CCF Turin baseline](https://ccf.dev/main/operations/platforms/snp.html),
+the client requires SNP SPL 8 and bit 12 at launch and appraisal
+([AMD-SB-3059](https://www.amd.com/en/resources/product-security/bulletin/amd-sb-3059.html)).
+Microcode SPL 0x76 is a conservative local floor for C1 based on patch
+0x0B002176 in [AMD-SB-3061](https://www.amd.com/en/resources/product-security/bulletin/AMD-SB-3061.html),
+not a claim about Verda's installed firmware. TCB floors apply component by
+component. The client cannot override them from a command-line flag.
+Other platforms require a separate policy review.
 
 ```sh
 uvx --from sev-snp-measure==0.0.13 sev-snp-measure --help
 PY=.venv/bin/python
 PIN=$("$PY" -I -B verda/client.py measure .local/verda-boot "$OVMF")
 "$PY" -I -B verda/client.py receive "$IP" --measurement "$PIN" \
-  --checker "$CHECK" --minimum-tcb "$MIN_TCB" --gpu-hwmodel "$GPU_HW_MODEL" \
+  --checker "$CHECK" \
   --nv-image "$LOCAL_VERIFIER_ID" --output "$HOME/.mindseed/cache/$RUN_ID"
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```

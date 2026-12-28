@@ -107,7 +107,8 @@ def verify_claims(raw, session, model):
                   "mismatched GPU measurements")
 
 
-def verify(folder, session, *, measurement, minimum_tcb, model, checker, nv_image=None):
+def verify(folder, session, *, measurement, minimum_tcb, model, checker, nv_image=None,
+           platform_check=None):
     # All reference values are operator inputs, never supplied by the worker.
     check(re.fullmatch("[a-f0-9]{96}", measurement) and int(measurement, 16),
           "missing trusted launch measurement")
@@ -121,6 +122,8 @@ def verify(folder, session, *, measurement, minimum_tcb, model, checker, nv_imag
              "-guest_policy=0x20000", f"-minimum_tcb={minimum_tcb}",
              f"-minimum_launch_tcb={minimum_tcb}", f"-measurement={measurement}",
              f"-report_data={expected}"], report)
+    if platform_check is not None:
+        platform_check(report)
     for device in parse_result(gpu_json, "evidences"):
         check(device.get("nonce") == session and device.get("arch") == "BLACKWELL",
               "unexpected GPU evidence")
