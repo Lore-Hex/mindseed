@@ -23,6 +23,9 @@ import verda_evidence as evidence
 
 from mindseed import mix, pack, slot_worker
 
+GPU_UUID = r"GPU-[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
+RETURN_DIR = Path("/dev/shm/mindseed-return")
+
 
 def run(*cmd, **kwargs):
     return subprocess.run(cmd, check=True, timeout=60, stdout=subprocess.PIPE,
@@ -59,8 +62,7 @@ def inventory():
     devices = set()
     for row in rows:
         name, _, uuid = row.partition(", ")
-        if not re.search(r"\bB300\b", name) or not re.fullmatch(
-                r"GPU-[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", uuid):
+        if not re.search(r"\bB300\b", name) or not re.fullmatch(GPU_UUID, uuid):
             raise ValueError("expected B300 device and UUID")
         devices.add("GPU-" + uuid[4:].lower())
     if len(rows) != 8 or len(devices) != 8:
@@ -68,18 +70,38 @@ def inventory():
     return devices
 
 
-def check_fabric(devices):
+def link_sections(option, devices):
+    rows = run("nvidia-smi", "nvlink", option)
+    parts = re.split(r"(?m)^GPU ", rows)
+    if parts[0].strip() or len(parts) != 9:
+        raise ValueError("incomplete NVLink device report")
+    sections = {}
+    for part in parts[1:]:
+        title, _, body = part.partition("\n")
+        match = re.fullmatch(rf"(\d+): [^\n]*\bB300\b.* \(UUID: ({GPU_UUID})\)", title)
+        if not match:
+            raise ValueError("unexpected NVLink header")
+        sections[int(match[1])] = ("GPU-" + match[2][4:].lower(), body)
+    if set(sections) != set(range(8)) or {uid for uid, _ in sections.values()} != devices:
+        raise ValueError("NVLink device mismatch")
+    return sections
+
+
+def check_fabric(devices, *, ready):
     # R595 reports encryption per GPU, not per link. Check each device and
     # require the complete 18-link HGX B300 topology, not just the mode label.
-    evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"), ready=True)
+    evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"), ready=ready)
     if inventory() != devices:
         raise ValueError("GPU inventory changed")
-    for uuid in sorted(devices):
-        info = run("nvidia-smi", "nvlink", "--info", "-i", uuid)
+    details = link_sections("--info", devices)
+    statuses = link_sections("--status", devices)
+    for index, (uuid, info) in details.items():
+        status_id, status = statuses[index]
+        if status_id != uuid:
+            raise ValueError("NVLink device changed")
         encryption = [line.strip() for line in info.splitlines() if "NVLink Encryption" in line]
         if encryption != ["NVLink Encryption: enabled"]:
             raise ValueError("missing NVLink encryption")
-        status = run("nvidia-smi", "nvlink", "--status", "-i", uuid)
         links = [line.strip() for line in status.splitlines() if line.strip().startswith("Link ")]
         active = set()
         for line in links:
@@ -92,7 +114,7 @@ def check_fabric(devices):
 
 
 def train(conn, box, profile, devices):
-    out = Path("/dev/shm/mindseed-return")
+    out = RETURN_DIR
     out.mkdir(mode=0o700)
     try:
         process = subprocess.run(
@@ -107,7 +129,7 @@ def train(conn, box, profile, devices):
         receipt["sha256"] = pack.digest(model)
         payload = pack.canonical(receipt) + b"\n" + model
         session.result(payload, profile, mix.MS50_ROOT)
-        check_fabric(devices)
+        check_fabric(devices, ready=True)
         session.send(conn, box.encrypt(payload))
         if session.receive(conn, 32) != bytes.fromhex(receipt["sha256"]):
             raise ValueError("missing delivery acknowledgement")
@@ -125,14 +147,12 @@ def serve(conn, leaf, folder):
     session.send(conn, evidence.read(reports / "gpu.json", evidence.LIMIT))
     if session.receive(conn, 32) != bytes.fromhex(challenge):
         raise ValueError("no appraisal")
-    evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"))
-    if inventory() != devices:
-        raise ValueError("GPU inventory changed during appraisal")
+    check_fabric(devices, ready=False)
     try:
         run("nvidia-smi", "conf-compute", "-srs", "1")
         box = SealedBox(PublicKey(recipient))
         for profile in session.PROFILES:
-            check_fabric(devices)
+            check_fabric(devices, ready=True)
             train(conn, box, profile, devices)
     finally:
         run("nvidia-smi", "conf-compute", "-srs", "0")

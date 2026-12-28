@@ -81,8 +81,8 @@ submission. Never submit the working tree or the operator key.
    outside the guest. Require an authenticated path between all devices;
    [PPCIE](https://docs.nvidia.com/attestation/attestation-client-tools-ppcie-sdk-cpp/latest/ppcie_introduction.html)
    can carry plaintext between GPUs. The preflight accepts only NVLE.
-   On the pinned R595 driver, after appraisal and before each job and
-   delivery, check CC readiness, the same eight GPU UUIDs, per-device
+   On the pinned R595 driver, before activation and again before each job
+   and delivery, check CC readiness, the same eight GPU UUIDs, per-device
    [NVLink encryption](https://docs.nvidia.com/deploy/nvidia-smi/) and all
    [18 active links per GPU](https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/).
    These are runtime checks in the measured guest, not additional AMD or
