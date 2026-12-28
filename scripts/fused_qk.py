@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""MS-50M B300 experiment. No JIT, parameter changes or private worker dependency."""
+"""MS-50M B300 Q/K fusion. No JIT or parameter changes."""
 import ctypes as c
 
 import torch
@@ -62,6 +62,10 @@ class FusedQK:
     def __init__(self, driver, code, check):
         self.driver, self.check = driver, check
         self.device = torch.cuda.current_device()
+        self.context = c.c_void_p()
+        check(driver.cuCtxGetCurrent(c.byref(self.context)))
+        if not self.context.value:
+            raise RuntimeError("no CUDA context for QK module")
         self.module, self.fwd, self.bwd = c.c_void_p(), c.c_void_p(), c.c_void_p()
         check(driver.cuModuleLoadData(c.byref(self.module), c.c_char_p(code)))
         check(driver.cuModuleGetFunction(c.byref(self.fwd), self.module, b"ms_qk_forward"))
@@ -74,8 +78,22 @@ class FusedQK:
         values = [*(c.c_void_p(t.data_ptr()) for t in tensors), *scalars]
         args = (c.c_void_p * len(values))(*(c.addressof(v) for v in values))
         stream = c.c_void_p(torch.cuda.current_stream().cuda_stream)
-        self.check(self.driver.cuLaunchKernel(func, blocks, 1, 1, 256, 1, 1, 0,
-                                              stream, args, None))
+        # A fresh autograd thread may have a PyTorch stream but no current
+        # driver context. Borrow the module's context only for this launch.
+        current = c.c_void_p()
+        self.check(self.driver.cuCtxGetCurrent(c.byref(current)))
+        if current.value and current.value != self.context.value:
+            raise RuntimeError("unexpected CUDA context for QK launch")
+        if not current.value:
+            self.check(self.driver.cuCtxPushCurrent_v2(self.context))
+        try:
+            self.check(self.driver.cuLaunchKernel(func, blocks, 1, 1, 256, 1, 1, 0,
+                                                  stream, args, None))
+        finally:
+            if not current.value:
+                self.check(self.driver.cuCtxPopCurrent_v2(c.byref(current)))
+                if current.value != self.context.value:
+                    raise RuntimeError("unbalanced QK context stack")
 
     def __call__(self, *inputs):
         return _QK.apply(self, *inputs)

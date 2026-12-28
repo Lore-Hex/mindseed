@@ -29,6 +29,11 @@ def receive(conn, maximum):
     return exact(length)
 
 
+def check_preload(info, expected_kernels):
+    if info.get("rank_cache") is not True or info.get("kernel_sha256") != expected_kernels:
+        raise ValueError("missing preloaded partition or kernel receipt")
+
+
 def result(data, profile, root):
     header, gguf = data.split(b"\n", 1)
     if len(header) > 16384 or not gguf.startswith(b"GGUF") or len(gguf) > MAX_MODEL:

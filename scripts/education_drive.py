@@ -70,6 +70,7 @@ def copy_sources(drive):
     # Include the reproducible CUDA build inputs, never a local build directory.
     for name in [*cli.source_files(), "scripts/education_drive.py", "scripts/prepare_mix.py",
                  "scripts/prepare_ranks.py", "scripts/bench_8gpu.py", "scripts/fused_qk.py",
+                 "scripts/launch_8gpu.py",
                  "kernels/Dockerfile", "kernels/compile.py", "kernels/loss.cu", "kernels/qk.cu",
                  "data/mix.json"]:
         pack.atomic(drive / name, pack.limited(ROOT / name, 8 * 1024**2))

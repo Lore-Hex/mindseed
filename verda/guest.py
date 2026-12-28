@@ -18,6 +18,7 @@ from nacl.public import PublicKey, SealedBox
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("src", "scripts", "verda")]
+import bench_8gpu
 import session
 import verda_evidence as evidence
 
@@ -115,7 +116,7 @@ def check_fabric(devices, *, ready):
 
 def isolate_training():
     # The established operator TLS socket stays in its original namespace.
-    # New sockets, including torchrun's TCP store, can only use loopback.
+    # New sockets, including the distributed TCP store, can only use loopback.
     os.unshare(os.CLONE_NEWNET)
     run("ip", "link", "set", "lo", "up")
     if [name for _, name in socket.if_nameindex()] != ["lo"]:
@@ -127,14 +128,15 @@ def train(box, devices):
     out = RETURN_DIR
     out.mkdir(mode=0o700)
     try:
+        started = time.monotonic()
         process = subprocess.run(
-            [sys.executable, "-I", "-B", "-m", "torch.distributed.run", "--master-addr=127.0.0.1",
-             "--nproc-per-node=8", "--max-restarts=0", ROOT / "scripts/bench_8gpu.py",
+            [sys.executable, "-I", "-B", ROOT / "scripts/launch_8gpu.py",
              ROOT / "mix", ROOT / "kernels", "--profile", profile, "--private-return"],
             timeout=420, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env={**os.environ, "NCCL_SOCKET_IFNAME": "=lo", "NCCL_IB_DISABLE": "1",
-                 "CUDA_CACHE_DISABLE": "1", "OMP_NUM_THREADS": "2", "PYTHONDONTWRITEBYTECODE": "1"})
+            env={**os.environ, "CUDA_CACHE_DISABLE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
         receipt = json.loads(process.stdout)
+        receipt["process_seconds"] = time.monotonic() - started
+        session.check_preload(receipt, bench_8gpu.MEASURED_KERNELS)
         model = pack.limited(out / (profile + ".gguf"), session.MAX_MODEL)
         receipt["sha256"] = pack.digest(model)
         payload = pack.canonical(receipt) + b"\n" + model

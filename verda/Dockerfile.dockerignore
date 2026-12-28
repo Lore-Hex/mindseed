@@ -5,11 +5,14 @@
 !uv.lock
 !src/mindseed/*.py
 !scripts/bench_8gpu.py
+!scripts/fused_qk.py
+!scripts/launch_8gpu.py
 !scripts/prepare_ranks.py
 !scripts/verda_evidence.py
 !verda/*.py
 !verda/init
 !.local/kernels/loss-sm103.cubin
+!.local/kernels/qk-sm103.cubin
 !.local/verda-operator/client.crt
 !.local/ms-50m-1b/mix.json
 !.local/ms-50m-1b/tokenizer.model

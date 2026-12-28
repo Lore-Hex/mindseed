@@ -9,8 +9,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-# A previous guest would automatically start a second job after the first ACK.
-DOMAIN = b"mindseed/verda/b300/nvle/ms-50m/1b/v3\0"
+# Reject older workers before GPU activation, not just after training.
+DOMAIN = b"mindseed/verda/b300/nvle/ms-50m/1b/fused/v4\0"
 LIMIT = 4 * 1024**2
 REPORT_SIZE = 1184
 TURIN_C1 = bytes((0x1A, 2, 1))

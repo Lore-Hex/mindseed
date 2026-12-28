@@ -55,11 +55,12 @@ on the actual measured guest. Never put SSH in that image or reuse a nonce.
 ## Prepare a private boot image
 
 Use the [1B-target mix](education.md#ms-50m-and-ms-100m-public-benchmark) under
-`.local/ms-50m-1b`, and the pinned local kernels. Use a fresh checkout
+`.local/ms-50m-1b`, and rebuild the pinned kernels. Use a fresh checkout
 and a fresh operator directory per experiment. Keep the private key and
 all build layers off public registries, out of Git and off the USB drive.
 
 ```sh
+docker buildx build --platform=linux/amd64 --output=type=local,dest=.local/kernels kernels
 .venv/bin/python -I -B verda/client.py keypair
 docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target drivers --load -t mindseed-verda:drivers .
 .venv/bin/python -I -B verda/boot_test.py
@@ -72,12 +73,19 @@ renting hardware. The measured guest contains those files instead of the
 three original token streams. Each worker hashes its own partition against
 the pinned list and the group checks the exact target count for every step.
 There is no download or fallback if a partition is damaged or absent.
-Rebuild older disks: the client requires a preloaded-run receipt.
+The disk contains exactly two SM103 modules: the original loss and fused Q/K
+normalization plus rotary embeddings. The build and offline disk check verify
+their digests. On the actual GPUs, each rank checks the kernels against
+PyTorch and compares the captured decoder gradients before taking any
+optimizer step. An unsupported device, bad digest or failed comparison stops
+the job. There is no fallback to the original Q/K path for training.
+The guest and operator require the partition flag and both kernel hashes
+in the sealed receipt.
 
 The first emulator test boots the real early boot code and a small inert filesystem
 on an isolated virtual machine. Its second boot must reject a changed disk
 before it runs the payload. The final command reads back the real disk,
-checks the measured root, worker, public operator certificate, kernel and
+checks the measured root, worker, public operator certificate, both kernels and
 all 1B targets. It needs about 2 GB of temporary disk. The optional
 `--boot-without-snp` uses 9 GiB of RAM to boot the full image with no network.
 The worker must reach device setup, reject the missing SEV device and power
@@ -94,7 +102,7 @@ three existing text caches using `rebuild_mix.py`. The mix root, tokenizer,
 all three streams and held-out data must match the local recipe. Run
 `.venv/bin/python -I -B verda/stage.py` for a new staging path. It uses
 committed source at HEAD, the public operator certificate, the small
-public recipe inputs and the pinned kernel only. Inspect this path before
+public recipe inputs and the pinned kernels only. Inspect this path before
 submission. Never submit the working tree or the operator key.
 
 ## Trust boundaries
@@ -165,9 +173,9 @@ ORDER_EPOCH=$("$PY" -I -c 'import time; print(time.time())')
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```
 
-The v3 session runs exactly one 49,297,408-parameter model from scratch on
-1B targets. Rebuild and remeasure the guest: the v2 paired image and v3
-client deliberately cannot agree on an attestation challenge. Before enabling
+The v4 session runs exactly one 49,297,408-parameter model from scratch on
+1B targets. Rebuild and remeasure the guest: the older paired and unfused
+images cannot agree on the new attestation challenge. Before enabling
 the GPUs the guest puts new sockets in a loopback-only network namespace,
 including PyTorch's rendezvous server. Only the established operator connection
 is used for delivery. After sealing
@@ -186,6 +194,12 @@ and `under_five_minutes`. The guest cannot supply these fields. Without a
 timestamp, `connect_to_cache_seconds` is a staged result only. Local inference
 and billing through terminal deletion are measured separately.
 
+The [public comparison](education.md#ms-50m-on-one-billion-targets)
+spent 163.83 seconds in the staged fused process. That would leave
+136.17 seconds for **all** other work on a 300-second clock, assuming
+identical training speed. Neither that assumption nor the cold-start time
+has been verified with confidential hardware. Only the live receipt counts.
+
 Preloading the inputs in the disk does not stage that disk at the provider.
 [Installing a custom OS](https://docs.verda.com/confidential-computing/booting-a-custom-os/)
 after ordering requires transfer and two stop/start cycles. Include all of
@@ -199,6 +213,38 @@ launch against the local pin. Do not add a startup script or SSH service.
 Record the terminal deletion event separately.
 A [shutdown is still billable](https://docs.verda.com/instances/shutdown-and-delete/);
 the operator must delete the rental and verify disk cleanup on every exit.
+
+## Neon kernel check
+
+On 2026-12-28 we tested two Neon implementations on one non-confidential
+8 x B300 Spot node. Both matched the prior SM103 Q/K kernel bit for bit
+on both outputs and four gradients for five batch/sequence pairs: (1,1),
+(2,17), (7,333), (3,1024) and (16,1024). The compact version in
+[`kernels/qk.cu`](../kernels/qk.cu) avoids packed loads. Its average
+sampled step time was within 0.1% of the packed version.
+
+Each trial started eight fresh processes and ran 128 synthetic updates.
+We ran the rows in order and then in reverse. Process time includes startup,
+correctness checks and teardown; step time is rank zero's median for
+updates 9-40.
+
+| Launcher and Q/K | Process seconds, first / reverse | Step ms, first / reverse |
+| --- | ---: | ---: |
+| torchrun, compact | 47.29 / 46.43 | 15.305 / 15.299 |
+| direct, compact | 44.18 / 44.18 | 15.327 / 15.315 |
+| direct, packed | 44.13 / 43.78 | 15.343 / 15.332 |
+
+The direct launcher saved 2.68 seconds on average with the same compact
+kernel by avoiding a ninth PyTorch import. To repeat that comparison on an
+isolated node with loopback only, use the [torchrun trial](education.md#fused-qk-benchmark)
+with `--fused-qk` and time this command:
+
+```sh
+time .venv/bin/python -I -B scripts/launch_8gpu.py - .local/kernels --synthetic --timings --steps 128 --fused-qk
+```
+
+These are not confidential runs. They do not measure ordering, boot,
+attestation, training on the Education mix or delivery of encrypted weights.
 
 ## Diagnostic protocol
 

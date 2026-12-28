@@ -45,12 +45,12 @@ FROM drivers AS guest
 WORKDIR /opt/mindseed
 COPY --from=runtime /opt/mindseed/ /opt/mindseed/
 COPY src/ src/
-COPY scripts/bench_8gpu.py scripts/verda_evidence.py scripts/
+COPY scripts/bench_8gpu.py scripts/fused_qk.py scripts/launch_8gpu.py scripts/verda_evidence.py scripts/
 COPY verda/guest.py verda/session.py verda/init verda/
 COPY .local/verda-operator/client.crt ./
-COPY .local/kernels/loss-sm103.cubin kernels/
+COPY .local/kernels/loss-sm103.cubin .local/kernels/qk-sm103.cubin kernels/
 COPY --from=preload /ranks/ mix/
-RUN --network=none .venv/bin/python -I -B -c 'import sys; sys.path.insert(0,"scripts"); import bench_8gpu as b; from pathlib import Path; b.kernel_bytes(Path("kernels"),(10,3)); import torch; print(torch.__version__)'
+RUN --network=none .venv/bin/python -I -B -c 'import sys; sys.path.insert(0,"scripts"); import bench_8gpu as b; from pathlib import Path; b.check_preload_kernels(Path("kernels")); import fused_qk'
 
 FROM tools AS assemble
 RUN apt-get install -y --no-install-recommends zstd

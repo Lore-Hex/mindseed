@@ -135,6 +135,26 @@ def test_precompiled_kernel_rejects_substitution(tmp_path, monkeypatch):
         gpu.qk_bytes(tmp_path, (10, 0))
 
 
+def test_preload_requires_exact_device_code(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    monkeypatch.setattr(gpu, "QK_SM103", pack.digest(b"qk"))
+    monkeypatch.setitem(gpu.KERNELS, (10, 3), pack.digest(b"loss"))
+    (tmp_path / "loss-sm103.cubin").write_bytes(b"loss")
+    with pytest.raises(ValueError, match="kernel set"):
+        gpu.check_preload_kernels(tmp_path)
+    qk = tmp_path / "qk-sm103.cubin"
+    qk.write_bytes(b"qk")
+    gpu.check_preload_kernels(tmp_path)
+    qk.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="QK kernel digest"):
+        gpu.check_preload_kernels(tmp_path)
+    (tmp_path / "unapproved").touch()
+    with pytest.raises(ValueError, match="kernel set"):
+        gpu.check_preload_kernels(tmp_path)
+
+
 def test_qk_benchmark_guards(monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import bench_8gpu as gpu
@@ -152,6 +172,54 @@ def test_qk_benchmark_guards(monkeypatch):
     for extra in ([], ["--timings"], ["--private-return"], ["--steps", "128"]):
         with pytest.raises(SystemExit):
             gpu.parse_args(["mix", "kernels", "--fused-qk", *extra])
+
+
+@pytest.mark.parametrize("current, launch_status", [(None, 0), (None, 201), (42, 0), (43, 0)])
+def test_qk_launch_context(monkeypatch, current, launch_status):
+    import ctypes as c
+    from types import SimpleNamespace
+
+    torch = pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    from bench_8gpu import check
+    from fused_qk import FusedQK
+
+    stack = [current]
+    events = []
+
+    def get(out):
+        c.cast(out, c.POINTER(c.c_void_p))[0] = stack[-1]
+        return 0
+
+    def push(ctx):
+        stack.append(ctx.value)
+        events.append("push")
+        return 0
+
+    def pop(out):
+        get(out)
+        stack.pop()
+        events.append("pop")
+        return 0
+
+    def launch(*args):
+        assert stack[-1] == 42
+        events.append("launch")
+        return launch_status
+
+    monkeypatch.setattr(torch.cuda, "current_device", lambda: 0)
+    monkeypatch.setattr(torch.cuda, "current_stream", lambda: SimpleNamespace(cuda_stream=0))
+    kernel = object.__new__(FusedQK)
+    kernel.device, kernel.check, kernel.context = 0, check, c.c_void_p(42)
+    kernel.driver = SimpleNamespace(cuCtxGetCurrent=get, cuCtxPushCurrent_v2=push,
+                                    cuCtxPopCurrent_v2=pop, cuLaunchKernel=launch)
+    if launch_status or current == 43:
+        with pytest.raises(RuntimeError, match="CUDA"):
+            kernel.launch(None, 1, ())
+    else:
+        kernel.launch(None, 1, ())
+    assert stack == [current]
+    assert events == {None: ["push", "launch", "pop"], 42: ["launch"], 43: []}[current]
 
 
 def test_qk_layout_and_decoder(monkeypatch):
@@ -235,12 +303,13 @@ def test_replay_detects_corruption_in_one_small_norm(monkeypatch):
         check_replay(model, replay, baseline, errors)
 
 
-def test_ms50_kernel_comparison_is_benchmark_only(monkeypatch):
+def test_ms50_measured_kernel_pair_is_fixed(monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import bench_8gpu as gpu
 
     inputs = ["mix", "kernels"]
     default = gpu.parse_args([*inputs, "--private-return"])
+    assert default.fused_qk and not gpu.parse_args(inputs).fused_qk
     assert default.steps == 7630 and not (default.vector_loss or default.timings or default.overlap_grad)
     for invalid in (["--steps", "7629"], ["--profile", "ms-100m"], ["--classroom"]):
         with pytest.raises(SystemExit):

@@ -365,11 +365,15 @@ education
 ```
 
 Both runs use the original PyTorch decoder for held-out evaluation,
-including the final scores before quantization. The new kernel is opt-in
-and cannot be combined with `--private-return`. The measured worker
-does not load this kernel.
+including the final scores before quantization. The public benchmark uses
+`--fused-qk` to opt in. The [v4 measured worker](verda.md#prepare-a-private-boot-image)
+selects fusion internally and rejects extra benchmark flags. The public
+results below do not qualify confidential hardware.
 
 ### MS-50M on one billion targets
+
+This full run predates the [Neon kernel and direct launcher](verda.md#neon-kernel-check).
+Their synthetic timings are not a new billion-token result.
 
 Public Education mix, seed 42, eight B300s on one non-confidential Verda
 Spot node, 2026-12-28. The [training code](https://github.com/Lore-Hex/mindseed/commit/c872eaf0978a3f3a3588f2afed91551f6f4f72b6)

@@ -84,7 +84,7 @@ def test_order_start(monkeypatch):
                                       "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
                                       "delivery", "wrong-model", "interrupted", "network",
-                                      "not-preloaded", "readback"])
+                                      "not-preloaded", "stale-kernel", "kernel-missing", "readback"])
 def test_single_session(monkeypatch, tmp_path, failure):
     pytest.importorskip("nacl")
     pytest.importorskip("aiohttp")
@@ -93,6 +93,8 @@ def test_single_session(monkeypatch, tmp_path, failure):
     import guest
     import session
 
+    if failure == "stale-kernel":
+        monkeypatch.setattr(client, "bench_8gpu", SimpleNamespace(MEASURED_KERNELS={"old": "pin"}))
     op = tmp_path / "operator"
     client.keypair(op)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -120,7 +122,7 @@ def test_single_session(monkeypatch, tmp_path, failure):
 
     def job(cmd, **kwargs):
         assert "--private-return" in cmd
-        assert "--master-addr=127.0.0.1" in cmd and "--standalone" not in cmd
+        assert cmd[3] == guest.ROOT / "scripts/launch_8gpu.py"
         assert isolation == ["newnet", "loopback"]
         profile = cmd[cmd.index("--profile")+1]
         assert profile == "ms-50m" and "--steps" not in cmd
@@ -130,6 +132,8 @@ def test_single_session(monkeypatch, tmp_path, failure):
                 "q8_bytes": len(model), "root": mix.MS50_ROOT, "parameters": 49_297_408,
                 "targets": 1_000_000_000, "rank_cache": failure != "not-preloaded",
                 "under_five_minutes": True}
+        if failure != "kernel-missing":
+            info["kernel_sha256"] = guest.bench_8gpu.MEASURED_KERNELS
         return SimpleNamespace(stdout=pack.canonical(info))
 
     def nvlink(index, uid, option):
@@ -221,7 +225,7 @@ def test_single_session(monkeypatch, tmp_path, failure):
             elif failure == "appraisal":
                 with pytest.raises(ValueError, match="untrusted"):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
-            elif failure in ("readback", "not-preloaded"):
+            elif failure in ("readback", "stale-kernel"):
                 error = "missing preloaded"
                 if failure == "readback":
                     monkeypatch.setattr(client.image, "sha256", lambda _: "incorrect")
@@ -242,8 +246,10 @@ def test_single_session(monkeypatch, tmp_path, failure):
             assert receipt["order_to_cache_seconds"] == pytest.approx(
                 receipt["connect_to_cache_seconds"] + 300)
             assert receipt["under_five_minutes"] is False
+            assert receipt["process_seconds"] >= 0
+            assert receipt["kernel_sha256"] == client.bench_8gpu.MEASURED_KERNELS
             assert not (result_dir / "ms-100m.gguf").exists()
-        elif failure in ("appraisal", "readback", "not-preloaded"):
+        elif failure in ("appraisal", "readback", "stale-kernel"):
             with pytest.raises((EOFError, OSError)):
                 pending.result()
             assert changes == ([] if failure == "appraisal" else ["1", "0"])
@@ -253,7 +259,8 @@ def test_single_session(monkeypatch, tmp_path, failure):
                                match="Multi-GPU Mode|B300|NVLink|Ready State|receipt|interrupted|network"):
                 pending.result()
             assert changes == ([] if failure in ("mode", "preflight", "network") else ["1", "0"])
-            started = failure in ("delivery", "shutdown", "wrong-model", "interrupted")
+            started = failure in ("delivery", "shutdown", "wrong-model", "interrupted",
+                                  "not-preloaded", "kernel-missing")
             assert jobs == (["ms-50m"] if started else [])
             assert not result_dir.exists()
         assert not guest.RETURN_DIR.exists()

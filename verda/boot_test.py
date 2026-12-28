@@ -41,16 +41,17 @@ def check_preload(folder, cert):
             "unsquashfs", "-no-progress", "-no-xattrs", "-quiet", "-d", "/export/root",
             "-o", str(389 * image.MIB), "/disk", "opt/mindseed/mix",
             "opt/mindseed/kernels", "opt/mindseed/client.crt", "opt/mindseed/scripts",
-            "opt/mindseed/verda",
+            "opt/mindseed/verda", "opt/mindseed/src/mindseed/train.py",
         ], timeout=180, check=True)
         root = Path(tmp) / "root/opt/mindseed"
         if pack.limited(root / "client.crt", 4096) != operator.public_bytes(Encoding.PEM):
             raise ValueError("operator certificate mismatch")
-        for name in ("scripts/bench_8gpu.py", "scripts/verda_evidence.py",
+        for name in ("scripts/bench_8gpu.py", "scripts/fused_qk.py", "scripts/launch_8gpu.py",
+                     "scripts/verda_evidence.py", "src/mindseed/train.py",
                      "verda/guest.py", "verda/session.py", "verda/init"):
             if image.sha256(root / name) != image.sha256(HERE.parent / name):
                 raise ValueError(f"stale guest source: {name}")
-        gpu.kernel_bytes(root / "kernels", (10, 3))
+        gpu.check_preload_kernels(root / "kernels")
         inputs = root / "mix"
         expected = {"mix.json", "ranks.json", "tokenizer.model", "heldout.u16"}
         expected.update(f"rank-{rank}.bin" for rank in range(gpu.GPUS))

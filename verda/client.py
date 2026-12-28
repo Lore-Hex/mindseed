@@ -22,6 +22,7 @@ from nacl.public import PrivateKey, SealedBox
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("src", "scripts", "verda")]
+import bench_8gpu
 import image
 import session
 import verda_evidence as evidence
@@ -104,8 +105,7 @@ def receive_models(conn, *, output, verify, started, ordered=None):
     profile = session.PROFILE
     data = SealedBox(key).decrypt(session.receive(conn, session.MAX_MODEL + 65536))
     info, model = session.result(data, profile, mix.MS50_ROOT)
-    if info.get("rank_cache") is not True:
-        raise ValueError("missing preloaded partition receipt")
+    session.check_preload(info, bench_8gpu.MEASURED_KERNELS)
     cached = output / (profile + ".gguf")
     pack.atomic(cached, model)
     if image.sha256(cached) != info["sha256"]:

@@ -23,7 +23,8 @@ KERNELS = {
     (10, 3): "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
 }
 VECTOR_SM103 = "b22ff43dba7cfc46d7a9413ad6acd164e13d4aafc90c0057ab6b991bdfc2212b"
-QK_SM103 = "7048680a850c5f6d56daf75b151f9b72b037a9514d869a083ea3503e86f5d33b"
+QK_SM103 = "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
+MEASURED_KERNELS = {"loss-sm103.cubin": KERNELS[(10, 3)], "qk-sm103.cubin": QK_SM103}
 CLASSROOM_ROOT = "13c3f72a379ace33adfd038076d2ef3280d99d81ca81fa11fe4bca771d56ed5a"
 # SHA-256 of the ordered rank digests from the original stage() at seed 42.
 # Each digest covers the entire little-endian mask counts followed by token IDs.
@@ -43,6 +44,13 @@ def classroom_manifest(folder):
             or sum(manifest["targets"].values()) != BUDGET):
         raise ValueError("unapproved Classroom benchmark mix")
     return {**manifest, "root": root}
+
+
+def check_preload_kernels(folder):
+    if {p.name for p in folder.iterdir()} != MEASURED_KERNELS.keys():
+        raise ValueError("unexpected measured kernel set")
+    kernel_bytes(folder, (10, 3))
+    qk_bytes(folder, (10, 3))
 
 
 def qk_bytes(folder, capability):
@@ -436,6 +444,8 @@ def benchmark(args, rank, started):
         details["overlap_grad"] = bool(split)
         if args.fused_qk:
             details["qk_relative_errors"] = qk_errors
+            if not args.vector_loss:
+                details["kernel_sha256"] = MEASURED_KERNELS
         if args.pack_projections:
             details["packed_relative_grad_error"] = error.item()
         details["cpu_stage_seconds"] = stage_seconds
@@ -520,6 +530,10 @@ def parse_args(argv=None):
         parser.error("timings need at least 40 steps")
     if not 1 <= args.steps <= STEPS:
         parser.error("expected a non-repeating step count")
+    # No server-configurable algorithm: the measured guest always runs the
+    # qualified pair. The opt-in flag is for public benchmark comparisons.
+    if args.private_return:
+        args.fused_qk = True
     return args
 
 
