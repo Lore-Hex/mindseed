@@ -315,6 +315,7 @@ same held-out files. Set `TEST` to the pinned ARC-Easy test Parquet and
 ```sh
 export MINDSEED_LLAMA_DIR="$PWD/.local/llama-b13733"
 "$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json "$ID"
+"$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json "$ID" --additional
 "$PY" -I -B scripts/score_classroom.py "$ID" --base "$BASE" --arc "$TEST" --test --arc-metal
 "$PY" -I -B scripts/score_classroom.py "$ID" --base "$BASE" --arc "$TEST" --test --arc-metal --sample-100
 ```
@@ -324,4 +325,7 @@ replacement by Python's Random(1997) after filtering to four distinct
 choices. Use the full set for model comparisons. Reading scores on the
 64-item development sample are exploratory; it was used to choose this
 intervention. Report answerable exact match, correct refusals and false
-refusals in addition to aggregate EM and F1.
+refusals in addition to aggregate EM and F1. The `--additional` selection
+excludes the original 32 eligible questions of each class, then takes the
+next 128 per class. It tests different questions, not necessarily different
+articles. It is still a dev sample, not a blind leaderboard evaluation.

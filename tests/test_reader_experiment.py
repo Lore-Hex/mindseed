@@ -179,6 +179,29 @@ def test_squad_reports_blank_and_refusal_separately(monkeypatch):
     assert metrics["exact"] == metrics["f1"] == 75
 
 
+def test_additional_items_are_disjoint_after_context_filter(monkeypatch):
+    rows = [(str(i), ["yes"] if i % 2 else []) for i in range(16)]
+    seen = set()
+    monkeypatch.setattr(reader, "questions", lambda path, dev: iter(rows))
+
+    def reply(model, tok, prompt):
+        assert prompt not in seen
+        seen.add(prompt)
+        return "yes"
+
+    class Tokenizer:
+        def encode(self, prompt, add_bos):
+            return [1] * (1100 if prompt in {"1", "4"} else 8)
+
+    monkeypatch.setattr(reader_exam, "greedy_answer", reply)
+    reader_exam.reading_test(None, Tokenizer(), None, 2)
+    result = reader_exam.reading_test(None, Tokenizer(), None, 5, skip_per_class=2)
+    assert len(seen) == 14 and not seen.intersection({"1", "4"})
+    assert result["squad_v2"]["counts"] == {"answerable": 5, "absent": 5}
+    with pytest.raises(ValueError, match="full dev"):
+        reader_exam.reading_test(None, Tokenizer(), None, None, skip_per_class=2)
+
+
 def test_deepening_preserves_logits_and_optimizer_state():
     torch = pytest.importorskip("torch")
     pytest.importorskip("gguf")

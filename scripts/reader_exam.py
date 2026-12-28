@@ -160,12 +160,16 @@ def greedy_answer(model, tok, prompt):
     return tok.decode(output)
 
 
-def reading_test(model, tok, dev, per_class=32):
+def reading_test(model, tok, dev, per_class=32, *, skip_per_class=0):
     """Use per_class=None for the full dev split. Never drop long examples there."""
+    if skip_per_class < 0 or (per_class is None and skip_per_class):
+        raise ValueError("cannot offset the full dev split")
     rng = random.Random(1997)
     rows = list(prepare_reader.questions(dev, dev=True))
     rng.shuffle(rows)
     counts = Counter()
+    skipped = Counter()
+    excluded = set()
     hits = Counter(answerable=0, absent=0, false_refusals=0)
     metrics = Counter()
     for prompt, answers in rows:
@@ -176,6 +180,12 @@ def reading_test(model, tok, dev, per_class=32):
             if per_class is not None:
                 continue
             metrics["left_truncated"] += 1
+        if skipped[kind] < skip_per_class:
+            skipped[kind] += 1
+            excluded.add(prompt)
+            continue
+        if prompt in excluded:
+            continue
         counts[kind] += 1
         raw = greedy_answer(model, tok, prompt)
         prediction = normalized(raw)
@@ -202,7 +212,7 @@ def reading_test(model, tok, dev, per_class=32):
               for key in (prefix+"exact", prefix+"f1")}
     return {"n_per_class": per_class, **hits, "squad_v2": {
         "split": "dev" if per_class is None else "balanced_dev_sample",
-        "counts": dict(counts), "blank": metrics["blank"],
+        "counts": dict(counts), "blank": metrics["blank"], "skipped_per_class": skip_per_class,
         "left_truncated": metrics["left_truncated"], **scores}}
 
 
@@ -216,7 +226,10 @@ if __name__ == "__main__":
     p.add_argument("base", type=Path)
     p.add_argument("dev", type=Path)
     p.add_argument("ids", nargs="+")
-    p.add_argument("--full-squad", action="store_true", help="score all SQuAD 2.0 dev questions")
+    split = p.add_mutually_exclusive_group()
+    split.add_argument("--full-squad", action="store_true", help="score all SQuAD 2.0 dev questions")
+    split.add_argument("--additional", action="store_true",
+                       help="next 128 eligible questions per class, excluding the original 64")
     args = p.parse_args()
     vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -226,6 +239,9 @@ if __name__ == "__main__":
         if not build or build[1].get("profile") != "ms-50m" or build[1].get("quant") != "Q8_0":
             raise ValueError("expected a verified MS-50M Q8 build")
         model = score_classroom.load_q8(build[0])
+        if args.additional:
+            dev = reading_test(model, tok, args.dev, 128, skip_per_class=32)
+        else:
+            dev = reading_test(model, tok, args.dev, None if args.full_squad else 32)
         print(json.dumps({"root": build[1]["root"], "manuals": evaluate(model, tok),
-                          "dev": reading_test(model, tok, args.dev,
-                                              None if args.full_squad else 32)}), flush=True)
+                          "dev": dev}), flush=True)
