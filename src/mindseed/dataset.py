@@ -76,6 +76,9 @@ def inputs(paths, pieces):
     for path in paths:
         if path.is_symlink():
             raise ValueError("no links in training inputs")
+        if ((path / "training/evaluation.json").exists() or
+                ((path / "evaluation.json").exists() and (path / "manifests").exists())):
+            raise ValueError("do not submit an offline Education drive as a text folder")
         if path.is_file():
             append(pack.limited(path, LIMIT))
         elif (path / "manifest.json").exists():

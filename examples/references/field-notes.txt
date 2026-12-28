@@ -1,0 +1,7 @@
+Record a field observation with its location, time, units and method.
+An observation identifies what you measured. An interpretation explains what you think it means.
+A blank measurement means no reading was taken. A zero measurement is a reading.
+To compare the two gauges, record readings from both at the same time and location.
+To correct a log entry, retain the original reading and record the reason for the change.
+Record a document citation with the edition and page as well as the title.
+The signal at Birch was white in the previous edition. See the current station register for today's color.

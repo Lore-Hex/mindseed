@@ -310,8 +310,9 @@ def fit(recipe, path, direct_q8, started, tok, bank, feed):
     count = sum(p.numel() for p in model.parameters())
     print(f"{count:,} parameters; {len(tok):,} tokens in vocabulary; {device}", file=sys.stderr)
     lr = 0.002 if recipe["profile"] == "ms-734k" else 0.0006
+    fused = (timed and device == "cuda") or (device == "mps" and recipe.get("fused_adamw"))
     opt = torch.optim.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.95), weight_decay=0.1,
-                            fused=True if timed and device == "cuda" else None)
+                            fused=True if fused else None)
     steps = recipe["steps"]
     accum = recipe["accum"]
     initial = final = 0.0

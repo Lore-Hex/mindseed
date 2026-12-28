@@ -42,7 +42,7 @@ def prepare(source, dest, profile, bank):
     print(pack.digest(rows))
 
 
-def run(folder, pin, profile, llama_dir=None):
+def run(folder, pin, profile, llama_dir=None, *, fused_adamw=False):
     _, tokenizer_hash, eval_hash = PINS[profile]
     raw = pack.limited(folder / "sample.u16", STEPS * BATCH * 1025 * 2)
     vocab = pack.limited(folder / "tokenizer.model", 1024**2)
@@ -55,6 +55,8 @@ def run(folder, pin, profile, llama_dir=None):
     bank = train.evaluation_bank(folder, "mps", vocab_size=len(tok), digest=eval_hash)
     plan = local.plan({"root": pin}, None, profile=profile, device="mps", batch=BATCH,
                       steps=STEPS, accum=1, every=4, quant="Q8_0", seed=42)
+    if fused_adamw:
+        plan["fused_adamw"] = True
     with tempfile.TemporaryDirectory() as scratch:
         feed = ((x[:, :-1], x[:, 1:]) for x in data)
         model = Path(scratch) / "model.gguf"
@@ -63,13 +65,15 @@ def run(folder, pin, profile, llama_dir=None):
             for prefix in ("The capital of France is", "def add(a, b):\n    return"):
                 print(f"Offline completion for {prefix!r}:", flush=True)
                 local.run(model, llama_dir, prefix, 24)
-    print(json.dumps({"torch": torch.__version__, "profile": profile, "sample": pin, **stats}))
+    print(json.dumps({"torch": torch.__version__, "profile": profile, "sample": pin,
+                      "fused_adamw": fused_adamw, **stats}))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--profile", choices=PINS, default="ms-50m")
+    parser.add_argument("--fused-adamw", action="store_true", help="MS-50M Metal trial only")
     parser.add_argument("--probe-llama-dir", type=Path,
                         help="After timing, run two public prompts via a trusted local llama.cpp")
     parser.add_argument("--bank", type=Path, help="Pinned 25.6K evaluation folder for 500M staging")
@@ -77,7 +81,10 @@ if __name__ == "__main__":
     mode.add_argument("--prepare-from", type=Path)
     mode.add_argument("--expect-sample")
     args = parser.parse_args()
+    if args.fused_adamw and (args.prepare_from or args.profile != "ms-50m"):
+        parser.error("fused AdamW needs an MS-50M sample run")
     if args.prepare_from:
         prepare(args.prepare_from, args.folder, args.profile, args.bank)
     else:
-        run(args.folder, args.expect_sample, args.profile, args.probe_llama_dir)
+        run(args.folder, args.expect_sample, args.profile, args.probe_llama_dir,
+            fused_adamw=args.fused_adamw)

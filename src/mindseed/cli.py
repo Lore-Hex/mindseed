@@ -53,6 +53,9 @@ def parser():
     build.add_argument("--source", required=True)
     build.add_argument("--license", required=True, help="license declared by the curator")
     build.add_argument("--usb", action="store_true", help="also include reviewed Python source")
+    build.add_argument("--references", type=Path, help="separate folder for offline retrieval only")
+    build.add_argument("--reference-source", help="reference collection name")
+    build.add_argument("--reference-license", help="license for the separate collection")
 
     for command in ("verify", "read", "lookup", "warm", "plan", "compile", "run"):
         c = cmds.add_parser(command)
@@ -67,12 +70,17 @@ def parser():
                 c.add_argument("--expect-root")
         if command == "read":
             c.add_argument("file", help="manifest path; emits original bytes on stdout")
+            c.add_argument("--span", nargs=2, metavar=("START", "END"), type=int,
+                           help="reopen a pinned lookup citation (UTF-8 bytes, end exclusive)")
         if command == "lookup":
             c.add_argument("--query", help="search terms; omit to read one line from stdin")
             c.add_argument("--delta", type=Path, help="search reviewed local notes in memory too")
             c.add_argument("--limit", type=int, default=3, help="matches per source, 1 to 10")
             c.add_argument("--cache-index", action="store_true",
                            help="keep a local word index of the pinned public base only")
+            c.add_argument("--file", help="restrict matches to this exact path within the pack")
+            c.add_argument("--model", help="draft an answer from matches using a cached model ID")
+            c.add_argument("--llama-dir", type=Path, default=os.getenv("MINDSEED_LLAMA_DIR"))
         if command == "verify":
             c.add_argument("--usb", action="store_true", help="reject extra and altered files")
             c.add_argument("--expect-sums", help="independently trusted SHA-256 of SHA256SUMS")
@@ -83,6 +91,8 @@ def parser():
             c.add_argument("--profile", choices=local.PROFILES, default="ms-734k",
                            type=lambda name: local.ALIASES.get(name, name))
             c.add_argument("--device", choices=["cpu", "mps", "cuda"], default="cpu")
+            c.add_argument("--fused-adamw", action="store_true",
+                           help="opt into experimental MS-50M Apple Metal AdamW")
             c.add_argument("--steps", type=int)
             c.add_argument("--batch", type=int, default=4)
             c.add_argument("--accum", type=int, default=1)
@@ -115,7 +125,7 @@ def source_files():
     return paths
 
 
-def bundle_source(dest: Path) -> None:
+def bundle_source(dest: Path, *, references=None) -> None:
     # Positive list: never recursively copy a dev checkout, env, data, or cache.
     repo = Path(__file__).resolve().parents[2]
     if not (repo / "mindseed.py").is_file():
@@ -125,6 +135,11 @@ def bundle_source(dest: Path) -> None:
         data = pack.limited(repo / name, 8 * 1024 * 1024)
         pack.atomic(dest / name, data)
         hashes.append(f"{pack.digest(data)}  {name}\n")
+    if references:
+        folder, source, license_id = references
+        pack.pack(folder, dest / "references", source, license_id)
+        digest = local.file_hash(dest / "references/manifest.json")
+        hashes.append(f"{digest}  references/manifest.json\n")
     checksums = "".join(hashes).encode()
     pack.atomic(dest / "SHA256SUMS", checksums)
 
@@ -141,6 +156,17 @@ def verify_usb(folder: Path, root: str, sums: str):
     names = source_files()
     expected = set(names) | {"manifest.json", "SHA256SUMS"}
     expected.update("chunks/" + h + ".zst" for f in manifest["files"] for h in f["chunks"])
+    references = None
+    if checksums.endswith(b"  references/manifest.json\n"):
+        library = folder / "references"
+        if library.is_symlink() or library.is_junction() or not library.is_dir():
+            raise ValueError("missing or linked references")
+        reference_bytes = pack.limited(library / "manifest.json", pack.MAX_MANIFEST)
+        references = json.loads(reference_bytes.decode("utf-8"))
+        pack.validate(references)
+        expected.add("references/manifest.json")
+        expected.update("references/chunks/" + h + ".zst"
+                        for f in references["files"] for h in f["chunks"])
     directories = {p.as_posix() for name in expected for p in Path(name).parents}
     pending = [folder]
     while pending:
@@ -157,11 +183,17 @@ def verify_usb(folder: Path, root: str, sums: str):
         raise ValueError("missing USB files")
     actual = "".join(f"{pack.digest(pack.limited(folder / name, 8 * 1024**2))}  {name}\n"
                      for name in names)
+    if references:
+        actual += f"{pack.digest(reference_bytes)}  references/manifest.json\n"
     if actual.encode() != checksums:
         raise ValueError("USB source mismatch")
     pack.verify(folder, manifest)
-    return {"root": root, "pinned": True, "source_files": len(names), "usb": True,
-            "files": len(manifest["files"])}
+    result = {"root": root, "pinned": True, "source_files": len(names), "usb": True,
+              "files": len(manifest["files"])}
+    if references:
+        pack.verify(library, references)
+        result["reference_root"] = references["root"]
+    return result
 
 
 def resolve_base(args):
@@ -203,12 +235,26 @@ def execute(a):
                                min_tps=a.min_tps, context=a.context, sustained_pf=a.sustained_pflops,
                                hourly_usd=a.hourly_usd)
     if a.command == "pack":
-        m = pack.pack(a.folder, a.dest, a.source, a.license, bundle_source if a.usb else None)
+        refs = (a.references, a.reference_source, a.reference_license)
+        if any(v is not None for v in refs):
+            if not a.usb or not all(refs):
+                raise ValueError("use --usb, --references, --reference-source and --reference-license together")
+            base, library = a.folder.resolve(), a.references.resolve()
+            if (library.is_relative_to(base) or base.is_relative_to(library)
+                    or a.dest.resolve().is_relative_to(library)):
+                raise ValueError("keep training, reference and output folders separate")
+
+        def bundle(path):
+            bundle_source(path, references=refs if a.references else None)
+
+        m = pack.pack(a.folder, a.dest, a.source, a.license, bundle if a.usb else None)
         result = {"root": m["root"], "files": len(m["files"]),
                   "raw_bytes": sum(f["size"] for f in m["files"]),
                   "compressed_bytes": sum(p.stat().st_size for p in (a.dest / "chunks").iterdir())}
         if a.usb:
             result["source_checksums_sha256"] = local.file_hash(a.dest / "SHA256SUMS")
+        if a.references:
+            result["reference_root"] = pack.load(a.dest / "references/manifest.json")["root"]
         return result
     if a.command == "warm":
         folder = Path(a.base)
@@ -227,15 +273,28 @@ def execute(a):
 
     folder, m = resolve_base(a)
     if a.command == "lookup":
-        from .lookup import lookup
+        from .lookup import draft, lookup
 
         if not (a.expect_root or a.store):
             raise ValueError("lookup requires --expect-root or a pinned root with --store")
         query = a.query if a.query is not None else sys.stdin.readline(514).removesuffix("\n")
-        return lookup(folder, m, query, delta=a.delta, persist=a.cache_index, limit=a.limit)
+        result = lookup(folder, m, query, delta=a.delta, persist=a.cache_index, limit=a.limit,
+                        filename=a.file)
+        if a.model:
+            result["draft"] = draft(result, query, a.model, a.llama_dir)
+        return result
     if a.command == "read":
-        for f in m["files"]:
+        for i, f in enumerate(m["files"]):
             if f["path"] == a.file:
+                if a.span:
+                    from .lookup import excerpts
+
+                    if not (a.expect_root or a.store):
+                        raise ValueError("a citation needs a pinned root")
+                    start, end = a.span
+                    hit, = excerpts(folder, m, [(i, start, end - start)], False)
+                    sys.stdout.buffer.write(hit["text"].encode())
+                    return None
                 for block in pack.read_file(folder, f):
                     sys.stdout.buffer.write(block)
                 return None
@@ -250,6 +309,10 @@ def execute(a):
     plan = local.plan(m, delta, profile=a.profile, steps=160 if a.steps is None else a.steps,
                       batch=a.batch, accum=a.accum, seed=a.seed, quant=a.quant,
                       device=a.device, every=a.delta_every)
+    if a.fused_adamw:
+        if a.profile != "ms-50m" or a.device != "mps":
+            raise ValueError("--fused-adamw requires --profile ms-50m --device mps")
+        plan["fused_adamw"] = True
     if a.mix:
         budget = sum(mix.TARGETS.values())
         if (a.steps - 1) * a.batch * plan["dims"][-1] >= budget:

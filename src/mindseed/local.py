@@ -135,7 +135,8 @@ def runtime(directory: Path, tool: str) -> Path:
         raise ValueError("pass an absolute --llama-dir pointing to a trusted local installation")
     exe = directory / (tool + (".exe" if os.name == "nt" else ""))
     source = Path(__file__).resolve().parents[2]
-    if (source / "manifest.json").is_file() and exe.resolve().is_relative_to(source):
+    removable = (source / "manifest.json").is_file() or (source / "training/evaluation.json").is_file()
+    if removable and exe.resolve().is_relative_to(source):
         raise ValueError("do not run binaries from the USB pack")
     if not exe.is_file() or not os.access(exe, os.X_OK):
         raise ValueError(f"install {tool} locally or check --llama-dir")
@@ -184,8 +185,7 @@ def compile_model(recipe: dict, base: tuple[Path, dict], delta: tuple[Path, dict
         lock.rmdir()
 
 
-def run(model: Path, llama_dir: Path, prompt: str | None, tokens: int, *,
-        plan: dict | None = None, decode: str | None = None) -> None:
+def completion_command(model, llama_dir, tokens, plan, decode):
     if not 1 <= tokens <= 4096:
         raise ValueError("tokens must be between 1 and 4096")
     ms50 = plan is not None and plan.get("profile") == "ms-50m"
@@ -208,7 +208,12 @@ def run(model: Path, llama_dir: Path, prompt: str | None, tokens: int, *,
                 cmd.append("--no-repack")
     elif decode != "greedy":
         raise ValueError("unknown decoding mode")
+    return cmd
 
+
+def run(model: Path, llama_dir: Path, prompt: str | None, tokens: int, *,
+        plan: dict | None = None, decode: str | None = None) -> None:
+    cmd = completion_command(model, llama_dir, tokens, plan, decode)
     # Supply each prefix through a pipe on Unix: no private text in process listings.
     if Path("/dev/stdin").exists():
         def complete(prefix: str):

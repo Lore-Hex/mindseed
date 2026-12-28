@@ -1,0 +1,8 @@
+A scale of 1:50 means one centimeter on the drawing represents fifty centimeters on the object.
+The area of a rectangle is its length multiplied by its width.
+A square with a side of four meters has an area of sixteen square meters.
+A triangle has half the area of a rectangle with the same base and height.
+The radius of a circle is half its diameter.
+A right angle measures ninety degrees.
+One liter is one thousand cubic centimeters.
+A quarter turn is ninety degrees.

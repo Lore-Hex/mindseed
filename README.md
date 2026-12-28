@@ -66,8 +66,9 @@ the drive. Set `SUMS` to the trusted release's SHA-256 of `SHA256SUMS`, not a
 value read from the drive. Set `BASE` to the unpacked bundle directory.
 
 ```sh
-ROOT=d716188b50654151ed2edcb953f727771cf6939c33d20c55b3b25592eff6042c
+ROOT=3e1e501e2e8fa39eb86ffa49bee4c94465c5f754e1d62a02c78bb1c2a69b0aac
 python3 -I -B mindseed.py verify "$BASE" --usb --expect-root "$ROOT" --expect-sums "$SUMS"
+python3 -I -B mindseed.py read "$BASE" reading.txt
 python3 -I -B mindseed.py read "$BASE" signals.txt
 python3 -I -B mindseed.py read "$BASE" signals.py
 ```
@@ -101,9 +102,72 @@ their libraries. The Apple Silicon run used
 Use a trusted local install outside the drive. No pretrained model is needed.
 Other platforms have not been tested.
 
+## One drive, two libraries
+
+The v0.4.0 Reader demo carries two independent collections:
+
+- **Training:** the root manifest covers the signal stories, example code and
+  48 reading exercises. Train from scratch. No pretrained weights ship.
+- **Reference:** `references/` contains a station register, almanac, workshop
+  and field notes. Look up facts here even before training. This folder is
+  not part of the tokenizer, training inputs, model ID or hosted selection
+  when you pass the drive root. The full USB verification covers both.
+
+After verifying the drive above, use the local Python environment and tools
+from the Mac setup. Check the reference root against the release too:
+
+```sh
+REF=435480a127da706ea33f49ae8914de91d5c8534b8acf4bc1a3e6583a93fd8a10
+"$PY" -I -B mindseed.py lookup "$BASE/references" --expect-root "$REF" \
+    --file stations.txt --query 'What is the signal at Birch?'
+"$PY" -I -B mindseed.py compile --local "$BASE" --expect-root "$ROOT" --steps 240
+ID="replace-with-printed-build-id"
+"$PY" -I -B mindseed.py lookup "$BASE/references" --expect-root "$REF" \
+    --file stations.txt --query 'What is the signal at Birch?' --model "$ID"
+"$PY" -I -B mindseed.py read "$BASE/references" stations.txt --expect-root "$REF" --span 0 27
+```
+
+The current register says red. A historical note describes a different
+edition. Use `--file` to select the exact document. To check a citation, use
+the returned file, start and end in `read --span`. Without `--model`, this is
+local text search. With it, the verified cached model reads matching passages
+and the question via a pipe on Mac/Linux. The launcher only shows a generated
+first line if it occurs verbatim in a supplied passage. Otherwise you still
+get the original matches. A quote can be irrelevant or out of date.
+
+Build both editions independently from a trusted checkout with the locked
+Python environment. The second edition changes every station's color, not
+the training set. Retraining is unnecessary. Do not edit a verified drive in
+place: build a new one with new reference and checksum pins.
+
+```sh
+"$PY" -I -B scripts/build_reader.py reader.zip
+"$PY" -I -B scripts/build_reader.py revised.zip --edition 1
+"$PY" -I -B scripts/score_reader.py --llama-dir "$MINDSEED_LLAMA_DIR"
+```
+
+On one Mac CPU with llama.cpp b13733, the same 734K model retrieved all 16
+correct lines across the two editions. It returned 15 correct answers,
+withheld one unsupported draft, and displayed no incorrect answers. We chose
+240 steps after comparing 160, 240 and 320 on those same questions. This is
+a demo of using changed reference text, not an independent accuracy estimate.
+
+To make your own, supply two separate folders of reviewed readable files.
+Check the rights to both, and keep private notes off shared media.
+
+```sh
+"$PY" -I -B mindseed.py pack training my-drive --usb --source lessons --license Apache-2.0 \
+    --references manuals --reference-source library --reference-license Apache-2.0
+```
+
+For the owner-only, full-size [one-billion-target Education drive](docs/education.md#offline-education-drive),
+the source text is rebuilt into training tokens locally. The public ZIP is
+only the original small demo.
+
 ## Try the experiment
 
-In the source checkout, first create a fresh pack:
+For the original memorization experiment, create a different, training-only
+pack from the source checkout. This uses the original root, not the Reader root:
 
 ```sh
 python3 -I -B mindseed.py pack examples/base dist/ms-734k --source ms-734k-v1 --license Apache-2.0 --usb
@@ -111,8 +175,7 @@ BASE=dist/ms-734k
 NOTES=examples/delta
 ```
 
-If you already have the verified USB bundle instead, set `BASE=.` and
-`NOTES` to an otherwise empty local directory with one file, `notes.md`,
+Alternatively set `NOTES` to an otherwise empty local directory with one file, `notes.md`,
 containing these four lines from the original demo:
 
 ```text

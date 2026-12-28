@@ -120,6 +120,63 @@ slot cache containing heldout.u16 for preparation. The expected sample digest is
 `616bd37528998a9d65881ff8977117fadc746af99e5ead2a206cb7e4409fe017`.
 Do not loop the 1B cache and count it as four billion distinct targets.
 
+### Offline Education drive
+
+For your own use, start from the verified readable store and MS-50M cache
+above. Use a **different** reviewed pack as the reference library. For example,
+the pinned Cosmopedia Khan Academy pack is about 87 MB uncompressed. Do not
+publish or share this private build. Rights to the texts are separate.
+
+```sh
+DRIVE="$HOME/.mindseed/education-drive"
+REF=6a4ac79360ac9b5da321684c6208eb40faf4ba2d9f8c7f98ca96844e989aed77
+"$PY" -I -B scripts/education_drive.py build "$DRIVE" --store "$STORE" --mix "$SMALL" \
+    --references "$KHAN_PACK" --reference-root "$REF"
+```
+
+Record the returned SHA256SUMS hash and reference root independently of the
+media. The builder copies only selected manifests, compressed UTF-8 chunks,
+24 readable evaluation excerpts, reviewed source and documentation. It checks
+that the evaluation excerpts reproduce the pinned validation tokens. It
+does not copy weights, a compiled tokenizer, pretokenized arrays, arbitrary
+cache files, Python packages, a ticket or a search index.
+
+Prepare trusted local dependencies before disconnecting. From a separate
+trusted checkout check the drive against your independent pin, then choose
+a new output directory on private local storage:
+
+```sh
+"$PY" -I -B scripts/education_drive.py verify "$DRIVE" --expect-sums "$SUMS"
+cd "$DRIVE"
+SMALL="$HOME/.mindseed/rebuilt-ms50"
+"$PY" -I -B scripts/education_drive.py rebuild "$SMALL"
+"$PY" -I -B mindseed.py lookup references --expect-root "$REF" --cache-index \
+    --file khanacademy.txt --query 'photosynthesis chlorophyll'
+```
+
+The rebuild fits the tokenizer and reconstructs all one billion targets
+from the three training packs, never from the reference folder. It rejects
+any result not matching the compiled-in recipe pin. This is data preparation,
+not model training. Use the MS-50M compile instructions with the rebuilt
+directory. Do not pass the entire Education drive as a text or notes folder.
+For example, preview the full Apple Silicon run without launching training:
+
+```sh
+PIN=b2497b7b5c2e8f584349a459ef0cf677930482834df9a113781ef25e5749c13c
+"$PY" -I -B mindseed.py plan "$SMALL" --mix --profile ms-50m --expect-root "$PIN" \
+    --device mps --batch 8 --steps 122071
+```
+
+Replace `plan` with `compile --local` to start. A full run takes hours and
+does not resume. Keep both output and model cache off removable media.
+
+On Apple Silicon, local MS-50M plans and compiles with `--device mps` can
+optionally use `--fused-adamw`. This uses a distinct model cache ID. Compare
+with and without that flag on `scripts/bench_50m.py`. In four alternating
+M4 Max trials (baseline, fused, fused, baseline), steady targets/s were
+9,168, 9,696, 10,576 and 10,046 respectively. The short runs overlap;
+this isn't a demonstrated full-run speedup. The default is unchanged.
+
 ### Eight-device benchmark (experimental)
 
 Operator-only, single Linux node. This is **not** a lease, verifier or private

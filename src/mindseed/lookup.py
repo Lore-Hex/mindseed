@@ -2,6 +2,7 @@
 """Local lexical lookup. The index ranks offsets; only checked source bytes are quoted."""
 import re
 import sqlite3
+import subprocess
 import tempfile
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -125,20 +126,28 @@ def excerpts(folder, manifest, hits, raw):
                    "end": start + size, "text": text}
 
 
-def lookup(folder, manifest, query, *, delta=None, persist=False, limit=3):
+def lookup(folder, manifest, query, *, delta=None, persist=False, limit=3, filename=None):
     if not 1 <= limit <= 10 or len(query) > 512:
         raise ValueError("use 1 to 10 matches and at most 512 query characters")
     terms = dict.fromkeys(t for t in re.findall(r"[^\W_]+", query.lower()) if t not in STOP)
     if not 1 <= len(terms) <= 24:
         raise ValueError("use 1 to 24 search terms")
     expression = " AND ".join(f'"{t}"' for t in terms)
+    if filename is not None and delta is not None:
+        raise ValueError("use --file for a single pack without --delta")
 
     def search(path, m, raw):
         pack.validate(m)
+        file_id = None
+        if filename is not None:
+            file_id = next((i for i, f in enumerate(m["files"]) if f["path"] == filename), None)
+            if file_id is None:
+                raise ValueError("file not in manifest")
         with index(path, m, raw=raw, persist=persist and not raw) as db:
             rows = db.execute(
                 "SELECT file,start,size FROM refs JOIN words ON refs.rowid=words.rowid "
-                "WHERE words MATCH ? ORDER BY rank,words.rowid LIMIT ?", (expression, 4 * limit)
+                "WHERE words MATCH ? AND (? IS NULL OR file=?) ORDER BY rank,words.rowid LIMIT ?",
+                (expression, file_id, file_id, 4 * limit)
             ).fetchall()
         return list(excerpts(path, m, rows, raw))[:limit]
 
@@ -149,3 +158,56 @@ def lookup(folder, manifest, query, *, delta=None, persist=False, limit=3):
         return result
     except sqlite3.Error as e:
         raise ValueError("lookup failed; check SQLite FTS5 support and the local index") from e
+
+
+def draft(result, query, model_id, llama_dir):
+    """Use the verified local model. Never treat generated text as a citation."""
+    hits = [(group, i, row["text"]) for group in ("notes", "base")
+            for i, row in enumerate(result.get(group, []))]
+    if not hits:
+        return {"status": "no_matches"}
+    if not llama_dir or not Path("/dev/stdin").exists():
+        raise ValueError("local drafting needs --llama-dir and /dev/stdin")
+    cache = local.cache_dir()
+    build_id = local.resolve_id(cache, model_id)
+    build = local.checked_build(cache, build_id)
+    if build is None:
+        raise ValueError("build not in the local cache")
+    model, plan = build
+    profile = plan.get("profile")
+    if profile not in local.PROFILES:
+        raise ValueError("unknown local model profile")
+    context = local.PROFILES[profile][-1]
+    tokens = min(64, context // 8)
+    suffix = f"Question: {query.strip()}\nAnswer:"
+    prefix, sources = "", []
+    for group, i, text in hits:
+        candidate = prefix + text + "\n"
+        # Budget conservatively for byte fallback; don't truncate evidence.
+        if len((candidate + suffix).encode()) + tokens + 4 <= context:
+            prefix = candidate
+            sources.append({"collection": group, "index": i})
+    if not sources:
+        return {"status": "context_too_small"}
+    cmd = local.completion_command(model, llama_dir, tokens, plan, None)
+    try:
+        out = subprocess.run([*cmd, "-c", str(context), "-f", "/dev/stdin"],
+                             input=(prefix + suffix).encode(), capture_output=True,
+                             env=local.environment(), timeout=60, check=True)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        # The runner's diagnostics can contain private text. Keep the citations.
+        return {"status": "runner_failed"}
+    text = out.stdout.decode("utf-8", errors="replace").strip().split("\n", 1)[0].strip()
+    # Quote only complete words from a single passage. No generated filenames,
+    # offsets or references. A literal match is not proof the answer is correct.
+    if re.search(r"\w", text):
+        pattern = re.compile(r"(?<!\w)" + re.escape(text) + r"(?!\w)")
+        for source in sources:
+            hit = result[source["collection"]][source["index"]]
+            match = pattern.search(hit["text"])
+            if match:
+                start = hit["start"] + len(hit["text"][:match.start()].encode())
+                return {"status": "extract", "build_id": build_id, "text": text,
+                        "citation": {**source, "file": hit["file"], "start": start,
+                                     "end": start + len(text.encode())}}
+    return {"status": "not_in_sources", "build_id": build_id}

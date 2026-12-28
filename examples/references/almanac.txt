@@ -1,0 +1,8 @@
+Daylight duration is the interval from sunrise to sunset.
+Solar noon is the moment the Sun crosses the local meridian.
+A rain gauge collects precipitation over a known opening.
+Cloud cover in oktas measures how many eighths of the sky are covered.
+Wind direction names the direction the wind comes from.
+The horizon is the apparent boundary between land or sea and the sky.
+In the water cycle, evaporation changes liquid water into water vapor.
+Condensation changes water vapor into liquid water.
