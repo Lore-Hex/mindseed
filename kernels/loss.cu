@@ -30,12 +30,33 @@ void ms_loss(unsigned short *logits, const long long *labels, float *loss, float
         for (int j = threadIdx.x; j < 8192; j += 256) base[j] = 0;
         return;
     }
+#ifdef MS_VECTOR_IO
+    // Four 128-bit transactions per thread in each direction. Each group of
+    // 256 threads covers 2048 contiguous BF16 elements without a tail.
+    const float correct = threadIdx.x ? 0.f : __uint_as_float(unsigned(base[target]) << 16);
+    uint4 *packs = reinterpret_cast<uint4 *>(base) + threadIdx.x;
+#else
     const float correct = __uint_as_float(unsigned(base[target]) << 16);
+#endif
     float x[32];
     float peak = -3.402823466e38f;
+#ifdef MS_VECTOR_IO
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        uint4 p = packs[i * 256];
+        unsigned words[] = {p.x, p.y, p.z, p.w};
+        #pragma unroll
+        for (int k = 0; k < 4; ++k) {
+            x[8*i + 2*k] = __uint_as_float(words[k] << 16);
+            x[8*i + 2*k + 1] = __uint_as_float(words[k] & 0xffff0000u);
+        }
+    }
+#endif
     #pragma unroll
     for (int i = 0; i < 32; ++i) {
+#ifndef MS_VECTOR_IO
         x[i] = __uint_as_float(unsigned(base[threadIdx.x + i * 256]) << 16);
+#endif
         peak = fmaxf(peak, x[i]);
     }
     peak = reduce<true>(peak);
@@ -47,6 +68,23 @@ void ms_loss(unsigned short *logits, const long long *labels, float *loss, float
     }
     sum = reduce<false>(sum);
     if (!threadIdx.x) loss[row] = logf(sum) + (peak - correct);
+#ifdef MS_VECTOR_IO
+    const float inv = 1.f / sum;
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        const int offset = 8 * (threadIdx.x + i * 256);
+        unsigned pairs[4];
+        #pragma unroll
+        for (int k = 0; k < 4; ++k) {
+            int j = offset + 2*k;
+            float a = (x[8*i + 2*k] * inv - float(j == target)) * scale;
+            float b = (x[8*i + 2*k + 1] * inv - float(j + 1 == target)) * scale;
+            // PTX puts the first operand in the upper half of the pair.
+            asm("cvt.rn.bf16x2.f32 %0, %1, %2;" : "=r"(pairs[k]) : "f"(b), "f"(a));
+        }
+        packs[i * 256] = make_uint4(pairs[0], pairs[1], pairs[2], pairs[3]);
+    }
+#else
     #pragma unroll
     for (int i = 0; i < 32; ++i) {
         const int j = threadIdx.x + i * 256;
@@ -54,4 +92,5 @@ void ms_loss(unsigned short *logits, const long long *labels, float *loss, float
         unsigned bits = __float_as_uint(grad);
         base[j] = (bits + 0x7fff + ((bits >> 16) & 1)) >> 16;
     }
+#endif
 }

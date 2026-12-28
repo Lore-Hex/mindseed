@@ -45,3 +45,8 @@ if __name__ == "__main__":
         path = dest / f"loss-sm{arch}.cubin"
         path.write_bytes(cubin)
         print(path, hashlib.sha256(cubin).hexdigest())
+    # Separate B300 experiment. Never replace the measured guest's default.
+    candidate = compile_one(lib, b"#define MS_VECTOR_IO\n" + source, 103)
+    path = dest / "loss-vec-sm103.cubin"
+    path.write_bytes(candidate)
+    print(path, hashlib.sha256(candidate).hexdigest())

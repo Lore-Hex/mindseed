@@ -72,6 +72,32 @@ def test_precompiled_kernel_rejects_substitution(tmp_path, monkeypatch):
         gpu.kernel_bytes(tmp_path, (10, 3))
     with pytest.raises(ValueError, match="precompiled"):
         gpu.kernel_bytes(tmp_path, (8, 0))
+    (tmp_path / "loss-vec-sm103.cubin").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="digest"):
+        gpu.kernel_bytes(tmp_path, (10, 3), vector=True)
+    with pytest.raises(ValueError, match="SM103"):
+        gpu.kernel_bytes(tmp_path, (10, 0), vector=True)
+
+
+def test_ms50_kernel_comparison_is_benchmark_only(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    inputs = ["mix", "kernels"]
+    default = gpu.parse_args([*inputs, "--private-return"])
+    assert default.steps == 7630 and not default.vector_loss and not default.timings
+    trial = gpu.parse_args([*inputs, "--steps", "40", "--timings", "--vector-loss"])
+    assert trial.vector_loss and trial.timings and trial.profile == "ms-50m"
+    for mode in ("--timings", "--vector-loss"):
+        for extra in (["--private-return"], ["--profile", "ms-100m"]):
+            with pytest.raises(SystemExit):
+                gpu.parse_args([*inputs, mode, *extra])
+    with pytest.raises(SystemExit):
+        gpu.parse_args([*inputs, "--timings", "--steps", "39"])
+    # Loss is measured separately: never double-count it, or sum stage medians.
+    rows = [(4, 1, 2, 0.5), (1, 4, 2, 0.5), (1, 1, 5, 0.5)]
+    assert gpu.timing_summary(rows) == {"copy_and_graph": 1, "gradient_reduce": 1,
+                                        "clip_and_adamw": 2, "step": 7, "isolated_loss": 0.5}
 
 
 def test_confidential_offers_are_region_specific(monkeypatch):

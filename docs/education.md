@@ -121,8 +121,8 @@ Do not loop the 1B cache and count it as four billion distinct targets.
 
 Operator-only, single Linux node. This is **not** a lease, verifier or private
 upload path. No access keys needed. Only use in an independently verified
-environment with an owner-approved time and budget limit. No rented GPU run
-has been validated. Build offline on a CPU machine with the pinned compiler;
+environment with an owner-approved time and budget limit. A public-corpus
+timing run does not qualify confidential hardware. Build on a CPU machine with the pinned compiler;
 keep the generated cubins local to the worker build. No binary goes on the USB.
 
 ```sh
@@ -139,6 +139,44 @@ Use `--profile ms-50m` (default) and `--profile ms-100m` in separate runs.
 Rank zero scores the held-out bank and exports Q8 to anonymous memory, closing
 it without returning weights. Worker time excludes rental startup, attestation,
 Python startup and delivery. This benchmark does not enable a new hosted tier.
+
+### Comparing MS-50M kernels on B300
+
+The experimental loss kernel keeps the 8,192-token vocabulary and FP32
+reductions. It moves eight BF16 entries per 128-bit load or store and uses
+one reciprocal per thread. The division and reduction order can change
+rounding. Both paths check losses and gradients against PyTorch before
+training. Neither a successful build nor a smaller binary implies faster training.
+
+Only on an approved benchmark node, compare the same stream prefix and seed:
+
+```sh
+"$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$SMALL" .local/kernels --steps 64 --timings
+"$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$SMALL" .local/kernels --steps 64 --timings --vector-loss
+```
+
+Use a loopback-only training network. The flags are not allowed with
+`--private-return`. The measured guest still packages only the original kernel.
+Compare `rank0_median_ms.step` over updates 9 through 40. The isolated loss
+measurement uses the real batch shape and is already part of the graph;
+do not sum it into the step. These are rank zero's timings, not a fleet trace.
+Repeat in reverse order and check throughput without instrumentation before
+choosing a winner. Require a complete same-budget run and held-out quality
+comparison before changing the measured guest.
+
+What to optimize next depends on where the time goes:
+
+* [llm.c](https://github.com/karpathy/llm.c/blob/master/llmc/fused_classifier.cuh):
+  use wide memory accesses in the classifier. This is the vector trial above.
+* [modded-nanogpt](https://github.com/KellerJordan/modded-nanogpt): if the graph
+  dominates but the classifier is cheap, profile fusing Q/K normalization
+  with rotary position encoding, preserving the current model and export.
+* [Megatron Core](https://docs.nvidia.com/megatron-core/developer-guide/0.20.1/apidocs/core/core.distributed.distributed_data_parallel.html):
+  if gradient reduction is exposed, overlap buckets with backward computation.
+  Retain complete gradient reduction before clipping and the optimizer step.
+* [TorchTitan](https://github.com/pytorch/torchtitan): measure end-to-end
+  throughput and quality alongside kernel times. Keep launch, proof verification,
+  preparation, training and delivery separate. No telemetry export from the guest.
 
 ## Observed on M4 Max
 

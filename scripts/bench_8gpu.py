@@ -5,6 +5,7 @@ import ctypes as c
 import json
 import math
 import os
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -21,14 +22,19 @@ KERNELS = {
     (10, 0): "c21e404b68a5c1ade1f2ee8d36b126fa00bedbb6742ebf6313c823e862d518b0",
     (10, 3): "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
 }
+VECTOR_SM103 = "b22ff43dba7cfc46d7a9413ad6acd164e13d4aafc90c0057ab6b991bdfc2212b"
 
 
-def kernel_bytes(folder, capability):
+def kernel_bytes(folder, capability, *, vector=False):
     if capability not in KERNELS:
         raise ValueError("no precompiled loss for this GPU")
-    path = folder / f"loss-sm{capability[0]}{capability[1]}.cubin"
+    if vector and capability != (10, 3):
+        raise ValueError("vector loss is an SM103 experiment")
+    name = "loss-vec" if vector else "loss"
+    path = folder / f"{name}-sm{capability[0]}{capability[1]}.cubin"
     code = pack.limited(path, 1024 * 1024)
-    if pack.digest(code) != KERNELS[capability]:
+    expected = VECTOR_SM103 if vector else KERNELS[capability]
+    if pack.digest(code) != expected:
         raise ValueError("unexpected kernel digest")
     return code
 
@@ -68,17 +74,24 @@ def check(status):
 class Loss:
     """Run on PyTorch's current stream. The last linear output becomes dL/dlogits."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, *, vector=False):
         import torch
 
         self.driver = c.CDLL("libcuda.so.1")
         self.module, self.func = c.c_void_p(), c.c_void_p()
-        code = kernel_bytes(folder, torch.cuda.get_device_capability())
+        self.vector = vector
+        code = kernel_bytes(folder, torch.cuda.get_device_capability(), vector=vector)
         check(self.driver.cuModuleLoadData(c.byref(self.module), c.c_char_p(code)))
         check(self.driver.cuModuleGetFunction(c.byref(self.func), self.module, b"ms_loss"))
         # No optimizer step before the actual device code agrees with a reference.
         x = torch.randn(35, VOCAB, device="cuda", dtype=torch.bfloat16)
         y = torch.arange(len(x), device="cuda")
+        if vector:
+            # Exercise packed word boundaries, each stripe, ties and masking.
+            y[:9] = torch.tensor([0, 7, 8, 2047, 2048, 4095, 4096, 6143, 6144], device="cuda")
+            x[0].zero_()
+            x[1, 7] = 80
+            x[2, 8] = -80
         y[-2:] = torch.tensor([VOCAB - 1, -100], device="cuda")
         ref = x.float().requires_grad_()
         loss = torch.nn.functional.cross_entropy(ref, y, reduction="none")
@@ -94,6 +107,7 @@ class Loss:
                 or logits.shape[-1] != VOCAB or logits.shape[:-1] != labels.shape
                 or not logits.is_contiguous() or not labels.is_contiguous()
                 or logits.device != labels.device or logits.device.index != torch.cuda.current_device()
+                or (self.vector and logits.data_ptr() % 16)
                 or not logits.is_cuda or not 0 < labels.numel() <= ROWS * LENGTH):
             raise ValueError("wrong CUDA kernel inputs")
         result = torch.empty_like(labels, dtype=torch.float32)
@@ -104,6 +118,28 @@ class Loss:
         check(self.driver.cuLaunchKernel(self.func, labels.numel(), 1, 1, 256, 1, 1, 0,
                                         stream, args, None))
         return result
+
+
+def timing_summary(rows):
+    # The standalone loss is already inside the graph; do not add it to step time.
+    graph, reduce, update, loss = zip(*rows, strict=True)
+    return {name: statistics.median(samples) for name, samples in (
+        ("copy_and_graph", graph), ("gradient_reduce", reduce), ("clip_and_adamw", update),
+        ("step", [a + b + c for a, b, c, _ in rows]), ("isolated_loss", loss))}
+
+
+def time_loss(kernel, events):
+    import torch
+
+    raw = torch.randn(ROWS * LENGTH, VOCAB, dtype=torch.bfloat16, device="cuda")
+    labels = torch.arange(ROWS * LENGTH, device="cuda") % VOCAB
+    buf = torch.empty_like(raw)
+    kernel(buf.copy_(raw), labels)
+    for _, _, _, _, start, stop in events:
+        buf.copy_(raw)  # The fused kernel overwrites its input.
+        start.record()
+        kernel(buf, labels)
+        stop.record()
 
 
 def benchmark(args, rank, started):
@@ -120,7 +156,7 @@ def benchmark(args, rank, started):
     tok = spm.SentencePieceProcessor(model_proto=vocab)
     if len(tok) != VOCAB:
         raise ValueError("unexpected vocabulary")
-    kernel = Loss(args.kernels)
+    kernel = Loss(args.kernels, vector=args.vector_loss)
     ids, valid = stage(args.mix, manifest, rank, args.steps)
     counts = torch.from_numpy(valid.sum(axis=1)).cuda()
     dist.all_reduce(counts)
@@ -163,20 +199,34 @@ def benchmark(args, rank, started):
     graph = torch.cuda.CUDAGraph()
     with torch.cuda.graph(graph, stream=stream):
         score = backward()
+    events = []
+    if args.timings:
+        events = [[torch.cuda.Event(enable_timing=True) for _ in range(6)] for _ in range(32)]
+        time_loss(kernel, events)
     dist.barrier()
     torch.cuda.synchronize()
     loop = time.monotonic()
     for i, n in enumerate(expected):
+        # Record only after eight updates, skipping first-step setup and logging.
+        sample = events[i - 8] if 8 <= i < 8 + len(events) else None
+        if sample:
+            sample[0].record()
         x.copy_(data[i, :, :-1])
         y.copy_(targets[i])
         graph.replay()
+        if sample:
+            sample[1].record()
         dist.all_reduce(flat)
+        if sample:
+            sample[2].record()
         if n != GLOBAL_BATCH:
             flat.mul_(GLOBAL_BATCH / n)
         torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
         warm = min(1.0, (i + 1) / (STEPS // 20))
         opt.param_groups[0]["lr"] = 0.0006 * warm * (0.55 + 0.45 * math.cos(math.pi * i / STEPS))
         opt.step()
+        if sample:
+            sample[3].record()
         if i == 0 or i % 250 == 249 or i + 1 == args.steps:
             dist.all_reduce(score)
             loss = score.item() / n
@@ -186,6 +236,14 @@ def benchmark(args, rank, started):
                 print(f"step {i+1} loss {loss:.5f}", file=sys.stderr, flush=True)
     torch.cuda.synchronize()
     elapsed = time.monotonic() - loop
+    details = {}
+    if events and rank == 0:
+        # Resolve all event times together, never synchronize for a per-step timer.
+        rows = [[a.elapsed_time(b), b.elapsed_time(c), c.elapsed_time(d), e.elapsed_time(f)]
+                for a, b, c, d, e, f in events]
+        details["rank0_median_ms"] = timing_summary(rows)
+    if args.vector_loss or events:
+        details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
     if rank == 0:
         after = train.evaluate(model, bank)
         if args.private_return:
@@ -205,27 +263,41 @@ def benchmark(args, rank, started):
             "train_seconds": elapsed, "targets_per_second": sum(expected) / elapsed,
             "worker_seconds": time.monotonic() - started, "q8_bytes": size,
             "before": before, "after": after,
+            **details,
         }, allow_nan=False))
     dist.barrier()
 
 
-if __name__ == "__main__":
-    started = time.monotonic()
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mix", type=Path)
     parser.add_argument("kernels", type=Path)
     parser.add_argument("--profile", choices=("ms-50m", "ms-100m"), default="ms-50m")
     parser.add_argument("--steps", type=int, default=STEPS, help="shorter benchmark prefix")
+    parser.add_argument("--vector-loss", action="store_true", help="opt in to the SM103 MS-50M kernel")
+    parser.add_argument("--timings", action="store_true", help="sample 32 warmed-up steps on rank zero")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if (args.vector_loss or args.timings) and (args.private_return or args.profile != "ms-50m"):
+        parser.error("experimental kernels and timings are only for MS-50M benchmarks")
+    if args.timings and args.steps < 40:
+        parser.error("timings need at least 40 steps")
+    if not 1 <= args.steps <= STEPS:
+        parser.error("expected a non-repeating step count")
+    return args
+
+
+if __name__ == "__main__":
+    started = time.monotonic()
+    args = parse_args()
     import torch
     import torch.distributed as dist
 
-    if not 1 <= args.steps <= STEPS or torch.cuda.device_count() != GPUS:
-        parser.error("requires eight GPUs and a non-repeating step count")
+    if torch.cuda.device_count() != GPUS:
+        raise SystemExit("requires eight GPUs")
     rank = int(os.environ["LOCAL_RANK"])
     if int(os.environ["WORLD_SIZE"]) != GPUS or int(os.environ["RANK"]) != rank:
-        parser.error("expected one eight-GPU node")
+        raise SystemExit("expected one eight-GPU node")
     torch.cuda.set_device(rank)
     torch.set_num_threads(2)
     dist.init_process_group("nccl")
