@@ -1,6 +1,6 @@
 # Mindseed
 
-**Train a small language model from verified text, then run it offline.**
+**Put a library on a flash drive. Train a small language model from it. Run it offline.**
 
 Mindseed ships readable Python and text, not weights. Train from scratch on
 your computer or in a single-use, attested H100 VM. The resulting GGUF stays
@@ -8,6 +8,26 @@ on your computer and runs on its CPU with llama.cpp.
 
 [Download the USB pack and verification pins](https://github.com/Lore-Hex/mindseed/releases/latest)
 | [Security boundaries](SECURITY.md) | [Apache-2.0](LICENSE)
+
+## The Bitter Lesson on a flash drive
+
+Mindseed takes a cue from Rich Sutton's [The Bitter Lesson](https://bitterlesson.org/).
+Use a general learning algorithm that can put more computing power to work.
+We optimize the training code so it can learn from more text in the time you have.
+
+**You choose what goes on the drive.** Imagine a repair shop with ten years
+of service manuals in PDF form. The most valuable text on its drive might be
+a mechanic's two paragraphs explaining where the manual is wrong. No faster
+kernel can recover that observation if you leave it out.
+
+Our bet is that, for a fixed model and training budget, the quality of that
+library matters more than another tweak to the algorithm. You can read the
+sources, fix mistakes, remove duplicates and train again with the same code.
+
+For PDFs, keep the originals alongside the pack on the drive. Extract the
+text first, use OCR for scans, and check the result against the page. Put the
+reviewed UTF-8 `.txt` or `.md` files in the training folder. Mindseed trains
+on that text, not on raw PDFs or page images.
 
 ## What works today
 
