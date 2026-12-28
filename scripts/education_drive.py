@@ -66,6 +66,15 @@ def checksums(drive, files):
                    for p in ordered).encode()
 
 
+def copy_sources(drive):
+    # Include the reproducible CUDA build inputs, never a local build directory.
+    for name in [*cli.source_files(), "scripts/education_drive.py", "scripts/prepare_mix.py",
+                 "scripts/prepare_ranks.py", "scripts/bench_8gpu.py", "scripts/fused_qk.py",
+                 "kernels/Dockerfile", "kernels/compile.py", "kernels/loss.cu", "kernels/qk.cu",
+                 "data/mix.json"]:
+        pack.atomic(drive / name, pack.limited(ROOT / name, 8 * 1024**2))
+
+
 def build(args, drive):
     import sentencepiece as spm
 
@@ -85,9 +94,7 @@ def build(args, drive):
     library = pack.load(args.references / "manifest.json", args.reference_root)
     copy_text(args.references, drive / "references", library)
     pack.atomic(drive / "references/manifest.json", pack.manifest_bytes(library))
-    for name in [*cli.source_files(), "scripts/education_drive.py", "scripts/prepare_mix.py",
-                 "scripts/prepare_ranks.py", "scripts/bench_8gpu.py", "data/mix.json"]:
-        pack.atomic(drive / name, pack.limited(ROOT / name, 8 * 1024**2))
+    copy_sources(drive)
     paths = [p for p in drive.rglob("*") if p.is_file()]
     sums = checksums(drive, paths)
     pack.atomic(drive / "SHA256SUMS", sums)

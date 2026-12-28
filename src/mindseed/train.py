@@ -161,6 +161,7 @@ def rotate(x, cos, sin):
 class Block(nn.Module):
     # Opt-in timing trial only. Keep separate parameters and the same GGUF layout.
     pack_projections = False
+    fused_qk = None
 
     def __init__(self, width, heads, hidden):
         super().__init__()
@@ -188,8 +189,11 @@ class Block(nn.Module):
             q, k, v = F.linear(normalized, qkv).chunk(3, dim=-1)
         else:
             q, k, v = self.attn_q(normalized), self.attn_k(normalized), self.attn_v(normalized)
-        q = rotate(self.attn_q_norm(heads(q)), cos, sin)
-        k = rotate(self.attn_k_norm(heads(k)), cos, sin)
+        if self.fused_qk is None:
+            q = rotate(self.attn_q_norm(heads(q)), cos, sin)
+            k = rotate(self.attn_k_norm(heads(k)), cos, sin)
+        else:
+            q, k = self.fused_qk(q, k, self.attn_q_norm.weight, self.attn_k_norm.weight, cos, sin)
         y = F.scaled_dot_product_attention(q, k, heads(v), is_causal=True)
         x = x + self.attn_output(y.transpose(1, 2).flatten(2))
         z = self.ffn_norm(x)

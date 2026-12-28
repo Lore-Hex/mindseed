@@ -30,6 +30,21 @@ jobs:
       - run: uv sync --locked --python 3.12 --extra slot
       - run: .venv/bin/ruff check .
       - run: .venv/bin/pytest -q -rs
+      - name: Rebuild and verify precompiled CUDA kernels without a GPU
+        run: |
+          docker buildx build --platform linux/amd64 --output="type=local,dest=$RUNNER_TEMP/kernels" kernels
+          .venv/bin/python -I -B - "$RUNNER_TEMP/kernels" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path("scripts").resolve()))
+          import bench_8gpu as gpu
+
+          folder = Path(sys.argv[1])
+          for capability in gpu.KERNELS:
+              gpu.kernel_bytes(folder, capability)
+          gpu.kernel_bytes(folder, (10, 3), vector=True)
+          gpu.qk_bytes(folder, (10, 3))
+          PY
       - name: Verify source-only USB bundle outside checkout
         run: |
           .venv/bin/python -I -B mindseed.py pack examples/base "$RUNNER_TEMP/drive" --source ms-734k-v1 --license Apache-2.0 --usb

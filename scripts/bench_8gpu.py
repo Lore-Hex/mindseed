@@ -23,6 +23,7 @@ KERNELS = {
     (10, 3): "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
 }
 VECTOR_SM103 = "b22ff43dba7cfc46d7a9413ad6acd164e13d4aafc90c0057ab6b991bdfc2212b"
+QK_SM103 = "7048680a850c5f6d56daf75b151f9b72b037a9514d869a083ea3503e86f5d33b"
 CLASSROOM_ROOT = "13c3f72a379ace33adfd038076d2ef3280d99d81ca81fa11fe4bca771d56ed5a"
 # SHA-256 of the ordered rank digests from the original stage() at seed 42.
 # Each digest covers the entire little-endian mask counts followed by token IDs.
@@ -42,6 +43,15 @@ def classroom_manifest(folder):
             or sum(manifest["targets"].values()) != BUDGET):
         raise ValueError("unapproved Classroom benchmark mix")
     return {**manifest, "root": root}
+
+
+def qk_bytes(folder, capability):
+    if capability != (10, 3):
+        raise ValueError("QK fusion requires SM103")
+    code = pack.limited(folder / "qk-sm103.cubin", 1024**2)
+    if pack.digest(code) != QK_SM103:
+        raise ValueError("unexpected QK kernel digest")
+    return code
 
 
 def kernel_bytes(folder, capability, *, vector=False):
@@ -229,6 +239,15 @@ class SplitBackward:
         all_reduce(self.lower)
 
 
+def synthetic_batches(rank, steps):
+    """No corpus, tokenizer or export. Keep per-rank work identical across timing trials."""
+    import numpy as np
+
+    rng = np.random.default_rng(42 + rank)
+    return (rng.integers(VOCAB, size=(steps, ROWS, LENGTH + 1), dtype=np.int16),
+            np.full((steps, ROWS), LENGTH, dtype=np.int32))
+
+
 def benchmark(args, rank, started):
     import sentencepiece as spm
     import torch
@@ -236,20 +255,24 @@ def benchmark(args, rank, started):
 
     from mindseed import train
 
-    manifest = (classroom_manifest(args.mix) if args.classroom
-                else mix.load(args.mix, mix.MS50_ROOT))
-    vocab = pack.limited(args.mix / "tokenizer.model", 1024**2)
-    if pack.digest(vocab) != manifest["vocab_sha256"]:
-        raise ValueError("tokenizer digest mismatch")
-    tok = spm.SentencePieceProcessor(model_proto=vocab)
-    if len(tok) != VOCAB:
-        raise ValueError("unexpected vocabulary")
+    if not args.synthetic:
+        manifest = (classroom_manifest(args.mix) if args.classroom
+                    else mix.load(args.mix, mix.MS50_ROOT))
+        vocab = pack.limited(args.mix / "tokenizer.model", 1024**2)
+        if pack.digest(vocab) != manifest["vocab_sha256"]:
+            raise ValueError("tokenizer digest mismatch")
+        tok = spm.SentencePieceProcessor(model_proto=vocab)
+        if len(tok) != VOCAB:
+            raise ValueError("unexpected vocabulary")
     kernel = Loss(args.kernels, vector=args.vector_loss)
     stage_start = time.monotonic()
     # The measured image contains only pinned worker partitions. It must never
     # reconstruct or fetch a replacement stream if a partition is missing.
     loader = stage_cached if args.private_return or args.rank_cache else stage
-    ids, valid = loader(args.mix, manifest, rank, args.steps)
+    if args.synthetic:
+        ids, valid = synthetic_batches(rank, args.steps)
+    else:
+        ids, valid = loader(args.mix, manifest, rank, args.steps)
     stage_seconds = time.monotonic() - stage_start
     counts = torch.from_numpy(valid.sum(axis=1)).cuda()
     dist.all_reduce(counts)
@@ -267,13 +290,22 @@ def benchmark(args, rank, started):
     flat = torch.empty(sum(p.numel() for p in params), device="cuda")
     for p, buf in zip(params, flat.split([p.numel() for p in params]), strict=True):
         p.grad = buf.view_as(p)
-    if rank == 0:
+    if rank == 0 and not args.synthetic:
         bank = train.evaluation_bank(args.mix, "cuda", digest=manifest["heldout_sha256"],
                                      vocab_size=VOCAB)
         before = train.evaluate(model, bank)
     opt = torch.optim.AdamW(params, lr=0.0006, betas=(0.9, 0.95), weight_decay=0.1, fused=True)
     x = torch.zeros((ROWS, LENGTH), dtype=torch.long, device="cuda")
     y = torch.zeros_like(x)
+    if args.fused_qk:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from fused_qk import FusedQK, check_equivalence, check_replay
+
+        code = qk_bytes(args.kernels, torch.cuda.get_device_capability())
+        qk = FusedQK(kernel.driver, code, check)
+        qk_errors = check_equivalence(qk, model)
+        for layer in model.blk:
+            layer.fused_qk = qk
 
     def backward():
         flat.zero_()
@@ -332,18 +364,31 @@ def benchmark(args, rank, started):
                 sample[1].record()
             dist.all_reduce(flat)
 
-    if split:
+    if split or args.fused_qk:
         # Different inputs catch stale graph buffers. Check the masked tail
         # on full runs too. No optimizer or scheduler updates in this gate.
         for batch in (0, -1):
             x.copy_(data[batch, :, :-1])
             y.copy_(targets[batch])
+            if args.fused_qk:
+                # A timing prefix normally has no masked tail. Exercise one
+                # in the scratch labels without touching the training inputs.
+                if batch == -1:
+                    y[-1, LENGTH // 2:] = -100
+                for layer in model.blk:
+                    layer.fused_qk = None
             reference_loss = backward().detach()
             dist.all_reduce(flat)
             reference_grad = flat.clone()
             replay()
-            torch.testing.assert_close(score, reference_loss, rtol=1e-5, atol=1e-5)
-            torch.testing.assert_close(flat, reference_grad, rtol=1e-5, atol=1e-7)
+            if args.fused_qk:
+                torch.testing.assert_close(score, reference_loss, rtol=1e-4, atol=1e-5)
+                check_replay(model, flat, reference_grad, qk_errors)
+                for layer in model.blk:
+                    layer.fused_qk = qk
+            else:
+                torch.testing.assert_close(score, reference_loss, rtol=1e-5, atol=1e-5)
+                torch.testing.assert_close(flat, reference_grad, rtol=1e-5, atol=1e-7)
             del reference_grad, reference_loss
     events = []
     if args.timings:
@@ -389,11 +434,22 @@ def benchmark(args, rank, started):
         details["rank_cache"] = loader is stage_cached
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
         details["overlap_grad"] = bool(split)
+        if args.fused_qk:
+            details["qk_relative_errors"] = qk_errors
         if args.pack_projections:
             details["packed_relative_grad_error"] = error.item()
         details["cpu_stage_seconds"] = stage_seconds
         details["setup_seconds"] = loop - started
+    if args.synthetic:
+        if rank == 0:
+            print(json.dumps({"synthetic": True, "steps": args.steps, "train_seconds": elapsed,
+                              "targets_per_second": sum(expected) / elapsed, **details}, allow_nan=False))
+        dist.barrier()
+        return
     if rank == 0:
+        if args.fused_qk:
+            for layer in model.blk:
+                layer.fused_qk = None
         after = train.evaluate(model, bank)
         if args.private_return or (args.classroom and not args.timings):
             # The launcher creates this owner-only, RAM-backed directory.
@@ -424,22 +480,34 @@ def parse_args(argv=None):
     parser.add_argument("--profile", choices=("ms-50m", "ms-100m"), default="ms-50m")
     parser.add_argument("--steps", type=int, default=STEPS, help="shorter benchmark prefix")
     parser.add_argument("--vector-loss", action="store_true", help="opt in to the SM103 MS-50M kernel")
+    parser.add_argument("--fused-qk", action="store_true", help="SM103 MS-50M RMSNorm + RoPE trial")
     parser.add_argument("--overlap-grad", action="store_true", help="reduce upper gradients during backward")
     parser.add_argument("--pack-projections", action="store_true",
                         help="time joint QKV and feedforward projections")
     parser.add_argument("--timings", action="store_true", help="sample 32 warmed-up steps on rank zero")
+    parser.add_argument("--synthetic", action="store_true",
+                        help="time random token IDs, no data or export (use - as the mix)")
     parser.add_argument("--classroom", action="store_true",
                         help="public MS-50M comparison with a RAM-backed return directory")
     parser.add_argument("--rank-cache", action="store_true",
                         help="use a pinned directory from prepare_ranks.py (public benchmark only)")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.synthetic and (not args.timings or args.steps > 256 or args.mix != Path("-")
+                           or args.rank_cache or args.classroom or args.private_return):
+        parser.error("synthetic timings require mix -, 40-256 steps and no corpus or return")
     if args.private_return and (args.steps != STEPS or args.profile != "ms-50m"):
         parser.error("measured jobs require the complete MS-50M run")
     if args.rank_cache and (args.private_return or args.profile != "ms-50m"):
         parser.error("rank caches are only for public MS-50M benchmarks")
     if args.pack_projections and (not args.timings or args.steps == STEPS):
         parser.error("packed projections require a short timing trial")
+    if args.fused_qk:
+        trial = args.timings and args.steps < STEPS
+        full = (args.rank_cache and args.steps == STEPS and not args.timings
+                and not args.vector_loss and not args.classroom)
+        if args.pack_projections or args.overlap_grad or not (trial or full):
+            parser.error("fused QK requires a short timing trial or the full public Education rank cache")
     experiment = args.vector_loss or args.timings or args.overlap_grad
     if args.classroom:
         trial = args.timings and args.steps < STEPS

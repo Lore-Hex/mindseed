@@ -11,9 +11,9 @@ def check(code):
         raise RuntimeError(f"NVRTC failed: {code}")
 
 
-def compile_one(lib, source, arch):
+def compile_one(lib, source, arch, name=b"loss.cu"):
     prog = c.c_void_p()
-    check(lib.nvrtcCreateProgram(c.byref(prog), source, b"loss.cu", 0, None, None))
+    check(lib.nvrtcCreateProgram(c.byref(prog), source, name, 0, None, None))
     try:
         flags = (c.c_char_p * 2)(b"--std=c++17", f"--gpu-architecture=sm_{arch}".encode())
         status = lib.nvrtcCompileProgram(prog, len(flags), flags)
@@ -50,3 +50,7 @@ if __name__ == "__main__":
     path = dest / "loss-vec-sm103.cubin"
     path.write_bytes(candidate)
     print(path, hashlib.sha256(candidate).hexdigest())
+    qk = compile_one(lib, Path("qk.cu").read_bytes(), 103, b"qk.cu")
+    path = dest / "qk-sm103.cubin"
+    path.write_bytes(qk)
+    print(path, hashlib.sha256(qk).hexdigest())

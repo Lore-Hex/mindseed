@@ -128,6 +128,111 @@ def test_precompiled_kernel_rejects_substitution(tmp_path, monkeypatch):
         gpu.kernel_bytes(tmp_path, (10, 3), vector=True)
     with pytest.raises(ValueError, match="SM103"):
         gpu.kernel_bytes(tmp_path, (10, 0), vector=True)
+    (tmp_path / "qk-sm103.cubin").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="digest"):
+        gpu.qk_bytes(tmp_path, (10, 3))
+    with pytest.raises(ValueError, match="SM103"):
+        gpu.qk_bytes(tmp_path, (10, 0))
+
+
+def test_qk_benchmark_guards(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    flags = ["-", "kernels", "--synthetic", "--timings", "--steps", "128", "--fused-qk"]
+    assert gpu.parse_args(flags).fused_qk
+    full = ["mix", "kernels", "--rank-cache", "--fused-qk"]
+    assert gpu.parse_args(full).steps == gpu.STEPS
+    for mode in ("--private-return", "--vector-loss", "--classroom", "--timings", "--overlap-grad"):
+        with pytest.raises(SystemExit):
+            gpu.parse_args(full + [mode])
+    for mode in ("--private-return", "--pack-projections", "--overlap-grad"):
+        with pytest.raises(SystemExit):
+            gpu.parse_args([*flags, mode])
+    for extra in ([], ["--timings"], ["--private-return"], ["--steps", "128"]):
+        with pytest.raises(SystemExit):
+            gpu.parse_args(["mix", "kernels", "--fused-qk", *extra])
+
+
+def test_qk_layout_and_decoder(monkeypatch):
+    torch = pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    from fused_qk import validate
+
+    from mindseed import train
+
+    q = torch.randn(2, 17, 512).bfloat16()
+    w = torch.ones(64)
+    table = torch.randn(17, 32)
+    valid = [q, q, w, w, table, table]
+    validate(*valid)
+    for i, bad in enumerate([q.float(), q[:, :, :64], w[:32], w.bfloat16(),
+                             table[:1], table.clone().requires_grad_()]):
+        inputs = valid.copy()
+        inputs[i] = bad
+        with pytest.raises(ValueError, match="QK"):
+            validate(*inputs)
+    layer = train.Block(512, 8, 1536)
+    x = torch.randn(2, 17, 512)
+    ref = layer(x, table, table)
+    expected = torch.autograd.grad(ref.sum(), tuple(layer.parameters()))
+    names = list(layer.state_dict())
+
+    def candidate(q, k, wq, wk, cos, sin):
+        return tuple(train.rotate(torch.nn.functional.rms_norm(
+            t.view(2, 17, 8, 64).transpose(1, 2), (64,), w, train.EPS), cos, sin)
+            for t, w in ((q, wq), (k, wk)))
+
+    layer.fused_qk = candidate
+    out = layer(x, table, table)
+    torch.testing.assert_close(out, ref)
+    torch.testing.assert_close(torch.autograd.grad(out.sum(), tuple(layer.parameters())), expected)
+    assert list(layer.state_dict()) == names
+
+
+def test_synthetic_timing_never_loads_or_returns_a_model(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    flags = ["-", "kernels", "--synthetic", "--timings", "--steps", "40"]
+    assert gpu.parse_args(flags).synthetic
+    for extra in (["--private-return"], ["--classroom"], ["--rank-cache"], ["--steps", "257"],
+                  ["--profile", "ms-100m"]):
+        with pytest.raises(SystemExit):
+            gpu.parse_args(flags + extra)
+    with pytest.raises(SystemExit):
+        gpu.parse_args(["mix", *flags[1:]])
+    np = pytest.importorskip("numpy")
+    a, valid = gpu.synthetic_batches(0, 2)
+    assert a.shape == (2, gpu.ROWS, gpu.LENGTH + 1) and a.dtype == np.int16
+    assert a.min() >= 0 and a.max() < gpu.VOCAB
+    assert (valid == gpu.LENGTH).all()
+    assert np.array_equal(a, gpu.synthetic_batches(0, 2)[0])
+    assert not np.array_equal(a, gpu.synthetic_batches(1, 2)[0])
+
+
+def test_replay_detects_corruption_in_one_small_norm(monkeypatch):
+    torch = pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    from fused_qk import check_replay
+
+    from mindseed import train
+
+    model = train.Decoder((128, 2, 2, 128, 64, 8), 64)
+    baseline = torch.ones(sum(p.numel() for p in model.parameters()))
+    replay = baseline.clone()
+    errors = {}
+    check_replay(model, replay, baseline, errors)
+    assert errors == {"model": 0.0, "max_norm_weight": 0.0}
+    start = 0
+    for name, p in model.named_parameters():
+        if name.endswith("attn_k_norm.weight"):
+            replay[start] = 0
+            break
+        start += p.numel()
+    assert (replay - baseline).norm() / baseline.norm() < 0.003
+    with pytest.raises(ValueError, match="max_norm_weight"):
+        check_replay(model, replay, baseline, errors)
 
 
 def test_ms50_kernel_comparison_is_benchmark_only(monkeypatch):

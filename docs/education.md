@@ -136,7 +136,8 @@ REF=6a4ac79360ac9b5da321684c6208eb40faf4ba2d9f8c7f98ca96844e989aed77
 
 Record the returned SHA256SUMS hash and reference root independently of the
 media. The builder copies only selected manifests, compressed UTF-8 chunks,
-24 readable evaluation excerpts, reviewed source and documentation. It checks
+24 readable evaluation excerpts, reviewed source and documentation. This
+includes the CUDA source and pinned build recipe, not compiled kernels. It checks
 that the evaluation excerpts reproduce the pinned validation tokens. It
 does not copy weights, a compiled tokenizer, pretokenized arrays, arbitrary
 cache files, Python packages, a ticket or a search index.
@@ -191,8 +192,9 @@ docker buildx build --platform linux/amd64 --output=type=local,dest=.local/kerne
 ```
 
 The script checks pinned SM90/100/103 code against PyTorch before optimizer
-updates. Only the fused BF16 cross-entropy and gradient are custom precompiled
-CUDA. The rest uses PyTorch, graph replay, fused AdamW and NCCL. All ranks
+updates. The baseline uses custom precompiled CUDA for BF16 cross-entropy and
+its gradient. The [B300 Q/K option](#fused-qk-benchmark) adds a second kernel
+pair. The rest uses PyTorch, graph replay, fused AdamW and NCCL. All ranks
 mask tail padding; gradient sums are normalized by actual global target count.
 Omit `--steps 16` for all 7,630 steps, including the 51,712-target last step.
 Use `--profile ms-50m` (default) and `--profile ms-100m` in separate runs.
@@ -288,15 +290,84 @@ What to optimize next depends on where the time goes:
 
 * [llm.c](https://github.com/karpathy/llm.c/blob/master/llmc/fused_classifier.cuh):
   use wide memory accesses in the classifier. This is the vector trial above.
-* [modded-nanogpt](https://github.com/KellerJordan/modded-nanogpt): if the graph
-  dominates but the classifier is cheap, profile fusing Q/K normalization
-  with rotary position encoding, preserving the current model and export.
+* [modded-nanogpt](https://github.com/KellerJordan/modded-nanogpt): reduce
+  intermediate memory traffic inside each block. See the Q/K trial below.
 * [Megatron Core](https://docs.nvidia.com/megatron-core/developer-guide/0.20.1/apidocs/core/core.distributed.distributed_data_parallel.html):
   compare the two-bucket overlap trial against the single reduction. Tune
   the boundary only if communication still limits step time.
 * [TorchTitan](https://github.com/pytorch/torchtitan): measure end-to-end
   throughput and quality alongside kernel times. Keep launch, proof verification,
   preparation, training and delivery separate. No telemetry export from the guest.
+
+### Fused Q/K benchmark
+
+The earlier Classroom baseline spent 21.85 ms of a 23.44 ms median step
+copying inputs and replaying the forward/backward graph. The classifier
+loss inside that graph took only 0.16 ms. The new SM103 experiment targets
+work repeated in all twelve blocks: per-head RMS normalization, split-half
+rotary embedding and their gradients. It keeps Q and K in token order,
+with one warp per head. It keeps normalization and rotation in FP32 until
+attention casts to BF16, and reduces weight gradients in FP32 without atomic updates.
+Floating-point reduction order can still differ.
+
+Rebuild the kernels as above. To time only random inputs on an approved,
+isolated eight-B300 node, no corpus or tokenizer files are needed:
+
+```sh
+trial() {
+    "$PY" -I -B -m torch.distributed.run --master-addr=127.0.0.1 --nproc-per-node=8 \
+        --max-restarts=0 scripts/bench_8gpu.py - .local/kernels --synthetic --steps 128 --timings "$@"
+}
+trial
+trial --fused-qk
+trial --fused-qk --vector-loss
+trial --fused-qk --vector-loss
+trial --fused-qk
+trial
+```
+
+The synthetic path uses a fixed per-rank seed and the normal MS-50M batch,
+loss, optimizer, clipping and all-reduce. It only accepts 40-256 timed steps.
+It produces no model or validation score. Each fused run checks outputs,
+activation gradients and independent Q/K weight gradients against PyTorch,
+then compares the captured graph with the original decoder on two inputs
+before the first optimizer update. A mismatch stops the trial. Compare
+`train_seconds` for the entire synchronized loop as well as the sampled
+step times. This benchmark does not measure model quality or cold start.
+
+On one non-confidential 8 x B300 Spot node, each trial used a fresh
+eight-process launch. These are the rank-zero median milliseconds per
+step (updates 9-40), not the average over 128 steps:
+
+| Kernel choice | First pass | Reverse pass |
+| --- | ---: | ---: |
+| Baseline | 23.305 | 23.299 |
+| Fused Q/K | 15.460 | 15.458 |
+| Fused Q/K plus vector loss | 15.396 | 15.393 |
+
+Fusing Q/K saved about 7.84 ms per step. Almost all of that came from
+the copy and graph segment (22.10 to 14.26 ms), not the all-reduce or
+optimizer. Switching loss kernels saved only another 0.06 ms, so the
+full comparison keeps the original loss on both runs.
+
+For the uninstrumented, full public Education comparison, prepare the
+[rank cache](#prepare-worker-inputs-before-renting) first. Run on the same
+isolated node with only loopback enabled:
+
+```sh
+education() {
+    "$PY" -I -B -m torch.distributed.run --master-addr=127.0.0.1 --nproc-per-node=8 \
+        --max-restarts=0 scripts/bench_8gpu.py "$RANKS" .local/kernels \
+        --profile ms-50m --rank-cache "$@"
+}
+education --fused-qk
+education
+```
+
+Both runs use the original PyTorch decoder for held-out evaluation,
+including the final scores before quantization. The new kernel is opt-in
+and cannot be combined with `--private-return`. The measured worker
+does not load this kernel.
 
 ## Observed on M4 Max
 

@@ -123,6 +123,20 @@ def test_fused_optimizer_is_explicit_and_part_of_build_id(reader, tmp_path):
     assert "fused_adamw" not in default["plan"]
 
 
+def test_education_drive_contains_readable_gpu_sources_only(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import education_drive as education
+
+    education.copy_sources(tmp_path)
+    assert {p.name for p in (tmp_path / "kernels").iterdir()} == {
+        "Dockerfile", "compile.py", "loss.cu", "qk.cu"}
+    assert (tmp_path / "scripts/fused_qk.py").is_file()
+    for path in tmp_path.rglob("*"):
+        if path.is_file():
+            path.read_text(encoding="utf-8")
+            assert path.suffix not in {".gguf", ".cubin", ".ptx", ".bin"}
+
+
 def test_offline_drive_integrity_and_hosted_exclusion(tmp_path, monkeypatch):
     drive = tmp_path / "drive"
     store = drive / "training"
