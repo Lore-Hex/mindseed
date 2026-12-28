@@ -58,8 +58,12 @@ def arc_questions(path, *, test=False):
     return rows
 
 
-def arc(model, tools, path, *, test=False, metal=False):
+def arc(model, tools, path, *, test=False, metal=False, sample=False):
     questions = arc_questions(path, test=test)
+    if sample:
+        if not test:
+            raise ValueError("the 100-item reference uses ARC-Easy test only")
+        questions = random.Random(1997).sample(questions, 100)
     with tempfile.TemporaryDirectory() as temp:
         data = Path(temp) / "four-choice.txt"
         data.write_text("\n".join(questions) + "\n", encoding="utf-8")
@@ -130,8 +134,10 @@ def score(args):
         raise ValueError("expected cached MS-50M Q8")
     model, plan = build
     if args.test:
-        outcomes = arc(model, args.llama_dir, args.arc, test=True, metal=args.arc_metal)
+        outcomes = arc(model, args.llama_dir, args.arc, test=True, metal=args.arc_metal,
+                       sample=args.sample_100)
         return {"root": plan["root"], "arc": sum(outcomes), "arc_order": "".join(map(str, outcomes)),
+                "arc_n": len(outcomes), "sample_seed": 1997 if args.sample_100 else None,
                 "arc_device": "MTL0" if args.arc_metal else "cpu"}
     completion = local.runtime(args.llama_dir, "llama-completion")
 
@@ -162,7 +168,12 @@ if __name__ == "__main__":
     parser.add_argument("--base", type=Path, required=True)
     parser.add_argument("--arc", type=Path, required=True)
     parser.add_argument("--test", action="store_true", help="only run the larger ARC-Easy test split")
+    parser.add_argument("--sample-100", action="store_true",
+                        help="with --test, score the fixed 100-question subset (seed 1997)")
     parser.add_argument("--arc-metal", action="store_true",
                         help="use Apple Metal for ARC only; use the same backend for every comparison")
     parser.add_argument("--llama-dir", type=Path, default=os.getenv("MINDSEED_LLAMA_DIR"))
-    print(json.dumps(score(parser.parse_args()), allow_nan=False))
+    args = parser.parse_args()
+    if args.sample_100 and not args.test:
+        parser.error("--sample-100 requires --test")
+    print(json.dumps(score(args), allow_nan=False))

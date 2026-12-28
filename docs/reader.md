@@ -268,3 +268,60 @@ Keep Education as the default. Test more positive answer spans and
 answer-weighted loss against the unchanged control before promoting a
 Reader mix. Evaluate refusals and answer extraction separately on new data.
 Keep the token budget fixed and repeat across seeds.
+
+### Extract: weight the answer, not the passage
+
+This public-only MS-50M experiment starts from scratch, not from a Books
+checkpoint. It keeps the Books tokenizer, 49,297,408 parameters, seed 42,
+7,630 updates and 1,000,000,000 next-token targets. The allocation is
+247,463,936 textbook, 22,020,096 Khan, 86,021,632 Python, 556,243,133 web
+and 88,251,203 reading targets, counting repeats. Small gaps at the ends
+of reading windows are filled with disjoint web tokens.
+
+Only SQuAD **train** enters the cache. In the final 30% of updates we
+interleave five passes: the sentence containing the annotated answer text,
+then that sentence with its neighbors, then three full-context passes.
+The short contexts use the first exact match and are for training only.
+Each full pass also samples 20% of unsupported questions. The recipe
+contains 434,082 positive and 26,218 negative presentations. Long records
+are omitted rather than split. The 3,139,581 answer and answer-EOS targets
+receive 32 times the ordinary gradient, including explicit refusals.
+The trainer strips the marker from inputs and targets before running the
+decoder or loss kernel. Reported token loss remains unweighted.
+
+Rebuild from the verified Education and Classroom caches above:
+
+```sh
+PY=.venv/bin/python
+BASE=.local/ms-50m-1b
+"$PY" -I -B scripts/prepare_extract.py "$BASE" .local/train-v2.0.json .local/extract-qa
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" .local/extract-ranks \
+  --textbooks .local/classroom-1b --extract .local/extract-qa
+```
+
+The checked rank root is
+`2e607996c25ffa62e801598093b9f8506451ee51ba21ff75db6788dd340256c6`.
+Use `--public-mix extract` with the eight-GPU public benchmark. For a
+single H100 use `bench_8gpu.py` directly with `--public-mix extract --single`
+in the same isolated environment. This adds the eight microbatch gradients
+before clipping and updating, using the SM90 loss kernel without the SM103
+QK fusion. Do not expect bit-identical weights. Neither mode can be used
+with the measured guest's private return protocol.
+
+Grade the downloaded Q8 using the same Mac, llama.cpp b13733 and the
+same held-out files. Set `TEST` to the pinned ARC-Easy test Parquet and
+`ID` to the new local build ID.
+
+```sh
+export MINDSEED_LLAMA_DIR="$PWD/.local/llama-b13733"
+"$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json "$ID"
+"$PY" -I -B scripts/score_classroom.py "$ID" --base "$BASE" --arc "$TEST" --test --arc-metal
+"$PY" -I -B scripts/score_classroom.py "$ID" --base "$BASE" --arc "$TEST" --test --arc-metal --sample-100
+```
+
+The last command is a convenience subset: 100 items drawn without
+replacement by Python's Random(1997) after filtering to four distinct
+choices. Use the full set for model comparisons. Reading scores on the
+64-item development sample are exploratory; it was used to choose this
+intervention. Report answerable exact match, correct refusals and false
+refusals in addition to aggregate EM and F1.

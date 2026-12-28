@@ -138,6 +138,24 @@ def test_arc_device_preserves_fixed_scoring(monkeypatch, recipe, metal):
     assert scoring.arc("model", None, "test", test=True, metal=metal) == [1, 0]
 
 
+def test_arc_reference_sample(monkeypatch, recipe):
+    import score_classroom as scoring
+
+    monkeypatch.setattr(scoring, "arc_questions", lambda path, test: list(map(str, range(2365))))
+    monkeypatch.setattr(scoring.local, "runtime", lambda tools, name: name)
+
+    def fake_score(cmd, **kwargs):
+        data = Path(cmd[cmd.index("-f") + 1]).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == (
+            "83573c1dd647c66ddf375ad5c7d44ed87049f0dfc55a4cdb71f06976974f9657")
+        return "".join(f"{i}\t100.00%\t[\n" for i in range(1, 101)).encode()
+
+    monkeypatch.setattr(scoring.subprocess, "check_output", fake_score)
+    assert scoring.arc("model", None, "test", test=True, sample=True) == [1] * 100
+    with pytest.raises(ValueError, match="test only"):
+        scoring.arc("model", None, "test", sample=True)
+
+
 def test_paired_accuracy(recipe):
     import score_classroom as scoring
 
