@@ -58,8 +58,9 @@ def test_ineligible_turin_report_never_starts_appraisal(monkeypatch, tmp_path):
         assert reason in str(exc.value)
 
 
-@pytest.mark.parametrize("accept", [False, True])
-def test_paired_session(monkeypatch, tmp_path, accept):
+@pytest.mark.parametrize("failure", [None, "appraisal", "mode", "inventory", "disabled",
+                                      "unknown", "duplicate", "inactive", "missing", "second"])
+def test_paired_session(monkeypatch, tmp_path, failure):
     pytest.importorskip("nacl")
     pytest.importorskip("aiohttp")
     monkeypatch.syspath_prepend(str(ROOT / "verda"))
@@ -75,6 +76,9 @@ def test_paired_session(monkeypatch, tmp_path, accept):
     context.verify_mode = ssl.CERT_NONE
     context.load_cert_chain(op / "client.crt", op / "client.key")
     changes = []
+    jobs = []
+    devices = [f"GPU-{i:08x}-aaaa-bbbb-cccc-123456789abc" for i in range(8)]
+    queried = []
 
     def collect(folder, challenge):
         folder.mkdir()
@@ -83,10 +87,12 @@ def test_paired_session(monkeypatch, tmp_path, accept):
 
     def verify(folder, challenge):
         assert (folder / "snp.bin").read_text() == challenge
-        if not accept:
+        if failure == "appraisal":
             raise ValueError("untrusted")
 
-    def job(conn, box, profile):
+    def job(conn, box, profile, inventory):
+        assert inventory == set(devices)
+        jobs.append(profile)
         model = b"GGUF" + profile.encode()
         info = {"sha256": pack.digest(model), "profile": profile, "q8_bytes": len(model),
                 "root": mix.MS50_ROOT, "parameters": session.PROFILES[profile],
@@ -95,10 +101,37 @@ def test_paired_session(monkeypatch, tmp_path, accept):
         assert session.receive(conn, 32) == bytes.fromhex(info["sha256"])
 
     def run(*args):
+        if "--query-gpu=name,uuid" in args:
+            rows = [f"NVIDIA B300 SXM6 AC, {uid}" for uid in devices]
+            if changes and failure == "inventory":
+                rows[7] = rows[0]
+            return "\n".join(rows)
         if "-srs" in args:
             changes.append(args[-1])
-        return ("CC State : ON\nMulti-GPU Mode : None\nCPU CC Capabilities : AMD SEV-SNP\n"
-                "CC GPUs Ready State : Ready")
+            return ""
+        if args[1] == "nvlink":
+            assert changes == ["1"] and args[-2] == "-i" and args[-1] in devices
+            fault = failure if args[-1] == devices[7] else None
+            if "--info" in args:
+                queried.append(args[-1])
+                if fault == "disabled" or (fault == "second" and jobs):
+                    return "NVLink Encryption: disabled"
+                if fault == "unknown":
+                    return "NVLink Encryption: N/A"
+                return "  NVLink Encryption: enabled\n"
+            assert "--status" in args
+            rows = [f"  Link {i}: 50 GB/s" for i in range(18)]
+            if fault == "duplicate":
+                rows[-1] = rows[0]
+            if fault == "inactive":
+                rows[-1] = "  Link 17: <inactive>"
+            if fault == "missing":
+                rows.pop()
+            return "\n".join(rows)
+        mode = "None" if failure == "mode" else "NVLE"
+        state = "Ready" if changes else "Not Ready"
+        return (f"CC State : ON\nMulti-GPU Mode : {mode}\nCPU CC Capabilities : AMD SEV-SNP\n"
+                f"CC GPUs Ready State : {state}")
 
     monkeypatch.setattr(guest.evidence, "collect", collect)
     monkeypatch.setattr(guest, "run", run)
@@ -118,20 +151,30 @@ def test_paired_session(monkeypatch, tmp_path, accept):
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(serve)
         with context.wrap_socket(b) as peer:
-            if accept:
+            if not failure:
                 client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
-            else:
+            elif failure == "appraisal":
                 with pytest.raises(ValueError, match="untrusted"):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
-        if accept:
+            else:
+                with pytest.raises((EOFError, OSError)):
+                    client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
+        if not failure:
             pending.result()
             assert changes == ["1", "0"]
+            assert queried == devices * 2
             for profile in session.PROFILES:
                 assert (result_dir / f"{profile}.gguf").read_bytes() == b"GGUF" + profile.encode()
-        else:
+        elif failure == "appraisal":
             with pytest.raises((EOFError, OSError)):
                 pending.result()
             assert not changes and not result_dir.exists()
+        else:
+            with pytest.raises(ValueError, match="Multi-GPU Mode|B300|NVLink"):
+                pending.result()
+            assert changes == ([] if failure == "mode" else ["1", "0"])
+            assert jobs == (["ms-50m"] if failure == "second" else [])
+            assert not (result_dir / "ms-100m.gguf").exists()
 
 
 def test_short_run_not_accepted_as_complete(monkeypatch):

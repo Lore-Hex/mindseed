@@ -8,6 +8,14 @@ permissions:
   contents: read
 
 jobs:
+  turin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sh verda/turin/test.sh
   offline:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

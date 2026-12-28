@@ -5,15 +5,38 @@ It only accepts its operator and a fixed pair of jobs. There is no prompt,
 shell, arbitrary job, custom dataset or ticket endpoint. The scripts create
 no rental. Do not treat the first machine's report as a trusted reference.
 
-**Hardware qualification blocked.** Do not rent for training using this recipe yet.
-The first stock-host test did not verify a signature. The pinned Google checker
-uses the wrong TCB layout when requesting Turin VCEKs
-([upstream issue](https://github.com/google/go-sev-guest/issues/153)).
-The preflight can reject a report locally but cannot authenticate it. Require a
-Turin-capable verifier with chain, revocation, chip ID and TCB checks tested on
-trusted fixtures before retrying. The guest also rejects the observed NVLE mode;
-qualify encrypted interconnect readiness on eight B300s before enabling that mode.
-Do not waive the platform floors, substitute PPCIE or accept a stock OS measurement.
+**Hardware qualification pending.** Do not infer platform eligibility from the
+Spot SKU. Require a patched host, guest policy 0x20000 (no SMT permission),
+and a new measured image with the NVLE checks. No stock OS or SSH session
+can authorize training. Do not waive the platform floors or substitute PPCIE.
+
+## Operator verifier
+
+Do not use the [old Go checker](https://github.com/google/go-sev-guest/issues/153)
+for Turin. Build the operator-only Rust helper with Rust 1.94.1 or newer and
+`/usr/bin/curl`. The USB client is still Python. The helper uses the pinned
+pre-release [stogas-sev-snp](https://github.com/StogasAI/stogas) implementation
+for the Family 1Ah TCB layout, 8-byte chip ID, AMD chain, CRL, report signature
+and policy. Only certificate and CRL lookups go to AMD, not raw reports.
+
+```sh
+sh verda/turin/test.sh
+MINDSEED_TEST_LIVE_KDS=1 sh verda/turin/test.sh
+cargo build --locked --release --manifest-path verda/turin/Cargo.toml
+CHECK="$PWD/verda/turin/target/release/mindseed-turin"
+```
+
+The first command checks a hash-pinned public Project Oak Turin report and
+historical CRL. The second also checks the live AMD service with that public
+sample. Both require rejection of the old sample by the benchmark policy.
+The historical clock and fixture policy only exist in test builds.
+
+On an isolated disposable stock image only, collect a fresh VMPL 0 report
+over a random 64-byte operator nonce. Pipe its exact 1184 bytes to
+`"$CHECK" --stock "$NONCE_HEX"`. This checks signed platform eligibility,
+not a launch measurement. An ineligible host, lookup failure or missing proof
+must stop the run. Delete the instance, disk and temporary SSH key. Never put
+SSH in the measured image or reuse the diagnostic nonce for training.
 
 ## Prepare a private boot image
 
@@ -57,7 +80,14 @@ submission. Never submit the working tree or the operator key.
    expected GPU model against trusted vendor references. Keep policy
    outside the guest. Require an authenticated path between all devices;
    [PPCIE](https://docs.nvidia.com/attestation/attestation-client-tools-ppcie-sdk-cpp/latest/ppcie_introduction.html)
-   can carry plaintext between GPUs. The preflight refuses that mode.
+   can carry plaintext between GPUs. The preflight accepts only NVLE.
+   On the pinned R595 driver, after appraisal and before each job and
+   delivery, check CC readiness, the same eight GPU UUIDs, per-device
+   [NVLink encryption](https://docs.nvidia.com/deploy/nvidia-smi/) and all
+   [18 active links per GPU](https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/).
+   These are runtime checks in the measured guest, not additional AMD or
+   NVIDIA signed claims. Missing status is a failure, not a reason to use
+   plaintext links. Reset ReadyState on exit, including partial activation.
 3. The guest owns its ephemeral TLS key, requires the benchmark client
    certificate and binds the hardware evidence to the same socket. The
    client uses a fresh return public key as its challenge. It must finish
@@ -112,7 +142,7 @@ the operator must delete the rental and verify disk cleanup on every exit.
 
 Use only locally reviewed and pinned tools in a trusted Linux installation:
 [snpguest](https://github.com/virtee/snpguest) in the guest,
-[Google check](https://github.com/google/go-sev-guest/tree/v0.15.0/tools/check)
+the locked operator verifier above
 on the verifier, and [nvattest](https://docs.nvidia.com/attestation/nv-attestation-sdk-cpp/latest/sdk-cli/command-reference.html)
 with the v4 GPU claims schema. No vendor programs ship on the drive.
 
@@ -136,12 +166,11 @@ python3 -I -B scripts/verda_evidence.py collect "$SCRATCH" \
   --challenge "$CHALLENGE" --leaf-sha256 "$GUEST_CERT_SHA256"
 
 # Separate trusted verifier. References below must come from local policy.
-go install github.com/google/go-sev-guest/tools/check@v0.15.0
-python3 -I -B scripts/verda_evidence.py verify "$COPY" --checker "$HOME/go/bin/check" \
+python3 -I -B scripts/verda_evidence.py verify "$COPY" --checker "$CHECK" \
   --challenge "$CHALLENGE" --leaf-sha256 "$OBSERVED_CERT_SHA256" \
   --measurement "$LAUNCH_SHA384" --minimum-tcb "$MIN_TCB" --gpu-hwmodel "$GPU_HW_MODEL"
 ```
 
 The diagnostic commands do not enable GPUs. No successful hardware run is
-implied by the test suite, which uses simulated claims. A diagnostic CLI
+implied by the test suite, which uses simulated GPU claims. A diagnostic CLI
 success is not an authorization to substitute that channel for mTLS.

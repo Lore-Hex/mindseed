@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-DOMAIN = b"mindseed/verda/b300/v1\0"
+DOMAIN = b"mindseed/verda/b300/nvle/v2\0"
 LIMIT = 4 * 1024**2
 REPORT_SIZE = 1184
 
@@ -50,7 +50,7 @@ def report_data(session, gpu_json):
 
 def check_mode(output, *, ready=False):
     # Only meaningful when collected by the trusted, measured guest.
-    for field, expected in (("CC State", "ON"), ("Multi-GPU Mode", "None"),
+    for field, expected in (("CC State", "ON"), ("Multi-GPU Mode", "NVLE"),
                             ("CPU CC Capabilities", "AMD SEV-SNP"),
                             ("CC GPUs Ready State", "Ready" if ready else "Not Ready")):
         values = re.findall(rf"^[ \t]*{field}[ \t]*:[ \t]*(.*?)[ \t]*$", output,
@@ -117,11 +117,8 @@ def verify(folder, session, *, measurement, minimum_tcb, model, checker, nv_imag
     check(len(report) == REPORT_SIZE, "expected raw SNP report")
     gpu_json = read(folder / "gpu.json", LIMIT)
     expected = report_data(session, gpu_json).hex()
-    execute([checker, "-in=-", "-inform=bin", "-quiet", "-product=Turin", "-vmpl=0",
-             "-check_crl=true", "-provisional=false", "-timeout=35s",
-             "-guest_policy=0x20000", f"-minimum_tcb={minimum_tcb}",
-             f"-minimum_launch_tcb={minimum_tcb}", f"-measurement={measurement}",
-             f"-report_data={expected}"], report)
+    receipt = execute([checker, measurement, expected, str(minimum_tcb)], report)
+    check(receipt == b"mindseed-turin-v1:verified\n", "missing Turin verification receipt")
     if platform_check is not None:
         platform_check(report)
     for device in parse_result(gpu_json, "evidences"):

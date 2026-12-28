@@ -52,12 +52,46 @@ def configure():
     # This service never runs a separate init system or logs to the root disk.
     Path("/run/lock").mkdir(exist_ok=True)
     run("nvidia-smi", "-pm", "1")
-    devices = run("nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader").splitlines()
-    if len(devices) != 8 or len(set(devices)) != 8 or any("B300" not in d for d in devices):
-        raise ValueError("expected eight B300 devices")
 
 
-def train(conn, box, profile):
+def inventory():
+    rows = run("nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader").splitlines()
+    devices = set()
+    for row in rows:
+        name, _, uuid = row.partition(", ")
+        if not re.search(r"\bB300\b", name) or not re.fullmatch(
+                r"GPU-[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", uuid):
+            raise ValueError("expected B300 device and UUID")
+        devices.add("GPU-" + uuid[4:].lower())
+    if len(rows) != 8 or len(devices) != 8:
+        raise ValueError("expected eight distinct B300 devices")
+    return devices
+
+
+def check_fabric(devices):
+    # R595 reports encryption per GPU, not per link. Check each device and
+    # require the complete 18-link HGX B300 topology, not just the mode label.
+    evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"), ready=True)
+    if inventory() != devices:
+        raise ValueError("GPU inventory changed")
+    for uuid in sorted(devices):
+        info = run("nvidia-smi", "nvlink", "--info", "-i", uuid)
+        encryption = [line.strip() for line in info.splitlines() if "NVLink Encryption" in line]
+        if encryption != ["NVLink Encryption: enabled"]:
+            raise ValueError("missing NVLink encryption")
+        status = run("nvidia-smi", "nvlink", "--status", "-i", uuid)
+        links = [line.strip() for line in status.splitlines() if line.strip().startswith("Link ")]
+        active = set()
+        for line in links:
+            match = re.fullmatch(r"Link +(\d+): +([0-9]+(?:\.[0-9]+)?) GB/s", line)
+            if not match or float(match[2]) <= 0:
+                raise ValueError("inactive NVLink")
+            active.add(int(match[1]))
+        if len(links) != 18 or active != set(range(18)):
+            raise ValueError("incomplete NVLink topology")
+
+
+def train(conn, box, profile, devices):
     out = Path("/dev/shm/mindseed-return")
     out.mkdir(mode=0o700)
     try:
@@ -73,6 +107,7 @@ def train(conn, box, profile):
         receipt["sha256"] = pack.digest(model)
         payload = pack.canonical(receipt) + b"\n" + model
         session.result(payload, profile, mix.MS50_ROOT)
+        check_fabric(devices)
         session.send(conn, box.encrypt(payload))
         if session.receive(conn, 32) != bytes.fromhex(receipt["sha256"]):
             raise ValueError("missing delivery acknowledgement")
@@ -84,17 +119,21 @@ def serve(conn, leaf, folder):
     recipient = session.receive(conn, 32)
     challenge = evidence.nonce(recipient.hex(), pack.digest(leaf))
     reports = folder / "proof"
+    devices = inventory()
     evidence.collect(reports, challenge)
     session.send(conn, evidence.read(reports / "snp.bin", evidence.REPORT_SIZE))
     session.send(conn, evidence.read(reports / "gpu.json", evidence.LIMIT))
     if session.receive(conn, 32) != bytes.fromhex(challenge):
         raise ValueError("no appraisal")
-    run("nvidia-smi", "conf-compute", "-srs", "1")
+    evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"))
+    if inventory() != devices:
+        raise ValueError("GPU inventory changed during appraisal")
     try:
-        evidence.check_mode(run("nvidia-smi", "conf-compute", "-q"), ready=True)
+        run("nvidia-smi", "conf-compute", "-srs", "1")
         box = SealedBox(PublicKey(recipient))
         for profile in session.PROFILES:
-            train(conn, box, profile)
+            check_fabric(devices)
+            train(conn, box, profile, devices)
     finally:
         run("nvidia-smi", "conf-compute", "-srs", "0")
 

@@ -11,14 +11,14 @@ import verda_evidence as ve
 
 SESSION = ve.nonce("a1" * 32, "b2" * 32)
 MODE = """CC State : ON
-Multi-GPU Mode : None
+Multi-GPU Mode : NVLE
 CPU CC Capabilities : AMD SEV-SNP
 CC GPUs Ready State : Not Ready"""
 
 
 def test_mode_and_binding():
     ve.check_mode(MODE)
-    for bad in (MODE.replace("None", "PPCIE"), MODE.replace("ON", "OFF"),
+    for bad in (MODE.replace("NVLE", "PPCIE"), MODE.replace("NVLE", "None"), MODE.replace("ON", "OFF"),
                 MODE.replace("Not Ready", "Ready"), MODE + "\nCC State : ON"):
         with pytest.raises(ValueError):
             ve.check_mode(bad)
@@ -87,19 +87,20 @@ def test_cpu_first_and_exact_bytes(monkeypatch, tmp_path):
 
     def reject(cmd, data):
         assert data == report and cmd[0] == pins["checker"]
-        assert "-report_data=" + ve.report_data(SESSION, gpu).hex() in cmd
-        assert "-measurement=" + pins["measurement"] in cmd
-        assert {"-check_crl=true", "-minimum_tcb=42", "-minimum_launch_tcb=42"} <= set(cmd)
+        assert cmd[1:] == [pins["measurement"], ve.report_data(SESSION, gpu).hex(), "42"]
         raise ValueError("CPU failed")
 
     monkeypatch.setattr(ve, "execute", reject)
     with pytest.raises(ValueError, match="CPU failed"):
         ve.verify(tmp_path, SESSION, **pins)
+    monkeypatch.setattr(ve, "execute", lambda *args: b"")
+    with pytest.raises(ValueError, match="missing Turin verification"):
+        ve.verify(tmp_path, SESSION, **pins)
 
     def accept(cmd, data=None):
         if data is not None:
             source.write_bytes(b"changed")
-            return b""
+            return b"mindseed-turin-v1:verified\n"
         assert cmd[:2] == ["nvattest", "attest"]
         assert cmd[cmd.index("--nonce")+1] == SESSION
         assert cmd[cmd.index("--gpu-evidence-file")+1].read_bytes() == gpu
