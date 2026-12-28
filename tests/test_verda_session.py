@@ -81,6 +81,30 @@ def test_order_start(monkeypatch):
             client.order_start(epoch)
 
 
+def test_worker_readiness_allows_slow_connect_but_respects_deadline(monkeypatch):
+    pytest.importorskip("nacl")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import client
+
+    elapsed, attempts = [], []
+    ready = SimpleNamespace(settimeout=lambda _: None)
+
+    def connect(address, timeout):
+        attempts.append(timeout)
+        elapsed.append(min(4, timeout))
+        if timeout < 4:
+            raise TimeoutError
+        return ready
+
+    monkeypatch.setattr(client, "socket", SimpleNamespace(create_connection=connect))
+    monkeypatch.setattr(client, "time", SimpleNamespace(monotonic=lambda: sum(elapsed), sleep=elapsed.append))
+    assert client.connect_worker("192.0.2.1", 230) is ready
+    with pytest.raises(TimeoutError, match="timeout=1"):
+        client.connect_worker("192.0.2.1", 1.5)
+    assert attempts == [10, 1.5]
+    assert sum(elapsed) == 5.5
+
+
 def test_wait_for_listener_only(monkeypatch):
     pytest.importorskip("nacl")
     monkeypatch.syspath_prepend(str(ROOT / "verda"))
@@ -194,7 +218,7 @@ def test_guest_creates_nodes_without_udev(monkeypatch, tmp_path):
                                       "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
                                       "delivery", "wrong-model", "interrupted", "network",
-                                      "not-preloaded", "stale-kernel", "kernel-missing", "readback"])
+                                      "not-preloaded", "stale-kernel", "kernel-missing", "readback", "proof-only"])
 def test_single_session(monkeypatch, tmp_path, failure):
     pytest.importorskip("nacl")
     pytest.importorskip("aiohttp")
@@ -343,6 +367,11 @@ def test_single_session(monkeypatch, tmp_path, failure):
                 with pytest.raises(ValueError, match=f"^unattested worker stopped at boot:{name}$"):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(),
                                           verify=lambda *_: pytest.fail("unexpected appraisal"))
+            elif failure == "proof-only":
+                checked = []
+                client.receive_models(peer, output=None, started=time.monotonic(),
+                                      verify=lambda *args: checked.append(verify(*args)), verify_only=True)
+                assert len(checked) == 1
             elif failure == "appraisal":
                 with pytest.raises(ValueError, match="untrusted"):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
@@ -379,10 +408,13 @@ def test_single_session(monkeypatch, tmp_path, failure):
             with pytest.raises(OSError, match="sensitive diagnostic"):
                 pending.result()
             assert not changes and not jobs and not result_dir.exists()
-        elif failure in ("appraisal", "readback", "stale-kernel"):
+        elif failure in ("appraisal", "proof-only", "readback", "stale-kernel"):
             with pytest.raises((EOFError, OSError)):
                 pending.result()
-            assert changes == ([] if failure == "appraisal" else ["1", "0"])
+            if failure in ("appraisal", "proof-only"):
+                assert not changes and not jobs
+            else:
+                assert changes == ["1", "0"]
             assert not result_dir.exists() or not list(result_dir.iterdir())
         else:
             with pytest.raises((ValueError, EOFError),

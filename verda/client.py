@@ -150,8 +150,10 @@ def connect_worker(address, wait):
             raise TimeoutError(f"worker TCP connection failed within {wait}s "
                                f"before attestation ({counts}; last={last})")
         try:
+            # A readiness budget must not shorten a normal connect to two
+            # seconds: allow the kernel to retransmit on the same socket.
             raw = socket.create_connection((str(address), 8443),
-                                           timeout=min(2, remaining) if wait else 10)
+                                           timeout=min(10, remaining) if wait else 10)
         except OSError as exc:
             if not wait or (not isinstance(exc, TimeoutError) and exc.errno not in
                             (errno.ECONNREFUSED, errno.EHOSTUNREACH, errno.ENETUNREACH)):
@@ -178,7 +180,7 @@ class TimedReturn:
         return data
 
 
-def receive_models(conn, *, output, verify, started, ordered=None):
+def receive_models(conn, *, output, verify, started, ordered=None, verify_only=False):
     connected = time.monotonic()
     key = PrivateKey.generate()
     recipient = bytes(key.public_key)
@@ -194,6 +196,13 @@ def receive_models(conn, *, output, verify, started, ordered=None):
         collected = time.monotonic()
         verify(folder, challenge)
     verified = time.monotonic()
+    if verify_only:
+        # The challenge ACK authorizes GPU activation. Close without sending it.
+        print(json.dumps({"evidence_verified": True, "training_authorized": False,
+                          "connect_seconds": connected - started,
+                          "collect_seconds": collected - connected,
+                          "verify_seconds": verified - collected}), flush=True)
+        return
     session.send(conn, bytes.fromhex(challenge))
     profile = session.PROFILE
     response = TimedReturn(conn)
@@ -254,7 +263,10 @@ def main():
     job.add_argument("--measurement", required=True)
     job.add_argument("--checker", type=Path, required=True)
     job.add_argument("--nv-image", help="local Linux NVIDIA verifier image ID on a Mac")
-    job.add_argument("--output", type=Path, required=True)
+    target = job.add_mutually_exclusive_group(required=True)
+    target.add_argument("--output", type=Path)
+    target.add_argument("--verify-only", action="store_true",
+                        help="verify hardware evidence, then disconnect before GPU activation")
     args = p.parse_args()
     if args.action == "keypair":
         keypair(args.operator_dir)
@@ -270,7 +282,8 @@ def main():
                           "client_expires": leaf.not_valid_after_utc.isoformat()}))
         return
     ordered = order_start(args.order_epoch)
-    args.output.mkdir(mode=0o700, parents=True)
+    if args.output is not None:
+        args.output.mkdir(mode=0o700, parents=True)
 
     def verify(folder, challenge):
         appraise(folder, challenge, args)
@@ -278,8 +291,12 @@ def main():
     started = time.monotonic()
     with (connect_worker(args.address, args.wait_ready) as raw,
           ctx.wrap_socket(raw) as conn):
+        if args.verify_only:
+            print(f"operator TLS established after {time.monotonic() - started:.3f}s; "
+                  "evidence pending", file=sys.stderr, flush=True)
         conn.settimeout(480)
-        receive_models(conn, output=args.output, verify=verify, started=started, ordered=ordered)
+        receive_models(conn, output=args.output, verify=verify, started=started, ordered=ordered,
+                       verify_only=args.verify_only)
 
 
 if __name__ == "__main__":

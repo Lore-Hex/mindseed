@@ -264,9 +264,16 @@ ORDER_EPOCH=$("$PY" -I -c 'import time; print(time.time())')
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```
 
+For a single-use diagnostic boot, replace `--output DIR` with
+`--verify-only`. It checks the same fresh session-bound CPU and GPU
+evidence and closes before the authorization message. A successful receipt
+is **not** a check of subsequent fabric activation, training or delivery.
+The guest exits on disconnect. Delete the VM even if verification fails.
+
 `--wait-ready` retries transient TCP connection failures to the assigned
-worker only, for at most the specified number of seconds (default: one
-attempt). Never restart the clock when the listener becomes ready. A failed
+worker on port 8443. Each connect gets up to ten seconds, bounded by the
+remaining deadline. The default is a single attempt. A TCP timeout is not a
+rejected hardware report. Never restart the clock on readiness. A failed
 TLS handshake, appraisal, job or download ends the attempt. The Turin
 checker fetches the AMD VCEK and revocation list concurrently; both must
 pass verification before the GPU evidence can authorize a job.
