@@ -2,9 +2,9 @@
 """Operator-only client. Compute references on a trusted host, never from the rental."""
 import argparse
 import datetime as dt
-import hashlib
 import ipaddress
 import json
+import math
 import os
 import re
 import socket
@@ -22,6 +22,7 @@ from nacl.public import PrivateKey, SealedBox
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("src", "scripts", "verda")]
+import image
 import session
 import verda_evidence as evidence
 
@@ -67,11 +68,7 @@ def keypair(folder):
 def measure(boot, firmware):
     if pack.digest(pack.limited(firmware, 4194304)) != OVMF:
         raise ValueError("wrong Verda firmware")
-    pins = json.loads(pack.limited(boot / "hashes.json", 4096))
-    for name in ("vmlinuz", "initrd.img", "mindseed.raw"):
-        with (boot / name).open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != pins[name]:
-                raise ValueError("local artifact mismatch")
+    image.verify_disk(boot)
     result = subprocess.check_output([
         "uvx", "--offline", "--from", "sev-snp-measure==0.0.13", "sev-snp-measure",
         "--mode", "snp", "--vcpus", "240", "--vcpu-family", "26",
@@ -83,7 +80,16 @@ def measure(boot, firmware):
     return result
 
 
-def receive_models(conn, *, output, verify, started):
+def order_start(epoch):
+    if epoch is None:
+        return None
+    now = time.time()
+    if not math.isfinite(epoch) or not 0 < epoch <= now:
+        raise ValueError("expected the original order time in Unix seconds")
+    return time.monotonic() - (now - epoch)
+
+
+def receive_models(conn, *, output, verify, started, ordered=None):
     key = PrivateKey.generate()
     recipient = bytes(key.public_key)
     challenge = evidence.nonce(recipient.hex(), pack.digest(conn.getpeercert(binary_form=True)))
@@ -98,10 +104,22 @@ def receive_models(conn, *, output, verify, started):
     profile = session.PROFILE
     data = SealedBox(key).decrypt(session.receive(conn, session.MAX_MODEL + 65536))
     info, model = session.result(data, profile, mix.MS50_ROOT)
-    pack.atomic(output / (profile + ".gguf"), model)
+    if info.get("rank_cache") is not True:
+        raise ValueError("missing preloaded partition receipt")
+    cached = output / (profile + ".gguf")
+    pack.atomic(cached, model)
+    if image.sha256(cached) != info["sha256"]:
+        cached.unlink(missing_ok=True)
+        raise ValueError("cached model digest mismatch")
     now = time.monotonic()
     info.update(connect_to_verified_seconds=verified-started, job_to_cache_seconds=now-verified,
                 connect_to_cache_seconds=now-started)
+    # Only the operator can measure provisioning. A guest cannot report a cold start.
+    for key in ("order_to_connect_seconds", "order_to_cache_seconds", "under_five_minutes"):
+        info.pop(key, None)
+    if ordered is not None:
+        info.update(order_to_connect_seconds=started-ordered, order_to_cache_seconds=now-ordered,
+                    under_five_minutes=now-ordered < 300)
     pack.atomic(output / (profile + ".json"), pack.canonical(info))
     session.send(conn, bytes.fromhex(info["sha256"]))
     print(json.dumps(info), flush=True)
@@ -111,11 +129,15 @@ def main():
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     actions = p.add_subparsers(dest="action", required=True)
-    actions.add_parser("keypair")
+    keys = actions.add_parser("keypair")
     compute = actions.add_parser("measure")
     compute.add_argument("boot", type=Path)
     compute.add_argument("firmware", type=Path)
     job = actions.add_parser("receive")
+    for command in (keys, job):
+        command.add_argument("--operator-dir", type=Path, default=OPERATOR)
+    job.add_argument("--order-epoch", type=float,
+                     help="Unix seconds recorded immediately before ordering the rental")
     job.add_argument("address", type=ipaddress.IPv4Address)
     job.add_argument("--measurement", required=True)
     job.add_argument("--checker", type=Path, required=True)
@@ -123,11 +145,12 @@ def main():
     job.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     if args.action == "keypair":
-        keypair(OPERATOR)
+        keypair(args.operator_dir)
         return
     if args.action == "measure":
         print(measure(args.boot, args.firmware))
         return
+    ordered = order_start(args.order_epoch)
     args.output.mkdir(mode=0o700, parents=True)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_3
@@ -135,7 +158,7 @@ def main():
     # reach this connection before the AMD report authenticates the server leaf.
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
-    ctx.load_cert_chain(OPERATOR / "client.crt", OPERATOR / "client.key")
+    ctx.load_cert_chain(args.operator_dir / "client.crt", args.operator_dir / "client.key")
 
     def verify(folder, challenge):
         appraise(folder, challenge, args)
@@ -144,7 +167,7 @@ def main():
     with (socket.create_connection((str(args.address), 8443), timeout=10) as raw,
           ctx.wrap_socket(raw) as conn):
         conn.settimeout(480)
-        receive_models(conn, output=args.output, verify=verify, started=started)
+        receive_models(conn, output=args.output, verify=verify, started=started, ordered=ordered)
 
 
 if __name__ == "__main__":

@@ -64,11 +64,30 @@ all build layers off public registries, out of Git and off the USB drive.
 docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target drivers --load -t mindseed-verda:drivers .
 .venv/bin/python -I -B verda/boot_test.py
 docker buildx build --platform=linux/amd64 -f verda/Dockerfile --target boot --output=type=local,dest=.local/verda-boot .
+.venv/bin/python -I -B verda/boot_test.py --preloaded .local/verda-boot .local/verda-operator/client.crt --boot-without-snp
 ```
 
-The emulator test boots the real early boot code and a small inert filesystem
+The builder partitions the Education shuffle into eight files **before**
+renting hardware. The measured guest contains those files instead of the
+three original token streams. Each worker hashes its own partition against
+the pinned list and the group checks the exact target count for every step.
+There is no download or fallback if a partition is damaged or absent.
+Rebuild older disks: the client requires a preloaded-run receipt.
+
+The first emulator test boots the real early boot code and a small inert filesystem
 on an isolated virtual machine. Its second boot must reject a changed disk
-before it runs the payload. This does not test SNP, GPU hardware or networking.
+before it runs the payload. The final command reads back the real disk,
+checks the measured root, worker, public operator certificate, kernel and
+all 1B targets. It needs about 2 GB of temporary disk. The optional
+`--boot-without-snp` uses 9 GiB of RAM to boot the full image with no network.
+The worker must reach device setup, reject the missing SEV device and power
+off. Neither emulator test proves SNP, GPU hardware or network performance.
+
+To keep keys outside the build context, use `keypair --operator-dir DIR`,
+copy **only** `DIR/client.crt` to `.local/verda-operator/client.crt` in
+the clean build tree, and use `receive --operator-dir DIR`. The client
+certificate is valid for two days. Generate a fresh pair and rebuild the
+disk if it expires before the provider can offer an eligible placement.
 
 The private Cloud Build recipe instead rebuilds the token streams from the
 three existing text caches using `rebuild_mix.py`. The mix root, tokenizer,
@@ -137,8 +156,11 @@ Other platforms require a separate policy review.
 uvx --from sev-snp-measure==0.0.13 sev-snp-measure --help
 PY=.venv/bin/python
 PIN=$("$PY" -I -B verda/client.py measure .local/verda-boot "$OVMF")
+# On this same operator machine immediately before submitting the actual order:
+ORDER_EPOCH=$("$PY" -I -c 'import time; print(time.time())')
+# After provisioning, use the original timestamp, not the time the VM became ready.
 "$PY" -I -B verda/client.py receive "$IP" --measurement "$PIN" \
-  --checker "$CHECK" \
+  --checker "$CHECK" --order-epoch "$ORDER_EPOCH" \
   --nv-image "$LOCAL_VERIFIER_ID" --output "$HOME/.mindseed/cache/$RUN_ID"
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```
@@ -157,8 +179,24 @@ The local GGUF is plaintext in a private directory. The greedy probes
 never execute generated code. Prefix hits on these 12 public examples do
 not measure general reasoning or guarantee novel answers.
 
-Record the original provider launch time and the terminal deletion event
-separately. Client timers start at connection, not rental.
+The five-minute target is **order to locally verified GGUF**, including
+provisioning, boot, attestation, training, export, transfer and local readback.
+Only an operator-supplied order timestamp produces `order_to_cache_seconds`
+and `under_five_minutes`. The guest cannot supply these fields. Without a
+timestamp, `connect_to_cache_seconds` is a staged result only. Local inference
+and billing through terminal deletion are measured separately.
+
+Preloading the inputs in the disk does not stage that disk at the provider.
+[Installing a custom OS](https://docs.verda.com/confidential-computing/booting-a-custom-os/)
+after ordering requires transfer and two stop/start cycles. Include all of
+that time if used. For a fast cold launch, the [Verda instances API](https://api.datacrunch.io/v1/docs)
+accepts a detached **OS** volume ID in the `image` field. An extra data
+volume in `existing_volumes` is not bootable this way. Confirm the exact
+pre-staged disk can launch in the qualified location on the requested
+confidential Spot SKU. The disk ID is not evidence: still verify the live
+launch against the local pin. Do not add a startup script or SSH service.
+
+Record the terminal deletion event separately.
 A [shutdown is still billable](https://docs.verda.com/instances/shutdown-and-delete/);
 the operator must delete the rental and verify disk cleanup on every exit.
 

@@ -223,7 +223,9 @@ Every worker reads about 250 MB instead of 2 GB. The original loader's
 seed-42 outputs pin both the token IDs and valid-target counts, in worker
 order. Every worker hashes its own complete file in private memory even on
 a short run. A wrong recipe, swapped file or edited checksum list stops the
-job. The private-return worker does not accept this option.
+job. The [measured Verda worker](verda.md#prepare-a-private-boot-image)
+always uses the pinned Education partitions. It rejects the public
+`--rank-cache` switch, alternate recipes and shortened runs.
 
 Measured locally on an M4 Max, one full pass over all eight workers in
 sequence, including verification. Omit `--compare` to skip the old path.
@@ -232,6 +234,12 @@ sequence, including verification. Omit `--compare` to skip the old path.
 | --- | ---: | ---: | ---: |
 | Education | 9.70 s | 15.84 s | 1.25 s |
 | Classroom | 7.73 s | 13.42 s | 1.27 s |
+
+In a separate local Education comparison with eight concurrent Python
+processes, wall time fell from 5.56 s to 0.59 s. Both timings include
+interpreter startup and a final digest of each worker's counts and token
+IDs. All eight digests matched between loaders and each pass summed to
+1,000,000,000 valid targets. This was one comparison, not a cold-disk test.
 
 These are CPU staging measurements, **not** eight concurrent GPU timings.
 They exclude VM provisioning and transfer. The cache reduces repeated reads

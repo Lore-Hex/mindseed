@@ -137,6 +137,9 @@ def test_ms50_kernel_comparison_is_benchmark_only(monkeypatch):
     inputs = ["mix", "kernels"]
     default = gpu.parse_args([*inputs, "--private-return"])
     assert default.steps == 7630 and not (default.vector_loss or default.timings or default.overlap_grad)
+    for invalid in (["--steps", "7629"], ["--profile", "ms-100m"], ["--classroom"]):
+        with pytest.raises(SystemExit):
+            gpu.parse_args([*inputs, "--private-return", *invalid])
     trial = gpu.parse_args([*inputs, "--steps", "40", "--timings", "--vector-loss", "--overlap-grad"])
     assert trial.vector_loss and trial.timings and trial.overlap_grad and trial.profile == "ms-50m"
     for mode in ("--timings", "--vector-loss", "--overlap-grad"):

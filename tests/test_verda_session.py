@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run a real mTLS session and sealed returns; substitute only hardware and training."""
+import json
 import socket
 import ssl
 import time
@@ -66,10 +67,24 @@ def test_ineligible_turin_report_never_starts_appraisal(monkeypatch, tmp_path):
         assert reason in str(exc.value)
 
 
+def test_order_start(monkeypatch):
+    pytest.importorskip("nacl")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import client
+
+    monkeypatch.setattr(client, "time", SimpleNamespace(time=lambda: 1000, monotonic=lambda: 500))
+    assert client.order_start(None) is None
+    assert client.order_start(910) == 410
+    for epoch in (0, -1, 1001, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="order time"):
+            client.order_start(epoch)
+
+
 @pytest.mark.parametrize("failure", [None, "appraisal", "mode", "inventory", "disabled",
                                       "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
-                                      "delivery", "wrong-model", "interrupted", "network"])
+                                      "delivery", "wrong-model", "interrupted", "network",
+                                      "not-preloaded", "readback"])
 def test_single_session(monkeypatch, tmp_path, failure):
     pytest.importorskip("nacl")
     pytest.importorskip("aiohttp")
@@ -113,7 +128,8 @@ def test_single_session(monkeypatch, tmp_path, failure):
         (guest.RETURN_DIR / (profile + ".gguf")).write_bytes(model)
         info = {"profile": "ms-100m" if failure == "wrong-model" else profile,
                 "q8_bytes": len(model), "root": mix.MS50_ROOT, "parameters": 49_297_408,
-                "targets": 1_000_000_000}
+                "targets": 1_000_000_000, "rank_cache": failure != "not-preloaded",
+                "under_five_minutes": True}
         return SimpleNamespace(stdout=pack.canonical(info))
 
     def nvlink(index, uid, option):
@@ -199,9 +215,18 @@ def test_single_session(monkeypatch, tmp_path, failure):
         pending = pool.submit(serve)
         with context.wrap_socket(b) as peer:
             if not failure:
-                client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
+                start = time.monotonic()
+                client.receive_models(peer, output=result_dir, started=start, verify=verify,
+                                      ordered=start-300)
             elif failure == "appraisal":
                 with pytest.raises(ValueError, match="untrusted"):
+                    client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
+            elif failure in ("readback", "not-preloaded"):
+                error = "missing preloaded"
+                if failure == "readback":
+                    monkeypatch.setattr(client.image, "sha256", lambda _: "incorrect")
+                    error = "cached model digest mismatch"
+                with pytest.raises(ValueError, match=error):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
             else:
                 with pytest.raises((EOFError, OSError)):
@@ -212,12 +237,17 @@ def test_single_session(monkeypatch, tmp_path, failure):
             assert jobs == ["ms-50m"]
             assert queried == ["--info", "--status"] * 3
             assert (result_dir / "ms-50m.gguf").read_bytes() == model
-            assert (result_dir / "ms-50m.json").is_file()
+            receipt = json.loads((result_dir / "ms-50m.json").read_bytes())
+            assert receipt["order_to_connect_seconds"] == 300
+            assert receipt["order_to_cache_seconds"] == pytest.approx(
+                receipt["connect_to_cache_seconds"] + 300)
+            assert receipt["under_five_minutes"] is False
             assert not (result_dir / "ms-100m.gguf").exists()
-        elif failure == "appraisal":
+        elif failure in ("appraisal", "readback", "not-preloaded"):
             with pytest.raises((EOFError, OSError)):
                 pending.result()
-            assert not changes and not result_dir.exists()
+            assert changes == ([] if failure == "appraisal" else ["1", "0"])
+            assert not result_dir.exists() or not list(result_dir.iterdir())
         else:
             with pytest.raises((ValueError, EOFError),
                                match="Multi-GPU Mode|B300|NVLink|Ready State|receipt|interrupted|network"):
