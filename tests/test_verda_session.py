@@ -415,6 +415,26 @@ def test_evaluation_prefixes(monkeypatch):
     assert not evaluate.score("items[0] + 1", evaluate.PROBES[-1][2])["prefix_hit"]
 
 
+def test_disk_hashes_cover_exact_partition_across_chunks(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import image
+
+    monkeypatch.setattr(image, "MIB", 16)
+    prefix = bytes(389 * 16)
+    payload = bytes(range(9 * 16))
+    trailer = b"z" * (3 * 16)
+    path = tmp_path / "mindseed.raw"
+    for blob in (prefix + payload + trailer,
+                 b"x" + prefix[1:] + payload + trailer,
+                 prefix + payload + trailer[:-1] + b"x"):
+        path.write_bytes(blob)
+        assert image.disk_digests(path) == (pack.digest(blob), pack.digest(payload))
+    for blob in (prefix + trailer, prefix + payload + trailer[:-1]):
+        path.write_bytes(blob)
+        with pytest.raises(ValueError, match="disk size"):
+            image.disk_digests(path)
+
+
 def test_boot_receipt_binds_partition_and_init(monkeypatch, tmp_path):
     import gzip
 

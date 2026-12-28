@@ -94,6 +94,30 @@ beside the supplied certificate. Nothing mounts the key in the guest. The
 worker must configure networking, authenticate the operator, report `boot:sev`
 and power off without SEV hardware. This does not qualify a host.
 
+### Boot and input staging measurements
+
+These are local measurements, **not** a timed confidential training run:
+
+* The operator hashes the disk and its root partition from one read of each
+  byte. On a 5,369,757,696-byte image on the Mac, median verification time
+  went from 4.09 to 2.44 seconds (three runs each, alternating order).
+  This happens before ordering the rental.
+* The measured initramfs uses up to four readers for disjoint ranges of
+  the root partition. With four emulated x86 CPUs, copying a 518 MiB test
+  root to RAM averaged 2.43 seconds versus 4.05 seconds with a single
+  reader (two passes each in opposite order, guest caches dropped).
+  This times the copy only. The complete private copy is still verified
+  before mounting. Real Verda storage and confidential VM overhead can differ.
+* Neon's compact input staging keeps one int16 stream per rank and only
+  stores padding masks for partial batches. The model and loss still receive
+  int64 inputs and labels. All 61,040 rank-batches matched the original
+  inputs and masked labels on CPU for the full Education mix. Input and
+  mask storage across eight ranks fell from 17.01 to 2.00 GB, excluding
+  unchanged graph buffers. On the Mac, preparing and copying all 7,630
+  batches of rank 7 took 54 ms versus 224 ms (median of three runs each,
+  two PyTorch CPU threads). This excludes loading, device transfer and
+  training. Recheck throughput on hardware before claiming a GPU speedup.
+
 ### Boot diagnostics
 
 The v6 image starts the operator-only listener before loading SEV and GPU

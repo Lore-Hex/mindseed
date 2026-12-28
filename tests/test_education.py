@@ -114,6 +114,35 @@ def test_rank_cache_preserves_masks_and_rejects_changes(tmp_path, monkeypatch):
             gpu.parse_args(flags + extra)
 
 
+@pytest.mark.parametrize("padded", [False, True])
+def test_compact_device_batches_match_dense_targets(monkeypatch, padded):
+    np = pytest.importorskip("numpy")
+    torch = pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    ids = np.arange(3 * 2 * 5, dtype=np.int16).reshape(3, 2, 5)
+    ids[1, 0, 1] = gpu.VOCAB - 1
+    valid = np.full((3, 2), 4, dtype=np.int32)
+    if padded:
+        valid[0, 1], valid[2, 0], valid[2, 1] = 1, 3, 0
+    dense = torch.from_numpy(ids).long()
+    expected = dense[:, :, 1:].contiguous()
+    expected.masked_fill_(torch.arange(4) >= torch.from_numpy(valid)[:, :, None], -100)
+    batches = gpu.DeviceBatches(ids, valid, "cpu")
+    assert batches.data.dtype == torch.int16
+    assert set(batches.padding) == ({0, 2} if padded else set())
+    x = torch.empty((2, 4), dtype=torch.long)
+    y = torch.empty_like(x)
+    for index in (0, 2, 1, 2):
+        batches.copy(index, x, y)
+        assert torch.equal(x, dense[index, :, :-1])
+        assert torch.equal(y, expected[index])
+        y.fill_(-100)  # Replay checks modify labels in place, never the cached input.
+    with pytest.raises(IndexError):
+        batches.copy(-1, x, y)
+
+
 def test_precompiled_kernel_rejects_substitution(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import bench_8gpu as gpu

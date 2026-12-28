@@ -256,6 +256,32 @@ def synthetic_batches(rank, steps):
             np.full((steps, ROWS), LENGTH, dtype=np.int32))
 
 
+class DeviceBatches:
+    """Keep one compact token stream; widen into the fixed CUDA graph buffers."""
+
+    def __init__(self, ids, valid, device):
+        import torch
+
+        self.data = torch.from_numpy(ids).to(device)
+        length = ids.shape[-1] - 1
+        # Find partial batches on the CPU, without synchronizing in the loop.
+        partial, = (valid < length).any(axis=1).nonzero()
+        self.padding = {}
+        if len(partial):
+            limits = torch.from_numpy(valid[partial]).to(device)
+            masks = torch.arange(length, device=device) >= limits[:, :, None]
+            self.padding = dict(zip(partial.tolist(), masks.unbind(), strict=True))
+
+    def copy(self, index, x, y):
+        if index < 0:
+            raise IndexError("padding masks require a nonnegative batch index")
+        batch = self.data[index]
+        x.copy_(batch[:, :-1])
+        y.copy_(batch[:, 1:])
+        if (mask := self.padding.get(index)) is not None:
+            y.masked_fill_(mask, -100)
+
+
 def benchmark(args, rank, started):
     import sentencepiece as spm
     import torch
@@ -287,10 +313,8 @@ def benchmark(args, rank, started):
     expected = [min(GLOBAL_BATCH, BUDGET - i * GLOBAL_BATCH) for i in range(args.steps)]
     if counts.tolist() != expected:
         raise ValueError("incorrect distributed sample counts")
-    data = torch.from_numpy(ids).cuda().long()
-    targets = data[:, :, 1:].contiguous()
-    padding = torch.arange(LENGTH, device="cuda") >= torch.from_numpy(valid).cuda()[:, :, None]
-    targets.masked_fill_(padding, -100)
+    batches = DeviceBatches(ids, valid, "cuda")
+    del ids, valid
     torch.manual_seed(42)
     dims = local.PROFILES[args.profile]
     model = train.Decoder(dims, VOCAB).cuda()
@@ -326,8 +350,7 @@ def benchmark(args, rank, started):
     if args.pack_projections:
         # Same individual weights, different BF16 accumulation order in dX.
         # Compare the whole gradient before capturing a graph or taking a step.
-        x.copy_(data[0, :, :-1])
-        y.copy_(targets[0])
+        batches.copy(0, x, y)
         reference_loss = backward().detach()
         reference_grad = flat.clone()
         for layer in model.blk:
@@ -375,13 +398,12 @@ def benchmark(args, rank, started):
     if split or args.fused_qk:
         # Different inputs catch stale graph buffers. Check the masked tail
         # on full runs too. No optimizer or scheduler updates in this gate.
-        for batch in (0, -1):
-            x.copy_(data[batch, :, :-1])
-            y.copy_(targets[batch])
+        for batch, tail in ((0, False), (args.steps - 1, True)):
+            batches.copy(batch, x, y)
             if args.fused_qk:
                 # A timing prefix normally has no masked tail. Exercise one
                 # in the scratch labels without touching the training inputs.
-                if batch == -1:
+                if tail:
                     y[-1, LENGTH // 2:] = -100
                 for layer in model.blk:
                     layer.fused_qk = None
@@ -410,8 +432,7 @@ def benchmark(args, rank, started):
         sample = events[i - 8] if 8 <= i < 8 + len(events) else None
         if sample:
             sample[0].record()
-        x.copy_(data[i, :, :-1])
-        y.copy_(targets[i])
+        batches.copy(i, x, y)
         replay(sample)
         if sample:
             sample[2].record()

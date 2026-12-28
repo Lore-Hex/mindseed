@@ -3,8 +3,10 @@
 import gzip
 import hashlib
 import json
+import os
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 MIB = 1024**2
@@ -19,28 +21,44 @@ def sha256(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def disk_digests(disk):
+    """Hash the disk and the embedded SquashFS from the same immutable chunks."""
+    whole, root = hashlib.sha256(), hashlib.sha256()
+    with disk.open("rb") as f, ThreadPoolExecutor(max_workers=1) as worker:
+        size = os.fstat(f.fileno()).st_size - 392 * MIB
+        if size % MIB or not 0 < size < 19 * 1024 * MIB:
+            raise ValueError("unexpected disk size")
+        for length, payload in ((389 * MIB, False), (size, True), (3 * MIB, False)):
+            while length:
+                count = min(4 * MIB, length)
+                data = f.read(count)
+                if len(data) != count:
+                    raise ValueError("truncated disk")
+                # hashlib releases the GIL for large updates. Keep at most
+                # one outstanding update so a slow digest can't buffer the disk.
+                pending = worker.submit(root.update, data) if payload else None
+                whole.update(data)
+                if pending is not None:
+                    pending.result()
+                length -= count
+        if f.read(1):
+            raise ValueError("disk grew during verification")
+    return whole.hexdigest(), root.hexdigest()
+
+
 def verify_disk(out):
     """Read back the packaged root, not just the loose inputs to sgdisk."""
     pins = json.loads((out / "hashes.json").read_bytes())
-    for name in ("vmlinuz", "initrd.img", "mindseed.raw"):
+    for name in ("vmlinuz", "initrd.img"):
         if sha256(out / name) != pins[name]:
             raise ValueError(f"incorrect SHA-256 for {name}")
-    disk = out / "mindseed.raw"
-    size = disk.stat().st_size - 392 * MIB
-    if size % MIB or not 0 < size < 19 * 1024 * MIB:
-        raise ValueError("unexpected disk size")
-    with disk.open("rb") as f:
-        f.seek(389 * MIB)
-        root = hashlib.sha256()
-        for _ in range(size // MIB):
-            data = f.read(MIB)
-            if len(data) != MIB:
-                raise ValueError("truncated disk")
-            root.update(data)
-    if pins["root.sq"] != root.hexdigest():
+    whole, root = disk_digests(out / "mindseed.raw")
+    if whole != pins["mindseed.raw"]:
+        raise ValueError("incorrect SHA-256 for mindseed.raw")
+    if pins["root.sq"] != root:
         raise ValueError("root partition mismatch")
     with gzip.open(out / "initrd.img") as f:
-        if (root.hexdigest() + "  /ram/root.sq\n").encode() not in f.read(32*MIB):
+        if (root + "  /ram/root.sq\n").encode() not in f.read(32*MIB):
             raise ValueError("initramfs does not contain the expected root digest")
 
 

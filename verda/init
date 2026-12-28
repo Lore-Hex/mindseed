@@ -32,8 +32,20 @@ stage() {
 }
 stage copy-root
 # Never validate a disk extent and subsequently execute from that disk.
-# Copy the fixed-size partition prefix once to guest memory first.
-dd if=/dev/vda4 of=/ram/root.sq bs=1048576 count="$(cat /blocks)"
+# Queue up to four disjoint reads. Use the measured size, never the host's
+# partition length. Every writer must exit before hashing the entire RAM copy.
+blocks=$(cat /blocks)
+span=$(((blocks + 3) / 4))
+start=0
+readers=""
+while [ "$start" -lt "$blocks" ]; do
+    take=$((blocks - start))
+    if [ "$take" -gt "$span" ]; then take=$span; fi
+    dd if=/dev/vda4 of=/ram/root.sq bs=1048576 count="$take" skip="$start" seek="$start" conv=notrunc status=none &
+    readers="$readers $!"
+    start=$((start + take))
+done
+for pid in $readers; do wait "$pid"; done
 stage verify-root
 sha256sum -c /root.sha256
 stage mount-root
