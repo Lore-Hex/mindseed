@@ -140,10 +140,15 @@ def connect_worker(address, wait):
     if not 0 <= wait <= 300:
         raise ValueError("expected a readiness wait of 0 to 300 seconds")
     deadline = time.monotonic() + wait
+    failures = {}
+    last = "none"
     while True:
         remaining = deadline - time.monotonic()
         if wait and remaining <= 0:
-            raise TimeoutError("worker did not start listening in time")
+            # A TCP failure alone cannot tell us whether the guest finished booting.
+            counts = ", ".join(f"{key}={n}" for key, n in failures.items())
+            raise TimeoutError(f"worker TCP connection failed within {wait}s "
+                               f"before attestation ({counts}; last={last})")
         try:
             raw = socket.create_connection((str(address), 8443),
                                            timeout=min(2, remaining) if wait else 10)
@@ -151,6 +156,8 @@ def connect_worker(address, wait):
             if not wait or (not isinstance(exc, TimeoutError) and exc.errno not in
                             (errno.ECONNREFUSED, errno.EHOSTUNREACH, errno.ENETUNREACH)):
                 raise
+            last = "timeout" if isinstance(exc, TimeoutError) else errno.errorcode[exc.errno]
+            failures[last] = failures.get(last, 0) + 1
             time.sleep(min(0.5, max(0, deadline - time.monotonic())))
             continue
         raw.settimeout(10)

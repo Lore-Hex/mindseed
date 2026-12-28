@@ -90,7 +90,8 @@ def test_wait_for_listener_only(monkeypatch):
     monkeypatch.setattr(client, "time", SimpleNamespace(monotonic=lambda: sum(waits), sleep=waits.append))
     refused = ConnectionRefusedError(errno.ECONNREFUSED, "booting")
     ready = SimpleNamespace(settimeout=timeouts.append)
-    attempts = iter([refused, TimeoutError(), ready, refused, refused,
+    attempts = iter([refused, TimeoutError(), ready, refused, refused, TimeoutError(),
+                     OSError(errno.EHOSTUNREACH, "private address"),
                      PermissionError(errno.EACCES, "not allowed"), refused])
 
     def connect(address, timeout):
@@ -104,15 +105,18 @@ def test_wait_for_listener_only(monkeypatch):
     monkeypatch.setattr(client, "socket", SimpleNamespace(create_connection=connect))
     assert client.connect_worker("192.0.2.1", 10) is ready
     assert timeouts == [10] and waits == [0.5, 0.5]
-    with pytest.raises(TimeoutError, match="did not start"):
-        client.connect_worker("192.0.2.1", 1)
+    with pytest.raises(TimeoutError, match="before attestation") as failure:
+        client.connect_worker("192.0.2.1", 2)
+    assert "ECONNREFUSED=2, timeout=1, EHOSTUNREACH=1; last=EHOSTUNREACH" in str(failure.value)
+    assert "private address" not in str(failure.value)
+    assert "192.0.2.1" not in str(failure.value)
     with pytest.raises(PermissionError):
         client.connect_worker("192.0.2.1", 10)
     with pytest.raises(ConnectionRefusedError):
         client.connect_worker("192.0.2.1", 0)
     with pytest.raises(ValueError):
         client.connect_worker("192.0.2.1", 301)
-    assert sum(waits) == 2
+    assert sum(waits) == 3
 
 
 def test_inventory_diagnostics_do_not_expose_driver_output(monkeypatch, tmp_path):
