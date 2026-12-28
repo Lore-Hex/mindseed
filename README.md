@@ -11,9 +11,12 @@ on your computer and runs on its CPU with llama.cpp.
 
 ## The Bitter Lesson on a flash drive
 
-The goal is **unbannable AI**. If Mindseed disappeared tomorrow, you could
-still train from the text and Python on your drive and run the model offline
-on a computer you prepared today. No account, API key or model download required.
+The goal is **unbannable AI**. Our bet is that governments may be able to
+ban model weights, but they can't ban all text.
+
+If Mindseed disappeared tomorrow, you could still train from the text and
+Python on your drive and run the model offline on a computer you prepared
+today. No account, API key or model download required.
 
 Mindseed takes a cue from Rich Sutton's [The Bitter Lesson](https://bitterlesson.org/).
 Use a general learning algorithm that can put more computing power to work.
