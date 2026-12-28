@@ -369,6 +369,56 @@ including the final scores before quantization. The new kernel is opt-in
 and cannot be combined with `--private-return`. The measured worker
 does not load this kernel.
 
+### MS-50M on one billion targets
+
+Public Education mix, seed 42, eight B300s on one non-confidential Verda
+Spot node, 2026-12-28. The [training code](https://github.com/Lore-Hex/mindseed/commit/c872eaf0978a3f3a3588f2afed91551f6f4f72b6)
+checks the real first and last batches before a fused run. The relative
+error against the original decoder was at most 0.20% for the full gradient
+and 0.73% for any single Q/K normalization weight vector.
+
+**Training took 34.4% less time** with fused Q/K. Both runs started from
+scratch with identical initial validation losses, used the same 49,297,408
+parameters and 7,630 updates, and exported 52,615,968-byte Q8 models.
+Neither run used the vector loss or overlapped gradient reduction.
+
+| Time or throughput | Original | Fused Q/K |
+| --- | ---: | ---: |
+| Training loop | 181.42 s | 118.93 s |
+| Million targets/s | 5.51 | 8.41 |
+| Worker including setup, checks, evaluation and Q8 export | 208.54 s | 150.48 s |
+| Whole process on staged node, including launcher and exit | 218.61 s | 163.83 s |
+
+| Held-out perplexity (lower is better) | Original | Fused Q/K |
+| --- | ---: | ---: |
+| FineWeb-Edu | 19.970 | 19.682 |
+| Cosmopedia v2 | 9.894 | 9.880 |
+| Python-Edu | 4.094 | 4.100 |
+| All 24,576 targets | 9.317 | 9.273 |
+
+Aggregate perplexity is the exponential of the mean per-token loss, not
+the average of the three perplexities. This is one matched pair. The
+0.48% aggregate decrease and 0.16% Python-Edu increase do not establish
+a change in downstream accuracy.
+
+**Cold start missed five minutes.** The fused run went first. The clock
+started with the Spot request, with the fixed Education partitions prepared
+on the operator's computer. Installation and data transfer ran in parallel.
+
+| Stage | Elapsed |
+| --- | ---: |
+| Request to accessible node | 162.8 s |
+| Hardware checks, runtime and staging 2.01 GB of public inputs | 339.0 s |
+| Launch through Q8 export and process exit | 163.8 s |
+| Total | 665.6 s |
+
+At the quoted $48 per node-hour, 118.93 seconds of training corresponds
+to $1.59 and the whole staged process to $2.18. These are time allocations,
+not the rental bill. No attestation or encrypted download was performed.
+The output was discarded in RAM. The private boot image preloads the
+partitions, but its startup time cannot be inferred by subtracting the
+upload from this run.
+
 ## Observed on M4 Max
 
 Matched short samples, seed 42, 16 updates of 8 x 1,024 targets each, Q8_0.
