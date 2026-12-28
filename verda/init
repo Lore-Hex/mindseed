@@ -15,11 +15,30 @@ for i in $(seq 1 60); do
     sleep 1
 done
 test -b /dev/vda4
+# Optional, untrusted scratch beyond the GPT image on the 50 GiB staging
+# volume. Never write to an ordinary boot disk, or persist guest inputs.
+if [ "$(cat /sys/class/block/vda/size)" = 104857600 ] && [ "$(cat /blocks)" -lt 5752 ]; then
+    signature=$(dd if=/dev/vda bs=4096 skip=1572864 count=1 status=none | sha256sum)
+    if [ "${signature%% *}" = b2ec89db2c8fb12495bfe18dd9ef701c26f755bea1f12ebba14620164499728f ]; then
+        touch /ram/boot-status-enabled
+    fi
+fi
+stage() {
+    echo "mindseed-boot:$1"
+    if [ -e /ram/boot-status-enabled ]; then
+        printf '%s\n' "mindseed-boot:$1" | dd of=/dev/vda bs=4096 seek=1572865 count=1 \
+            conv=notrunc,sync,fsync status=none || :
+    fi
+}
+stage copy-root
 # Never validate a disk extent and subsequently execute from that disk.
 # Copy the fixed-size partition prefix once to guest memory first.
 dd if=/dev/vda4 of=/ram/root.sq bs=1048576 count="$(cat /blocks)"
+stage verify-root
 sha256sum -c /root.sha256
+stage mount-root
 mount -t squashfs -o loop,ro,nodev,nosuid /ram/root.sq /newroot
+stage switch-root
 mount -o move /ram /newroot/run
 mount -o move /sys /newroot/sys
 mount -o move /proc /newroot/proc

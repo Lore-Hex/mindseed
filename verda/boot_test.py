@@ -3,9 +3,11 @@
 import argparse
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -89,25 +91,76 @@ exec /bin/busybox poweroff -f
         shutil.copy(part, "/export")
 
 
-def boot(folder, *, memory=1536, timeout=120):
+def command(folder, memory, network):
     disk = folder / "mindseed.raw"
     args = ["qemu-system-x86_64", "-machine", "q35,accel=tcg", "-cpu", "max",
             "-m", str(memory), "-smp", "2", "-nodefaults", "-no-reboot", "-display", "none",
-            "-serial", "stdio", "-nic", "none", "-monitor", "none",
+            "-serial", "stdio", *network, "-monitor", "none",
             "-drive", f"file={disk},format=raw,if=virtio,readonly=on",
             "-kernel", folder / "vmlinuz", "-initrd", folder / "initrd.img",
-            "-append", "console=ttyS0 panic=1 quiet"]
-    return subprocess.run(args, capture_output=True, timeout=timeout, check=True).stdout
+            "-append", "console=ttyS0 panic=1 quiet net.ifnames=0"]
+    return args
 
 
-def boot_without_snp(folder):
-    # Test the actual worker and Python dependencies without emulating a trusted CPU.
-    log = boot(folder, memory=9216, timeout=480)
-    verified = log.find(b"/ram/root.sq: OK")
-    stopped = log.find(b"could not insert 'sev_guest': No such device")
-    if not 0 <= verified < stopped < log.find(b"Power down", stopped):
-        raise RuntimeError(log[-1500:])
-    print("Verified full root; worker powered off without SEV hardware")
+def boot(folder):
+    args = command(folder, 1536, ["-nic", "none"])
+    return subprocess.run(args, capture_output=True, timeout=120, check=True).stdout
+
+
+def boot_without_snp(folder, operator):
+    # Exercise the real configuration ISO, route, listener and mTLS path.
+    # No external network, emulated SEV, alternative guest or training path.
+    import client
+    import session
+
+    ctx, _, _ = client.operator_context(operator)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)
+        config = path / "network-config"
+        config.write_text("network:\n  version: 2\n  ethernets:\n    eth0:\n"
+                          "      addresses:\n        - 10.0.2.15/24\n"
+                          "      routes:\n        - to: default\n          via: 10.0.2.2\n")
+        iso = path / "cidata.iso"
+        with iso.open("wb") as out:
+            subprocess.run(["docker", "run", "--rm", "--pull=never", "--network=none",
+                            "--platform=linux/amd64", "--cap-drop=ALL", "--read-only",
+                            "--mount", f"type=bind,src={config.resolve()},dst=/iso/network-config,readonly",
+                            "mindseed-verda:drivers", "genisoimage", "-quiet", "-R", "-V",
+                            "cidata", "/iso"], stdout=out, check=True, timeout=45)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            address = probe.getsockname()
+        args = command(folder, 9216, [
+            "-device", "virtio-scsi-pci,id=scsi",
+            "-drive", f"if=none,id=config,media=cdrom,readonly=on,file={iso}",
+            "-device", "scsi-cd,drive=config,bus=scsi.0",
+            "-nic", f"user,model=virtio-net-pci,restrict=on,hostfwd=tcp:127.0.0.1:{address[1]}-10.0.2.15:8443",
+        ])
+        console = path / "serial"
+        with console.open("wb") as stream:
+            proc = subprocess.Popen(args, stdout=stream, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + 480
+            while time.monotonic() < deadline and proc.poll() is None:
+                if b"mindseed-boot:listening" in console.read_bytes():
+                    break
+                time.sleep(0.5)
+            else:
+                raise RuntimeError(console.read_bytes()[-1500:])
+            with socket.create_connection(address, timeout=30) as sock, ctx.wrap_socket(sock) as conn:
+                session.send(conn, os.urandom(32))
+                if session.receive(conn, 1184) != b"boot:sev":
+                    raise RuntimeError("expected missing SEV hardware")
+            if proc.wait(timeout=45) != 0:
+                raise RuntimeError(console.read_bytes()[-1500:])
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+        log = console.read_bytes()
+        if not 0 <= log.find(b"/ram/root.sq: OK") < log.find(b"mindseed-boot:listening") < log.find(b"Power down"):
+            raise RuntimeError(log[-1500:])
+    print("Verified full root, config ISO, operator TLS and fail-closed stop at boot:sev")
 
 
 def smoke():
@@ -139,7 +192,7 @@ def smoke():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--in-builder", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--preloaded", nargs=2, type=Path, metavar=("BOOT", "CLIENT_CERT"))
+    parser.add_argument("--preloaded", nargs=2, type=Path, metavar=("BOOT", "ISSUER_CERT"))
     parser.add_argument("--boot-without-snp", action="store_true",
                         help="also boot the full checked image in QEMU (9 GiB RAM)")
     args = parser.parse_args()
@@ -152,6 +205,6 @@ if __name__ == "__main__":
     elif args.preloaded:
         check_preload(*args.preloaded)
         if args.boot_without_snp:
-            boot_without_snp(args.preloaded[0])
+            boot_without_snp(args.preloaded[0], args.preloaded[1].parent)
     else:
         smoke()

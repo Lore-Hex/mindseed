@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""PID 1 of the measured image. No shell, cloud-init, inbound jobs or persistent storage."""
+"""PID 1 of the measured image. No shell, cloud-init or persistent job storage."""
 import ipaddress
 import json
 import os
@@ -33,29 +33,73 @@ def run(*cmd, **kwargs):
                           text=True, **kwargs).stdout
 
 
+def stage(name):
+    # Use only constants, only before accept(). Never consume a previous status.
+    if name not in {"operator", "net-drivers", "cidata", "route", "tls", "listening"}:
+        raise ValueError("unknown boot stage")
+    line = f"mindseed-boot:{name}\n"
+    print(line, end="", flush=True)
+    if Path("/run/boot-status-enabled").exists():
+        try:
+            with open("/dev/vda", "r+b", buffering=0) as disk:
+                os.pwrite(disk.fileno(), line.encode().ljust(4096, b"\0"), 6 * 1024**3 + 4096)
+                os.fsync(disk.fileno())
+        except OSError:
+            pass  # Optional diagnostics cannot change verification or job policy.
+
+
 def configure():
-    for module in ("virtio_net", "virtio_scsi", "sr_mod", "sev-guest", "nvidia", "nvidia_uvm"):
+    stage("net-drivers")
+    for module in ("virtio_net", "virtio_scsi", "sr_mod"):
         run("modprobe", module)
+    stage("cidata")
     for _ in range(30):
-        if Path("/dev/sr0").exists():
+        if Path("/dev/sr0").exists() and Path("/sys/class/net/eth0").exists():
             break
         time.sleep(1)
+    else:
+        raise RuntimeError("provisioning media or network device missing")
     # Provisioning ISO supplies routing only. Do not mount it or process user-data.
     network = run("isoinfo", "-R", "-i", "/dev/sr0", "-x", "/network-config")
     address = ipaddress.IPv4Interface(re.search(r'(?m)^\s*-\s*"?([0-9.]+/\d+)', network)[1])
     gateway = ipaddress.IPv4Address(re.search(r'(?m)^\s*via:\s*"?([0-9.]+)', network)[1])
-    interface, = [p.name for p in Path("/sys/class/net").iterdir() if p.name != "lo"]
+    # net.ifnames=0 is in the measured command line. Ignore unrelated devices.
+    stage("route")
+    interface = "eth0"
     run("ip", "link", "set", "lo", "up")
     run("ip", "link", "set", interface, "up")
     run("ip", "addr", "add", str(address), "dev", interface)
-    run("ip", "route", "add", str(gateway), "dev", interface)
-    run("ip", "route", "add", "default", "via", str(gateway))
+    run("ip", "route", "replace", str(gateway), "dev", interface)
+    run("ip", "route", "replace", "default", "via", str(gateway), "dev", interface)
+
+
+def device_nodes():
+    Path("/run/lock").mkdir(exist_ok=True)
     for idx in range(8):
         run("nvidia-modprobe", "-c", str(idx))
     run("nvidia-modprobe", "-u")
-    # This service never runs a separate init system or logs to the root disk.
-    Path("/run/lock").mkdir(exist_ok=True)
-    run("nvidia-smi", "-pm", "1")
+
+
+def prepare_evidence(conn, reports, challenge):
+    # Authenticate the operator before driver setup. No persistence daemon or
+    # persistence-mode requirement for this one-shot job. ReadyState stays off.
+    failure = b"boot:sev"
+    try:
+        run("modprobe", "sev-guest")
+        failure = b"boot:nvidia"
+        run("modprobe", "nvidia")
+        failure = b"boot:uvm"
+        run("modprobe", "nvidia_uvm")
+        failure = b"boot:devices"
+        device_nodes()
+        failure = b"boot:inventory"
+        devices = inventory()
+        failure = b"boot:evidence"
+        evidence.collect(reports, challenge)
+        return devices
+    except (OSError, ValueError, subprocess.SubprocessError):
+        session.send(conn, failure)
+        raise
 
 
 def inventory():
@@ -151,8 +195,7 @@ def serve(conn, leaf, folder):
     recipient = session.receive(conn, 32)
     challenge = evidence.nonce(recipient.hex(), pack.digest(leaf))
     reports = folder / "proof"
-    devices = inventory()
-    evidence.collect(reports, challenge)
+    devices = prepare_evidence(conn, reports, challenge)
     session.send(conn, evidence.read(reports / "snp.bin", evidence.REPORT_SIZE))
     session.send(conn, evidence.read(reports / "gpu.json", evidence.LIMIT))
     if session.receive(conn, 32) != bytes.fromhex(challenge):
@@ -179,14 +222,17 @@ def main():
     os.chdir(ROOT)
     signal.signal(signal.SIGALRM, lambda *_: sys.exit(124))
     signal.alarm(1200)
+    stage("operator")
     ca = operator_auth.issuer(pack.limited(ROOT / "issuer.crt", 4096))
     configure()
+    stage("tls")
     with tempfile.TemporaryDirectory(dir="/dev/shm") as tmp, socket.socket() as sock:
         folder = Path(tmp)
         ctx, leaf = slot_worker.identity(folder)
         operator_auth.require_operator(ctx, ca)
         sock.bind(("0.0.0.0", 8443))
         sock.listen(2)
+        stage("listening")
         while True:
             raw, _ = sock.accept()
             with raw:

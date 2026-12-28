@@ -88,14 +88,35 @@ on an isolated virtual machine. Its second boot must reject a changed disk
 before it runs the payload. The final command reads back the real disk,
 checks the measured root, worker, public issuer certificate, both kernels and
 all 1B targets. It needs about 2 GB of temporary disk. The optional
-`--boot-without-snp` uses 9 GiB of RAM to boot the full image with no network.
-The worker must reach device setup, reject the missing SEV device and power
-off. Neither emulator test proves SNP, GPU hardware or network performance.
+`--boot-without-snp` uses 9 GiB of RAM, an isolated QEMU network, a synthetic
+configuration ISO and one loopback port. The local operator uses the issuer
+beside the supplied certificate. Nothing mounts the key in the guest. The
+worker must configure networking, authenticate the operator, report `boot:sev`
+and power off without SEV hardware. This does not qualify a host.
+
+### Boot diagnostics
+
+The v6 image starts the operator-only listener before loading SEV and GPU
+modules. After mTLS it can return a fixed failure code instead of an SNP
+report: `boot:sev`, `boot:nvidia`, `boot:uvm`, `boot:devices`, `boot:inventory`
+or `boot:evidence`. These stop the session before ReadyState changes.
+No stage label proves identity, health or a successful attestation.
+
+Before accepting connections the guest prints fixed stages to the serial
+console. For operators without console access, a dedicated 50 GiB staging
+volume can opt in to one last-stage record. Reserve two unused 4 KiB blocks
+at byte offset 6 GiB, **outside the entire raw image**. Only on that dedicated
+volume, provision the first with ASCII `mindseed-boot-status-v1` padded to
+4 KiB with zeros, and clear the second before a run. The guest checks the
+marker and writes only a fixed `mindseed-boot:<stage>` line padded with zeros
+to the second block. Read offline after detaching. No command output, user
+input, key, evidence or model goes there. A stale or forged value cannot
+authorize anything. Unmarked disks receive no status writes.
 
 ### Automatic operator rotation
 
 Run `keypair` **once**, not before each rental. It refuses to overwrite an
-existing directory. A v5 image pins one public, client-auth-only issuer for
+existing directory. Each image since v5 pins one public, client-auth-only issuer for
 one year. No end-user credentials, signing keys or system trust roots are
 used to authenticate the operator. The issuer cannot delegate to another CA.
 Keep `issuer.key` on the trusted operator machine with owner-only access.
@@ -213,7 +234,7 @@ TLS handshake, appraisal, job or download ends the attempt. The Turin
 checker fetches the AMD VCEK and revocation list concurrently; both must
 pass verification before the GPU evidence can authorize a job.
 
-The v5 session runs exactly one 49,297,408-parameter model from scratch on
+The v6 session runs exactly one 49,297,408-parameter model from scratch on
 1B targets. Rebuild and remeasure the guest: the older paired and unfused
 images cannot agree on the new attestation challenge. Before enabling
 the GPUs the guest puts new sockets in a loopback-only network namespace,

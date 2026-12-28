@@ -7,6 +7,10 @@ import struct
 PROFILE = "ms-50m"
 PARAMETERS = 49_297_408
 MAX_MODEL = 64 * 1024**2
+STARTUP_ERRORS = {
+    b"boot:sev", b"boot:nvidia", b"boot:uvm", b"boot:devices",
+    b"boot:inventory", b"boot:evidence",
+}
 
 
 def send(conn, payload):

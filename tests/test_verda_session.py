@@ -114,7 +114,7 @@ def test_wait_for_listener_only(monkeypatch):
     assert sum(waits) == 2
 
 
-@pytest.mark.parametrize("failure", [None, "appraisal", "mode", "inventory", "disabled",
+@pytest.mark.parametrize("failure", [None, "sev", "driver", "appraisal", "mode", "inventory", "disabled",
                                       "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
                                       "delivery", "wrong-model", "interrupted", "network",
@@ -187,6 +187,10 @@ def test_single_session(monkeypatch, tmp_path, failure):
         return "\n".join([title, *rows, ""])
 
     def run(*args):
+        if args[0] == "modprobe":
+            if (failure, args[1]) in (("sev", "sev-guest"), ("driver", "nvidia")):
+                raise OSError("sensitive diagnostic")
+            return ""
         if args == ("ip", "link", "set", "lo", "up"):
             assert not changes
             isolation.append("loopback")
@@ -220,8 +224,10 @@ def test_single_session(monkeypatch, tmp_path, failure):
     monkeypatch.setattr(guest, "socket", SimpleNamespace(if_nameindex=lambda: interfaces))
     monkeypatch.setattr(guest.evidence, "collect", collect)
     monkeypatch.setattr(guest, "run", run)
+    monkeypatch.setattr(guest, "device_nodes", lambda: None)
     monkeypatch.setattr(guest, "RETURN_DIR", tmp_path / "ram")
-    monkeypatch.setattr(guest, "subprocess", SimpleNamespace(run=job, PIPE=-1, DEVNULL=-3))
+    monkeypatch.setattr(guest, "subprocess", SimpleNamespace(run=job, PIPE=-1, DEVNULL=-3,
+                                                            SubprocessError=guest.subprocess.SubprocessError))
     send = session.send
 
     def checked_send(conn, data):
@@ -252,6 +258,11 @@ def test_single_session(monkeypatch, tmp_path, failure):
                 start = time.monotonic()
                 client.receive_models(peer, output=result_dir, started=start, verify=verify,
                                       ordered=start-300)
+            elif failure in ("sev", "driver"):
+                name = "sev" if failure == "sev" else "nvidia"
+                with pytest.raises(ValueError, match=f"^unattested worker stopped at boot:{name}$"):
+                    client.receive_models(peer, output=result_dir, started=time.monotonic(),
+                                          verify=lambda *_: pytest.fail("unexpected appraisal"))
             elif failure == "appraisal":
                 with pytest.raises(ValueError, match="untrusted"):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(), verify=verify)
@@ -284,6 +295,10 @@ def test_single_session(monkeypatch, tmp_path, failure):
             assert receipt["process_seconds"] >= 0
             assert receipt["kernel_sha256"] == client.bench_8gpu.MEASURED_KERNELS
             assert not (result_dir / "ms-100m.gguf").exists()
+        elif failure in ("sev", "driver"):
+            with pytest.raises(OSError, match="sensitive diagnostic"):
+                pending.result()
+            assert not changes and not jobs and not result_dir.exists()
         elif failure in ("appraisal", "readback", "stale-kernel"):
             with pytest.raises((EOFError, OSError)):
                 pending.result()

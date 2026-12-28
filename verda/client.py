@@ -179,7 +179,10 @@ def receive_models(conn, *, output, verify, started, ordered=None):
     session.send(conn, recipient)
     with tempfile.TemporaryDirectory() as directory:
         folder = Path(directory)
-        (folder / "snp.bin").write_bytes(session.receive(conn, evidence.REPORT_SIZE))
+        report = session.receive(conn, evidence.REPORT_SIZE)
+        if report in session.STARTUP_ERRORS:
+            raise ValueError(f"unattested worker stopped at {report.decode('ascii')}")
+        (folder / "snp.bin").write_bytes(report)
         (folder / "gpu.json").write_bytes(session.receive(conn, evidence.LIMIT))
         collected = time.monotonic()
         verify(folder, challenge)

@@ -19,7 +19,8 @@ CC GPUs Ready State : Not Ready"""
 
 def test_mode_and_binding():
     for domain in (b"mindseed/verda/b300/nvle/v2\0", b"mindseed/verda/b300/nvle/ms-50m/1b/v3\0",
-                   b"mindseed/verda/b300/nvle/ms-50m/1b/fused/v4\0"):
+                   b"mindseed/verda/b300/nvle/ms-50m/1b/fused/v4\0",
+                   b"mindseed/verda/b300/nvle/ms-50m/1b/fused/v5\0"):
         legacy = domain + bytes.fromhex("a1"*32 + "b2"*32)
         assert SESSION != hashlib.sha256(legacy).hexdigest()
     ve.check_mode(MODE)
