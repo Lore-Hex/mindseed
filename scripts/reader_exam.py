@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Local dev questions and held-out manual comprehension. No downloads or judge API."""
+import argparse
+import json
+import math
+import random
+import re
+import sys
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prepare_reader
+
+# Fictional product guides, written separately from the training generator.
+MANUALS = (
+    ("Rill R7 tide recorder", "sampling interval", "15 seconds", "60 seconds",
+     "Rill R7S", "probe", "quartz", "ceramic", "radio frequency"),
+    ("Kestrel plotter", "paper width", "310 mm", "420 mm",
+     "Kestrel Plus", "cartridge", "indigo", "cyan", "paper weight"),
+    ("Pelham observatory", "public opening", "08:40", "10:15",
+     "Pelham annex", "entrance", "archway", "courtyard", "closing time"),
+    ("Nacre audio logger", "sample rate", "16 kHz", "48 kHz",
+     "Nacre Mini", "connector", "round", "square", "battery life"),
+)
+
+
+@dataclass(frozen=True)
+class Case:
+    kind: str
+    prompt: str
+    options: tuple[str, ...]
+    expected: int
+
+
+def cases():
+    rng = random.Random(9083)
+    for name, field, old, new, sibling, part, first, second, missing in MANUALS:
+        base = f"{name} guide. Later editions replace earlier ones."
+        question = f"What is the {field} for {name}?"
+        a, b, c, d = rng.sample("ABCD", 4)
+        initial = f"[{a}] Edition 2. {name}: {field} is {old}."
+        revision = f"[{b}] Edition 3. {name}: {field} is {new}."
+        distractor = f"[{c}] Edition 4. {sibling}: {field} is {new}."
+        unknown = "Not stated."
+        conflict = f"Conflicting records [{a}] [{b}]."
+        options = (f"{old} [{a}].", f"{new} [{b}].", unknown, conflict)
+
+        def item(kind, rows, query, choices, correct, base=base):
+            rng.shuffle(rows)
+            variants = rng.sample(choices, len(choices))
+            prompt = "\n".join([base, *rows, f"Question: {query}", "Answer:"])
+            return Case(kind, prompt, tuple(variants), variants.index(choices[correct]))
+
+        yield item("original", [initial, distractor], question, options, 0)
+        yield item("revised", [initial, revision, distractor], question, options, 1)
+        yield item("conflict", [initial, revision.replace("Edition 3", "Edition 2"),
+                               distractor], question, options, 3)
+        yield item("absent", [initial, revision, distractor],
+                   f"What is the {missing} for {name}?", options, 2)
+        yield item("citation", [initial, revision, distractor], question,
+                   (f"{new} [{a}].", f"{new} [{b}].", f"{new} [{c}].", f"{old} [{a}]."), 1)
+        selected = rng.choice(("J", "K"))
+        rows = [f"[{a}] {name} uses kit {selected}.", f"[{b}] Kit J has the {first} {part}.",
+                f"[{c}] Kit K has the {second} {part}.", f"[{d}] {sibling} uses kit K."]
+        yield item("combine", rows, f"Which {part} does {name} use?",
+                   (f"{first} [{a}] [{b}].", f"{second} [{a}] [{c}].", unknown,
+                    f"{second} [{d}] [{c}]."), int(selected == "K"))
+
+
+def score(predict):
+    hits, totals = Counter(), Counter()
+    pairs = 0
+    for case in cases():
+        # The predictor never gets the labels, case type or answer key.
+        picked = predict(case.prompt, case.options)
+        if picked not in range(len(case.options)):
+            raise ValueError("invalid response")
+        right = picked == case.expected
+        totals[case.kind] += 1
+        hits[case.kind] += right
+        if case.kind == "original":
+            original = right
+        elif case.kind == "revised":
+            pairs += original and right
+    return {"correct": hits.total(), "questions": totals.total(),
+            "correct_by_type": dict(hits), "counts": dict(totals),
+            "both_editions_correct": pairs}
+
+
+def evaluate(model, tok):
+    """Mean conditional log-probability of each complete answer including its citations."""
+    import torch
+
+    device = next(model.parameters()).device
+
+    @torch.inference_mode()
+    def choose(prompt, options):
+        prefix = tok.encode(prompt, add_bos=True)
+        endings = [tok.encode(answer) for answer in options]
+        width = max(map(len, endings))
+        rows = [prefix + ids + [0] * (width - len(ids)) for ids in endings]
+        ids = torch.tensor(rows, device=device)
+        logits = model(ids[:, :-1])[:, len(prefix)-1:].float()
+        logp = logits.log_softmax(-1).gather(-1, ids[:, len(prefix):, None]).squeeze(-1)
+        scores = [row[:len(end)].mean().item() for row, end in zip(logp, endings, strict=True)]
+        if not all(map(math.isfinite, scores)):
+            raise ValueError("non-finite score")
+        return scores.index(max(scores))
+
+    training = model.training
+    model.eval()
+    try:
+        return score(choose)
+    finally:
+        model.train(training)
+
+
+def normalized(text):
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def reading_test(model, tok, dev, per_class=32):
+    """Balanced greedy diagnostic, not an official whole-dev SQuAD score."""
+    import torch
+
+    rng = random.Random(1997)
+    rows = list(prepare_reader.questions(dev, dev=True))
+    rng.shuffle(rows)
+    counts = Counter()
+    hits = Counter(answerable=0, absent=0, false_refusals=0)
+    device = next(model.parameters()).device
+    for prompt, answers in rows:
+        kind = "answerable" if answers else "absent"
+        if counts[kind] >= per_class:
+            continue
+        ids = tok.encode(prompt, add_bos=True)
+        if len(ids) + 16 > 1024:
+            continue
+        counts[kind] += 1
+        output = []
+        with torch.inference_mode():
+            for _ in range(16):
+                batch = torch.tensor([ids + output], device=device)
+                token = model(batch)[0, -1].argmax().item()
+                if token == tok.eos_id():
+                    break
+                output.append(token)
+        prediction = normalized(tok.decode(output))
+        abstained = prediction == "not stated"
+        if answers:
+            hits[kind] += bool(prediction) and prediction in {normalized(a) for a in answers}
+            hits["false_refusals"] += abstained
+        else:
+            hits[kind] += abstained
+        if counts.total() == 2 * per_class:
+            return {"n_per_class": per_class, **hits}
+    raise ValueError("not enough held-out examples")
+
+
+if __name__ == "__main__":
+    import score_classroom
+    import sentencepiece as spm
+
+    from mindseed import local, mix
+
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("base", type=Path)
+    p.add_argument("dev", type=Path)
+    p.add_argument("ids", nargs="+")
+    args = p.parse_args()
+    vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
+    tok = spm.SentencePieceProcessor(model_proto=vocab)
+    cache = local.cache_dir()
+    for key in args.ids:
+        build = local.checked_build(cache, local.resolve_id(cache, key))
+        if not build or build[1].get("profile") != "ms-50m" or build[1].get("quant") != "Q8_0":
+            raise ValueError("expected a verified MS-50M Q8 build")
+        model = score_classroom.load_q8(build[0])
+        print(json.dumps({"root": build[1]["root"], "manuals": evaluate(model, tok),
+                          "dev": reading_test(model, tok, args.dev)}), flush=True)

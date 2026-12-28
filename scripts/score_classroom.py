@@ -92,15 +92,13 @@ def paired(before, after):
             "p": min(1.0, 2 * tail / (2**n))}
 
 
-def perplexity(model_path, base):
+def load_q8(model_path):
     import gguf
     import torch
 
     from mindseed import train
 
     torch.set_num_threads(3)
-    ref = mix.load(base, mix.MS50_ROOT)
-    bank = train.evaluation_bank(base, "cpu", digest=ref["heldout_sha256"], vocab_size=8192)
     model = train.Decoder(local.PROFILES["ms-50m"], 8192)
     params = dict(model.named_parameters())
     with torch.no_grad():
@@ -112,7 +110,15 @@ def perplexity(model_path, base):
             target.copy_(torch.from_numpy(data.copy()))
         if params:
             raise ValueError("missing tensors")
-        return {k: math.exp(v) for k, v in train.evaluate(model, bank).items()}
+    return model.eval()
+
+
+def perplexity(model_path, base):
+    from mindseed import train
+
+    ref = mix.load(base, mix.MS50_ROOT)
+    bank = train.evaluation_bank(base, "cpu", digest=ref["heldout_sha256"], vocab_size=8192)
+    return {k: math.exp(v) for k, v in train.evaluate(load_q8(model_path), bank).items()}
 
 
 def score(args):

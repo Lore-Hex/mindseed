@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import bench_reader as bench
+import prepare_classroom
+import prepare_reader as reader
+import reader_exam
+
+from mindseed import mix
+
+
+def test_cannot_substitute_a_split_or_unverified_data(tmp_path):
+    path = tmp_path / "dev.json"
+    path.write_bytes(b"{}")
+    with pytest.raises(ValueError, match="wrong SQuAD"):
+        list(reader.questions(path))
+    (tmp_path / "mix.json").write_bytes(b'{"root":"caller"}')
+    with pytest.raises(ValueError, match="wrong Reader"):
+        reader.verify(tmp_path)
+
+
+def test_complete_questions_never_split_or_repeated():
+    data = [np.full(n, i) for i, n in enumerate([5, 5, 2, 3, 1])]
+    rows = reader.group(data, 8)
+    assert all(sum(map(len, row)) <= 8 for row in rows)
+    assert sorted(id(doc) for row in rows for doc in row) == sorted(map(id, data))
+    with pytest.raises(ValueError):
+        reader.group([np.zeros(9)], 8)
+
+
+@pytest.mark.parametrize("books", [True, False])
+@pytest.mark.parametrize("qa", [True, False])
+def test_exact_allocations(monkeypatch, books, qa):
+    monkeypatch.setattr(prepare_classroom, "verify",
+                        lambda _: {"root": "book", "targets": prepare_classroom.TARGETS})
+    monkeypatch.setattr(reader, "verify", lambda _: {reader.QA: 31_121_408})
+    targets, _ = bench.recipe(books, qa)
+    assert sum(targets.values()) == 10**9
+    assert ("khan" in targets) == books
+    assert ("cosmopedia-v2" in targets) != books
+    assert targets["python-edu"] == mix.TARGETS["python-edu"]
+    assert (reader.QA in targets) == qa
+
+
+def test_partitions_preserve_targets_including_last_mask():
+    targets = {"books": 100*1024, reader.QA: 16*1024, "web": 56*1024+512}
+    streams = {name: np.arange(size+1) % 8192 for name, size in targets.items()}
+    cuts, plan = bench.schedule(targets, 16)
+    sources, offsets, lengths = plan
+    assert reader.QA in targets
+    assert not (sources[:cuts[2]] == sorted(targets).index(reader.QA)).any()
+    for number, name in enumerate(sorted(targets)):
+        idx = (sources == number) & (lengths > 0)
+        assert lengths[idx].sum() == targets[name]
+        np.testing.assert_array_equal(np.sort(offsets[idx]), np.arange(0, targets[name], 1024))
+    full, mask = bench.partition(plan, streams, 0, 1)
+    for world in bench.WORLD_SIZES:
+        for rank in range(world):
+            data, counts = bench.partition(plan, streams, rank, world)
+            np.testing.assert_array_equal(full[:, rank::world], data)
+            np.testing.assert_array_equal(mask[:, rank::world], counts)
+            for context in (256, 512, 1024):
+                labels = data[:, :, 1:].reshape(-1, context)
+                inputs = data[:, :, :-1].reshape(-1, context)
+                np.testing.assert_array_equal(inputs[:, 1:], labels[:, :-1])
+
+
+def test_exam_is_repeatable_and_changed_editions_need_new_answers():
+    cases = list(reader_exam.cases())
+    assert cases == list(reader_exam.cases())
+    assert len(cases) == 24
+    key = {case.prompt: case.expected for case in cases if case.kind != "citation"}
+    # The citation trial reuses an answer but supplies different candidate evidence.
+    answers = {(case.prompt, case.options): case.expected for case in cases}
+    result = reader_exam.score(lambda p, options: answers[p, options])
+    assert result["both_editions_correct"] == 4 and result["correct"] == 24
+    assert len(key) == 20
+    for a, b in zip(cases[::6], cases[1::6], strict=True):
+        assert a.options[a.expected] != b.options[b.expected]
+
+
+def test_deepening_preserves_logits_and_optimizer_state():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("gguf")
+    pytest.importorskip("sentencepiece")
+    from mindseed import train
+
+    model = train.Decoder((32, 3, 2, 64, 32, 8), 32)
+    layers = list(model.blk)
+    opt, = bench.optimizers(model, False, False)
+    bench.activate(model, layers, 1)
+    x = torch.tensor([[1, 2, 3, 4]])
+    model(x).sum().backward()
+    opt.step()
+    opt.zero_grad(set_to_none=True)
+    before = model(x).detach()
+    bench.activate(model, layers, 3)
+    torch.testing.assert_close(model(x), before, atol=0, rtol=0)
+    assert opt.state[model.blk[0].attn_q.weight]["step"].item() == 1
+    model(x).sum().backward()
+    assert layers[1].attn_output.weight.grad.abs().sum() > 0

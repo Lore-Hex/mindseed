@@ -107,6 +107,12 @@ Other platforms have not been tested.
 
 ## One drive, two libraries
 
+For a source-only drive with no package installs, see
+[Mindseed Pocket](https://github.com/Lore-Hex/mindseed/blob/main/portable/README.md).
+Read checked excerpts immediately with standard Python, or compile the tiny C
+trainer locally. Pocket is not MS-50M. For the four equal-budget MS-50M
+experiments, see [Reader 1B](https://github.com/Lore-Hex/mindseed/blob/main/docs/reader.md).
+
 The v0.4.0 Reader demo carries two independent collections:
 
 - **Training:** the root manifest covers the signal stories, example code and
