@@ -5,6 +5,16 @@ It only accepts its operator and a fixed pair of jobs. There is no prompt,
 shell, arbitrary job, custom dataset or ticket endpoint. The scripts create
 no rental. Do not treat the first machine's report as a trusted reference.
 
+**Hardware qualification blocked.** Do not rent for training using this recipe yet.
+The first stock-host test did not verify a signature. The pinned Google checker
+uses the wrong TCB layout when requesting Turin VCEKs
+([upstream issue](https://github.com/google/go-sev-guest/issues/153)).
+The preflight can reject a report locally but cannot authenticate it. Require a
+Turin-capable verifier with chain, revocation, chip ID and TCB checks tested on
+trusted fixtures before retrying. The guest also rejects the observed NVLE mode;
+qualify encrypted interconnect readiness on eight B300s before enabling that mode.
+Do not waive the platform floors, substitute PPCIE or accept a stock OS measurement.
+
 ## Prepare a private boot image
 
 Use the [paired mix](education.md#ms-50m-and-ms-100m-public-benchmark) under

@@ -23,12 +23,39 @@ def test_benchmark_platform_policy(monkeypatch):
     report = bytearray(1184)
     report[0x188:0x18B] = bytes([26, 2, 1])
     report[0x1F9] = report[0x201] = 0x10
+    for offset in (0x38, 0x180, 0x1E0, 0x1F0):
+        report[offset:offset+8] = client.MINIMUM_TCB.to_bytes(8, "little")
     client.check_platform(report)
+    for offset in (0x38, 0x180, 0x1E0, 0x1F0):
+        bad = report.copy()
+        bad[offset+7] = 0x77
+        bad[offset+3] = 5
+        with pytest.raises(ValueError, match="SNP 0x05 < 0x08"):
+            client.check_platform(bad)
     for position in (0x188, 0x189, 0x18A, 0x1F9, 0x201):
         bad = report.copy()
         bad[position] = 0
         with pytest.raises(ValueError):
             client.check_platform(bad)
+
+
+def test_ineligible_turin_report_never_starts_appraisal(monkeypatch, tmp_path):
+    pytest.importorskip("nacl")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import client
+
+    report = bytearray(1184)
+    report[0x188:0x18B] = client.TURIN_C1
+    for pos in (0x38, 0x180, 0x1E0, 0x1F0):
+        report[pos:pos+8] = (0x6100000005020301).to_bytes(8, "little")
+    report[0x1F8] = report[0x200] = 0x3F
+    (tmp_path / "snp.bin").write_bytes(report)
+    monkeypatch.setattr(client.evidence, "verify", lambda *a, **kw: pytest.fail("unexpected lookup"))
+    with pytest.raises(ValueError, match="unverified SNP report") as exc:
+        client.appraise(tmp_path, "unused", None)
+    for reason in ("launch SNP 0x05 < 0x08", "current microcode 0x61 < 0x76",
+                   "launch missing AMD-SB-3059 bit 12"):
+        assert reason in str(exc.value)
 
 
 @pytest.mark.parametrize("accept", [False, True])

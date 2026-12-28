@@ -39,12 +39,34 @@ MINIMUM_TCB = 0x7600000008010101
 
 
 def check_platform(report):
-    # AMD 56860: CPUID family/model/stepping and both signed mitigation vectors.
+    # AMD 56860, Turin layout. Higher microcode must never compensate for a low SNP SPL.
     if len(report) != evidence.REPORT_SIZE or report[0x188:0x18B] != TURIN_C1:
         raise ValueError("expected a Turin C1 SNP report")
-    for pos in (0x1F8, 0x200):
+    failures = []
+    floor = MINIMUM_TCB.to_bytes(8, "little")
+    for pos, state in ((0x38, "current"), (0x180, "reported"), (0x1E0, "committed"),
+                       (0x1F0, "launch")):
+        for index, label in ((0, "FMC"), (1, "bootloader"), (2, "TEE"), (3, "SNP"),
+                             (7, "microcode")):
+            value = report[pos+index]
+            if value < floor[index]:
+                failures.append(f"{state} {label} 0x{value:02x} < 0x{floor[index]:02x}")
+    for pos, state in ((0x1F8, "launch"), (0x200, "current")):
         if not int.from_bytes(report[pos:pos+8], "little") & (1 << 12):
-            raise ValueError("missing AMD-SB-3059 mitigation at launch or appraisal")
+            failures.append(f"{state} missing AMD-SB-3059 bit 12")
+    if failures:
+        raise ValueError("; ".join(failures))
+
+
+def appraise(folder, challenge, args):
+    # Untrusted fields can only veto. Recheck the authenticated bytes in verify.
+    try:
+        check_platform(evidence.read(folder / "snp.bin", evidence.REPORT_SIZE))
+    except ValueError as exc:
+        raise ValueError(f"unverified SNP report rejected before certificate lookup: {exc}") from exc
+    evidence.verify(folder, challenge, measurement=args.measurement, model=GPU_MODEL,
+                    minimum_tcb=MINIMUM_TCB, checker=args.checker.resolve(strict=True),
+                    nv_image=args.nv_image, platform_check=check_platform)
 
 
 def keypair(folder):
@@ -140,9 +162,7 @@ def main():
     ctx.load_cert_chain(OPERATOR / "client.crt", OPERATOR / "client.key")
 
     def verify(folder, challenge):
-        evidence.verify(folder, challenge, measurement=args.measurement, model=GPU_MODEL,
-                        minimum_tcb=MINIMUM_TCB, checker=args.checker.resolve(strict=True),
-                        nv_image=args.nv_image, platform_check=check_platform)
+        appraise(folder, challenge, args)
 
     started = time.monotonic()
     with (socket.create_connection((str(args.address), 8443), timeout=10) as raw,
