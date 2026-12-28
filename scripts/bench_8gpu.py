@@ -51,18 +51,28 @@ def stage(folder, manifest, rank, steps, *, rows=ROWS, length=LENGTH, world=GPUS
     counts = np.zeros(rows * steps, dtype=np.int32)
     counts[:len(slots)] = valid[slots]
     data = np.zeros((rows * steps, length + 1), dtype=np.int16)
+    sources = order[slots]
     for source, name in enumerate(sorted(targets)):
         ids = np.fromfile(folder / (name + ".u16"), dtype="<u2", count=targets[name] + 2)
         if (len(ids) != targets[name] + 1 or pack.digest(memoryview(ids)) != manifest["sha256"][name]
                 or ids.max() >= VOCAB):
             raise ValueError("invalid training stream")
-        indices = np.flatnonzero(order[slots] == source)
-        # Gather only this rank's rows, with bounded temporary storage.
-        for i in range(0, len(indices), 4096):
-            idx = indices[i:i + 4096]
+        indices = np.flatnonzero(sources == source)
+        # Select entire contiguous contexts. The view shares the checked input;
+        # only the selected rows, not an index matrix per token, are copied.
+        full = indices[counts[indices] == length]
+        if len(full):
+            windows = np.lib.stride_tricks.sliding_window_view(ids, length + 1)
+            for i in range(0, len(full), 4096):
+                idx = full[i:i + 4096]
+                data[idx] = windows[offsets[slots[idx]]]
+            del windows
+        for idx in indices[counts[indices] < length]:
             start = offsets[slots[idx]]
-            cols = np.minimum(np.arange(length + 1), counts[idx, None])
-            data[idx] = ids[start[:, None] + cols]
+            size = counts[idx] + 1
+            data[idx, :size] = ids[start:start + size]
+            data[idx, size:] = data[idx, size - 1]
+        del ids
     return data.reshape(steps, rows, length + 1), counts.reshape(steps, rows)
 
 
@@ -142,6 +152,42 @@ def time_loss(kernel, events):
         stop.record()
 
 
+class SplitBackward:
+    """Separate the two halves without changing the decoder or its exported weights."""
+
+    def __init__(self, model, flat):
+        cut = len(model.blk) // 2
+        self.boundary = model.blk[cut - 1]
+        lower = [*model.token_embd.parameters(), *model.blk[:cut].parameters()]
+        params = list(model.parameters())
+        if (not cut or len(params) != len(list(model.named_parameters(remove_duplicate=False)))
+                or any(a is not b for a, b in zip(lower, params[:len(lower)], strict=True))):
+            raise ValueError("overlap requires disjoint, ordered decoder parameters")
+        offset = sum(p.numel() for p in lower)
+        self.lower, self.upper = flat[:offset], flat[offset:]
+
+    def detach(self, module, inputs, hidden):
+        # Keep the bridge and its gradient alive across both graph replays.
+        self.hidden = hidden
+        self.bridge = hidden.detach().requires_grad_()
+        return self.bridge
+
+    def finish(self):
+        if self.bridge.grad is None:
+            raise ValueError("missing activation gradient")
+        self.hidden.backward(self.bridge.grad)
+
+    def reduce(self, all_reduce, replay_lower, sample):
+        # The upper bucket is final. Only the lower bucket is written by
+        # the remaining backward graph. Keep NCCL outside both captures.
+        pending = all_reduce(self.upper, async_op=True)
+        replay_lower()
+        if sample:
+            sample[1].record()
+        pending.wait()
+        all_reduce(self.lower)
+
+
 def benchmark(args, rank, started):
     import sentencepiece as spm
     import torch
@@ -157,7 +203,9 @@ def benchmark(args, rank, started):
     if len(tok) != VOCAB:
         raise ValueError("unexpected vocabulary")
     kernel = Loss(args.kernels, vector=args.vector_loss)
+    stage_start = time.monotonic()
     ids, valid = stage(args.mix, manifest, rank, args.steps)
+    stage_seconds = time.monotonic() - stage_start
     counts = torch.from_numpy(valid.sum(axis=1)).cuda()
     dist.all_reduce(counts)
     expected = [min(GLOBAL_BATCH, BUDGET - i * GLOBAL_BATCH) for i in range(args.steps)]
@@ -190,15 +238,52 @@ def benchmark(args, rank, started):
         logits.backward(logits.detach())
         return score
 
+    split = SplitBackward(model, flat) if args.overlap_grad else None
+
+    def first_graph():
+        if split is None:
+            return backward()
+        with split.boundary.register_forward_hook(split.detach):
+            return backward()
+
     stream = torch.cuda.Stream()
     stream.wait_stream(torch.cuda.current_stream())
     with torch.cuda.stream(stream):
         for _ in range(3):
-            backward()
+            first_graph()
+            if split:
+                split.finish()
     torch.cuda.current_stream().wait_stream(stream)
     graph = torch.cuda.CUDAGraph()
     with torch.cuda.graph(graph, stream=stream):
-        score = backward()
+        score = first_graph()
+    if split:
+        lower_graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(lower_graph, stream=stream):
+            split.finish()
+
+    def replay(sample=None):
+        graph.replay()
+        if split:
+            split.reduce(dist.all_reduce, lower_graph.replay, sample)
+        else:
+            if sample:
+                sample[1].record()
+            dist.all_reduce(flat)
+
+    if split:
+        # Different inputs catch stale graph buffers. Check the masked tail
+        # on full runs too. No optimizer or scheduler updates in this gate.
+        for batch in (0, -1):
+            x.copy_(data[batch, :, :-1])
+            y.copy_(targets[batch])
+            reference_loss = backward().detach()
+            dist.all_reduce(flat)
+            reference_grad = flat.clone()
+            replay()
+            torch.testing.assert_close(score, reference_loss, rtol=1e-5, atol=1e-5)
+            torch.testing.assert_close(flat, reference_grad, rtol=1e-5, atol=1e-7)
+            del reference_grad, reference_loss
     events = []
     if args.timings:
         events = [[torch.cuda.Event(enable_timing=True) for _ in range(6)] for _ in range(32)]
@@ -213,10 +298,7 @@ def benchmark(args, rank, started):
             sample[0].record()
         x.copy_(data[i, :, :-1])
         y.copy_(targets[i])
-        graph.replay()
-        if sample:
-            sample[1].record()
-        dist.all_reduce(flat)
+        replay(sample)
         if sample:
             sample[2].record()
         if n != GLOBAL_BATCH:
@@ -242,8 +324,11 @@ def benchmark(args, rank, started):
         rows = [[a.elapsed_time(b), b.elapsed_time(c), c.elapsed_time(d), e.elapsed_time(f)]
                 for a, b, c, d, e, f in events]
         details["rank0_median_ms"] = timing_summary(rows)
-    if args.vector_loss or events:
+    if args.vector_loss or events or split:
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
+        details["overlap_grad"] = bool(split)
+        details["cpu_stage_seconds"] = stage_seconds
+        details["setup_seconds"] = loop - started
     if rank == 0:
         after = train.evaluate(model, bank)
         if args.private_return:
@@ -275,11 +360,13 @@ def parse_args(argv=None):
     parser.add_argument("--profile", choices=("ms-50m", "ms-100m"), default="ms-50m")
     parser.add_argument("--steps", type=int, default=STEPS, help="shorter benchmark prefix")
     parser.add_argument("--vector-loss", action="store_true", help="opt in to the SM103 MS-50M kernel")
+    parser.add_argument("--overlap-grad", action="store_true", help="reduce upper gradients during backward")
     parser.add_argument("--timings", action="store_true", help="sample 32 warmed-up steps on rank zero")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if (args.vector_loss or args.timings) and (args.private_return or args.profile != "ms-50m"):
-        parser.error("experimental kernels and timings are only for MS-50M benchmarks")
+    experiment = args.vector_loss or args.timings or args.overlap_grad
+    if experiment and (args.private_return or args.profile != "ms-50m"):
+        parser.error("experiments are only for MS-50M benchmarks")
     if args.timings and args.steps < 40:
         parser.error("timings need at least 40 steps")
     if not 1 <= args.steps <= STEPS:

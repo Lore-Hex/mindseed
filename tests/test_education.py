@@ -45,8 +45,9 @@ def test_rank_partition_matches_single_worker(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import bench_8gpu as gpu
 
-    targets = {"a": 65, "b": 10}
-    streams = {"a": np.arange(66, dtype="<u2"), "b": np.arange(70, 81, dtype="<u2")}
+    targets = {"a": 65, "b": 10, "c": 2}
+    streams = {"a": np.arange(66, dtype="<u2"), "b": np.arange(70, 81, dtype="<u2"),
+               "c": np.arange(82, 85, dtype="<u2")}
     m = {"targets": targets, "sha256": {n: pack.digest(s.tobytes()) for n, s in streams.items()}}
     for name, ids in streams.items():
         ids.tofile(tmp_path / (name + ".u16"))
@@ -58,6 +59,8 @@ def test_rank_partition_matches_single_worker(tmp_path, monkeypatch):
         assert valid[i, :len(counts)].tolist() == counts
         for j, n in enumerate(counts):
             np.testing.assert_array_equal(rows[i, j, :n+1], reference[j, :n+1])
+            assert (rows[i, j, n+1:] == reference[j, n]).all()
+        assert not rows[i, len(counts):].any()
     (tmp_path / "a.u16").write_bytes(bytes(132))
     with pytest.raises(ValueError, match="invalid training stream"):
         gpu.stage(tmp_path, m, 0, 2, rows=2, length=4)
@@ -85,10 +88,10 @@ def test_ms50_kernel_comparison_is_benchmark_only(monkeypatch):
 
     inputs = ["mix", "kernels"]
     default = gpu.parse_args([*inputs, "--private-return"])
-    assert default.steps == 7630 and not default.vector_loss and not default.timings
-    trial = gpu.parse_args([*inputs, "--steps", "40", "--timings", "--vector-loss"])
-    assert trial.vector_loss and trial.timings and trial.profile == "ms-50m"
-    for mode in ("--timings", "--vector-loss"):
+    assert default.steps == 7630 and not (default.vector_loss or default.timings or default.overlap_grad)
+    trial = gpu.parse_args([*inputs, "--steps", "40", "--timings", "--vector-loss", "--overlap-grad"])
+    assert trial.vector_loss and trial.timings and trial.overlap_grad and trial.profile == "ms-50m"
+    for mode in ("--timings", "--vector-loss", "--overlap-grad"):
         for extra in (["--private-return"], ["--profile", "ms-100m"]):
             with pytest.raises(SystemExit):
                 gpu.parse_args([*inputs, mode, *extra])
@@ -98,6 +101,57 @@ def test_ms50_kernel_comparison_is_benchmark_only(monkeypatch):
     rows = [(4, 1, 2, 0.5), (1, 4, 2, 0.5), (1, 1, 5, 0.5)]
     assert gpu.timing_summary(rows) == {"copy_and_graph": 1, "gradient_reduce": 1,
                                         "clip_and_adamw": 2, "step": 7, "isolated_loss": 0.5}
+
+
+def test_split_backward_matches_full_gradient_and_waits(monkeypatch):
+    torch = pytest.importorskip("torch")
+    from mindseed import train
+
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import bench_8gpu as gpu
+
+    model = train.Decoder((16, 2, 2, 32, 32, 8), 32)
+    params = list(model.parameters())
+    flat = torch.empty(sum(p.numel() for p in params))
+    for p, buf in zip(params, flat.split([p.numel() for p in params]), strict=True):
+        p.grad = buf.view_as(p)
+    split = gpu.SplitBackward(model, flat)
+
+    def check_batch(offset):
+        ids = torch.arange(offset, offset+8).reshape(1, 8)
+        flat.zero_()
+        model(ids).square().mean().backward()
+        expected = flat.clone()
+        flat.zero_()
+        with split.boundary.register_forward_hook(split.detach):
+            model(ids).square().mean().backward()
+        assert torch.count_nonzero(split.lower) == 0
+        upper = split.upper.clone()
+        order = []
+
+        class Pending:
+            def wait(self):
+                assert torch.equal(split.upper, upper)
+                assert torch.count_nonzero(split.lower) > 0
+                order.append("wait")
+
+        def reduce(buf, async_op=False):
+            if async_op:
+                assert buf is split.upper and torch.count_nonzero(split.lower) == 0
+                order.append("upper")
+                return Pending()
+            assert buf is split.lower
+            order.append("lower")
+
+        split.reduce(reduce, split.finish, None)
+        assert order == ["upper", "wait", "lower"]
+        torch.testing.assert_close(flat, expected, rtol=0, atol=0)
+
+    check_batch(0)
+    check_batch(8)
+    model.output.weight = model.token_embd.weight
+    with pytest.raises(ValueError, match="disjoint"):
+        gpu.SplitBackward(model, flat)
 
 
 def test_confidential_offers_are_region_specific(monkeypatch):

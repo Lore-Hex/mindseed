@@ -153,6 +153,7 @@ Only on an approved benchmark node, compare the same stream prefix and seed:
 ```sh
 "$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$SMALL" .local/kernels --steps 64 --timings
 "$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$SMALL" .local/kernels --steps 64 --timings --vector-loss
+"$PY" -I -B -m torch.distributed.run --standalone --nproc-per-node=8 scripts/bench_8gpu.py "$SMALL" .local/kernels --steps 64 --timings --overlap-grad
 ```
 
 Use a loopback-only training network. The flags are not allowed with
@@ -164,6 +165,20 @@ Repeat in reverse order and check throughput without instrumentation before
 choosing a winner. Require a complete same-budget run and held-out quality
 comparison before changing the measured guest.
 
+The third run changes communication only. After block six the decoder
+passes its activations to the upper half without retaining a gradient path
+across that boundary. When the upper gradients are ready it starts their
+all-reduce, propagates the activation gradient through the lower half,
+waits for the upper reduction and reduces the lower gradients. Clipping
+and AdamW still see the complete reduced gradient. The first and last
+selected batches must match the unsplit loss and gradient before any update.
+
+With overlap, `gradient_reduce` measures the remaining wait and the lower
+reduction, not all communication. A shorter wait only matters if the whole
+step also gets faster. `setup_seconds` includes preflight work and
+`cpu_stage_seconds` measures just the local validation and row gathering
+inside setup. Neither includes booting a VM.
+
 What to optimize next depends on where the time goes:
 
 * [llm.c](https://github.com/karpathy/llm.c/blob/master/llmc/fused_classifier.cuh):
@@ -172,8 +187,8 @@ What to optimize next depends on where the time goes:
   dominates but the classifier is cheap, profile fusing Q/K normalization
   with rotary position encoding, preserving the current model and export.
 * [Megatron Core](https://docs.nvidia.com/megatron-core/developer-guide/0.20.1/apidocs/core/core.distributed.distributed_data_parallel.html):
-  if gradient reduction is exposed, overlap buckets with backward computation.
-  Retain complete gradient reduction before clipping and the optimizer step.
+  compare the two-bucket overlap trial against the single reduction. Tune
+  the boundary only if communication still limits step time.
 * [TorchTitan](https://github.com/pytorch/torchtitan): measure end-to-end
   throughput and quality alongside kernel times. Keep launch, proof verification,
   preparation, training and delivery separate. No telemetry export from the guest.
