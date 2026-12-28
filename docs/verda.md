@@ -199,12 +199,19 @@ PY=.venv/bin/python
 PIN=$("$PY" -I -B verda/client.py measure .local/verda-boot "$OVMF")
 # On this same operator machine immediately before submitting the actual order:
 ORDER_EPOCH=$("$PY" -I -c 'import time; print(time.time())')
-# After provisioning, use the original timestamp, not the time the VM became ready.
+# As soon as Verda assigns the IP, while the guest may still be booting:
 "$PY" -I -B verda/client.py receive "$IP" --measurement "$PIN" --expect-issuer "$ISSUER_SHA256" \
-  --checker "$CHECK" --order-epoch "$ORDER_EPOCH" \
+  --checker "$CHECK" --order-epoch "$ORDER_EPOCH" --wait-ready 180 \
   --nv-image "$LOCAL_VERIFIER_ID" --output "$HOME/.mindseed/cache/$RUN_ID"
 "$PY" -I -B verda/evaluate.py "$HOME/.mindseed/cache/$RUN_ID" --llama-dir "$MINDSEED_LLAMA_DIR"
 ```
+
+`--wait-ready` retries transient TCP connection failures to the assigned
+worker only, for at most the specified number of seconds (default: one
+attempt). Never restart the clock when the listener becomes ready. A failed
+TLS handshake, appraisal, job or download ends the attempt. The Turin
+checker fetches the AMD VCEK and revocation list concurrently; both must
+pass verification before the GPU evidence can authorize a job.
 
 The v5 session runs exactly one 49,297,408-parameter model from scratch on
 1B targets. Rebuild and remeasure the guest: the older paired and unfused
@@ -227,11 +234,29 @@ and `under_five_minutes`. The guest cannot supply these fields. Without a
 timestamp, `connect_to_cache_seconds` is a staged result only. Local inference
 and billing through terminal deletion are measured separately.
 
+The receipt's `client_stages_seconds` splits `connect_to_cache_seconds`
+into listener wait and TLS, evidence collection, verification, the wait
+for the first result byte, download, and decryption through verified local
+readback. Add `order_to_connect_seconds` (order to first connection attempt)
+once. Don't also add `process_seconds`: it is inside the wait for the result,
+which also includes GPU readiness checks, teardown and sealing.
+
 The [public comparison](education.md#ms-50m-on-one-billion-targets)
 spent 163.83 seconds in the staged fused process. That would leave
 136.17 seconds for **all** other work on a 300-second clock, assuming
 identical training speed. Neither that assumption nor the cold-start time
 has been verified with confidential hardware. Only the live receipt counts.
+
+On 2026-12-28 a separate FIN-03 CPU test copied 4,729 MiB of generated
+data from scratch disk to RAM in 8.10 s and checked it with BusyBox SHA-256
+in 3.14 s. Three 52,615,968-byte synthetic returns from that CPU to an M4 Max
+took 29.63, 18.10 and 19.36 s from requesting the payload through local
+readback. These were sealed bytes over one established mutual TLS connection
+inside an SSH tunnel, using disposable identities. No weights, GPU, real
+boot disk or hardware evidence were involved. The staged process above plus
+the median return leaves about 117 s for the rest, **not** a measured cold
+start. A different network path, confidential memory or slower GPU collectives
+can change the budget substantially.
 
 Preloading the inputs in the disk does not stage that disk at the provider.
 [Installing a custom OS](https://docs.verda.com/confidential-computing/booting-a-custom-os/)

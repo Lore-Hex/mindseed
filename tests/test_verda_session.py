@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run a real mTLS session and sealed returns; substitute only hardware and training."""
+import errno
 import json
 import socket
 import time
@@ -79,6 +80,40 @@ def test_order_start(monkeypatch):
             client.order_start(epoch)
 
 
+def test_wait_for_listener_only(monkeypatch):
+    pytest.importorskip("nacl")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import client
+
+    waits, timeouts = [], []
+    monkeypatch.setattr(client, "time", SimpleNamespace(monotonic=lambda: sum(waits), sleep=waits.append))
+    refused = ConnectionRefusedError(errno.ECONNREFUSED, "booting")
+    ready = SimpleNamespace(settimeout=timeouts.append)
+    attempts = iter([refused, TimeoutError(), ready, refused, refused,
+                     PermissionError(errno.EACCES, "not allowed"), refused])
+
+    def connect(address, timeout):
+        assert address == ("192.0.2.1", 8443)
+        assert 0 < timeout <= 10
+        result = next(attempts)
+        if isinstance(result, OSError):
+            raise result
+        return result
+
+    monkeypatch.setattr(client, "socket", SimpleNamespace(create_connection=connect))
+    assert client.connect_worker("192.0.2.1", 10) is ready
+    assert timeouts == [10] and waits == [0.5, 0.5]
+    with pytest.raises(TimeoutError, match="did not start"):
+        client.connect_worker("192.0.2.1", 1)
+    with pytest.raises(PermissionError):
+        client.connect_worker("192.0.2.1", 10)
+    with pytest.raises(ConnectionRefusedError):
+        client.connect_worker("192.0.2.1", 0)
+    with pytest.raises(ValueError):
+        client.connect_worker("192.0.2.1", 301)
+    assert sum(waits) == 2
+
+
 @pytest.mark.parametrize("failure", [None, "appraisal", "mode", "inventory", "disabled",
                                       "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
@@ -126,7 +161,7 @@ def test_single_session(monkeypatch, tmp_path, failure):
         info = {"profile": "ms-100m" if failure == "wrong-model" else profile,
                 "q8_bytes": len(model), "root": mix.MS50_ROOT, "parameters": 49_297_408,
                 "targets": 1_000_000_000, "rank_cache": failure != "not-preloaded",
-                "under_five_minutes": True}
+                "client_stages_seconds": {"claimed": -10}, "under_five_minutes": True}
         if failure != "kernel-missing":
             info["kernel_sha256"] = guest.bench_8gpu.MEASURED_KERNELS
         return SimpleNamespace(stdout=pack.canonical(info))
@@ -241,6 +276,11 @@ def test_single_session(monkeypatch, tmp_path, failure):
             assert receipt["order_to_cache_seconds"] == pytest.approx(
                 receipt["connect_to_cache_seconds"] + 300)
             assert receipt["under_five_minutes"] is False
+            stages = receipt["client_stages_seconds"]
+            assert "claimed" not in stages and all(x >= 0 for x in stages.values())
+            assert sum(stages.values()) == pytest.approx(receipt["connect_to_cache_seconds"])
+            delivery = stages["wait_for_result"] + stages["download"] + stages["decrypt_and_cache"]
+            assert delivery == pytest.approx(receipt["job_to_cache_seconds"])
             assert receipt["process_seconds"] >= 0
             assert receipt["kernel_sha256"] == client.bench_8gpu.MEASURED_KERNELS
             assert not (result_dir / "ms-100m.gguf").exists()

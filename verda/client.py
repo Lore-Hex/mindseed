@@ -2,6 +2,7 @@
 """Operator-only client. Compute references on a trusted host, never from the rental."""
 import argparse
 import datetime as dt
+import errno
 import ipaddress
 import json
 import math
@@ -134,7 +135,44 @@ def order_start(epoch):
     return time.monotonic() - (now - epoch)
 
 
+def connect_worker(address, wait):
+    """Wait only for TCP readiness. Never retry an authenticated session or job."""
+    if not 0 <= wait <= 300:
+        raise ValueError("expected a readiness wait of 0 to 300 seconds")
+    deadline = time.monotonic() + wait
+    while True:
+        remaining = deadline - time.monotonic()
+        if wait and remaining <= 0:
+            raise TimeoutError("worker did not start listening in time")
+        try:
+            raw = socket.create_connection((str(address), 8443),
+                                           timeout=min(2, remaining) if wait else 10)
+        except OSError as exc:
+            if not wait or (not isinstance(exc, TimeoutError) and exc.errno not in
+                            (errno.ECONNREFUSED, errno.EHOSTUNREACH, errno.ENETUNREACH)):
+                raise
+            time.sleep(min(0.5, max(0, deadline - time.monotonic())))
+            continue
+        raw.settimeout(10)
+        return raw
+
+
+class TimedReturn:
+    """Observe the first decrypted TLS bytes without changing session framing."""
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.first_byte = None
+
+    def recv(self, size):
+        data = self.conn.recv(size)
+        if self.first_byte is None and data:
+            self.first_byte = time.monotonic()
+        return data
+
+
 def receive_models(conn, *, output, verify, started, ordered=None):
+    connected = time.monotonic()
     key = PrivateKey.generate()
     recipient = bytes(key.public_key)
     challenge = evidence.nonce(recipient.hex(), pack.digest(conn.getpeercert(binary_form=True)))
@@ -143,11 +181,16 @@ def receive_models(conn, *, output, verify, started, ordered=None):
         folder = Path(directory)
         (folder / "snp.bin").write_bytes(session.receive(conn, evidence.REPORT_SIZE))
         (folder / "gpu.json").write_bytes(session.receive(conn, evidence.LIMIT))
+        collected = time.monotonic()
         verify(folder, challenge)
     verified = time.monotonic()
     session.send(conn, bytes.fromhex(challenge))
     profile = session.PROFILE
-    data = SealedBox(key).decrypt(session.receive(conn, session.MAX_MODEL + 65536))
+    response = TimedReturn(conn)
+    sealed = session.receive(response, session.MAX_MODEL + 65536)
+    received = time.monotonic()
+    data = SealedBox(key).decrypt(sealed)
+    del sealed
     info, model = session.result(data, profile, mix.MS50_ROOT)
     session.check_preload(info, bench_8gpu.MEASURED_KERNELS)
     cached = output / (profile + ".gguf")
@@ -156,6 +199,16 @@ def receive_models(conn, *, output, verify, started, ordered=None):
         cached.unlink(missing_ok=True)
         raise ValueError("cached model digest mismatch")
     now = time.monotonic()
+    # Non-overlapping intervals on the operator clock. The guest process
+    # runs inside wait_for_result; don't count its reported time twice.
+    info["client_stages_seconds"] = {
+        "wait_and_tls": connected - started,
+        "collect_evidence": collected - connected,
+        "verify_evidence": verified - collected,
+        "wait_for_result": response.first_byte - verified,
+        "download": received - response.first_byte,
+        "decrypt_and_cache": now - received,
+    }
     info.update(connect_to_verified_seconds=verified-started, job_to_cache_seconds=now-verified,
                 connect_to_cache_seconds=now-started)
     # Only the operator can measure provisioning. A guest cannot report a cold start.
@@ -185,6 +238,8 @@ def main():
         command.add_argument("--expect-issuer", help="SHA-256 of the image issuer (DER)")
     job.add_argument("--order-epoch", type=float,
                      help="Unix seconds recorded immediately before ordering the rental")
+    job.add_argument("--wait-ready", type=int, default=0, metavar="SECONDS",
+                     help="wait up to 300 seconds for the booting worker to listen (default: once)")
     job.add_argument("address", type=ipaddress.IPv4Address)
     job.add_argument("--measurement", required=True)
     job.add_argument("--checker", type=Path, required=True)
@@ -211,7 +266,7 @@ def main():
         appraise(folder, challenge, args)
 
     started = time.monotonic()
-    with (socket.create_connection((str(args.address), 8443), timeout=10) as raw,
+    with (connect_worker(args.address, args.wait_ready) as raw,
           ctx.wrap_socket(raw) as conn):
         conn.settimeout(480)
         receive_models(conn, output=args.output, verify=verify, started=started, ordered=ordered)

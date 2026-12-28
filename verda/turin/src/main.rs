@@ -8,7 +8,7 @@ use stogas_sev_snp::{
     TcbVersion, kds, verify,
 };
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const FLOOR: u64 = 0x7600000008010101;
 
 fn platform_policy(data: [u8; 64], floor: u64) -> Result<Policy> {
@@ -109,6 +109,16 @@ fn fetch(path: &str) -> Result<Vec<u8>> {
     Ok(out.stdout)
 }
 
+fn collateral(path: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+    // Both requests are independent. Always join before returning, including on error.
+    std::thread::scope(|scope| {
+        let crl = scope.spawn(|| fetch(&kds::crl_path(Product::Turin)));
+        let leaf = fetch(path);
+        let crl = crl.join().map_err(|_| "AMD CRL lookup failed")?;
+        Ok((leaf?, crl?))
+    })
+}
+
 fn reference<const N: usize>(s: &str) -> Result<[u8; N]> {
     if s.len() != 2 * N || !s.is_ascii() {
         return Err("invalid reference size".into());
@@ -163,8 +173,7 @@ fn main() -> Result<()> {
         .take(REPORT_SIZE as u64 + 1)
         .read_to_end(&mut raw)?;
     let path = vcek_path(&raw)?;
-    let leaf = fetch(&path)?;
-    let crl = fetch(&kds::crl_path(Product::Turin))?;
+    let (leaf, crl) = collateral(&path)?;
     let endorsements = Endorsements {
         leaf: &leaf,
         intermediate: None,
@@ -247,8 +256,7 @@ mod tests {
         };
         assert!(check(&raw, &leaf, Some(&crl), &fixture, when)?.revocation_checked());
         if std::env::var("MINDSEED_TEST_LIVE_KDS").as_deref() == Ok("1") {
-            let current_leaf = fetch(&vcek_path(&raw)?)?;
-            let current_crl = fetch(&kds::crl_path(Product::Turin))?;
+            let (current_leaf, current_crl) = collateral(&vcek_path(&raw)?)?;
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
             let live = check(&raw, &current_leaf, Some(&current_crl), &fixture, now)?;
             assert!(live.revocation_checked());
