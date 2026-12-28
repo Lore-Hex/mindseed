@@ -6,12 +6,71 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import bench_8gpu as gpu
 import bench_reader as bench
 import prepare_classroom
+import prepare_extract as extract
 import prepare_reader as reader
 import reader_exam
 
 from mindseed import mix
+
+
+def test_extract_curriculum_no_spurious_negatives():
+    import random
+
+    rng = random.Random(42)
+    rows = [("[T] Before. First. Second. After.\nQuestion: Where?\nAnswer:", ["First. Second"]),
+            ("[T] Unknown.\nQuestion: When?\nAnswer:", [])]
+    short, = extract.examples(rows, 0, rng)
+    assert short == ("[T] First. Second.\nQuestion: Where?\nAnswer:", "First. Second", True)
+    longer, = extract.examples(rows, 1, rng)
+    assert longer[0] == rows[0][0]
+    assert next(extract.examples(rows, None, rng))[0] == rows[0][0]
+
+
+def test_extract_only_changes_target_weights():
+    torch = pytest.importorskip("torch")
+    assert extract.FLAG == gpu.VOCAB
+    ids = np.array([[[2, 3, 4 + gpu.VOCAB, 5 + gpu.VOCAB, 6]]], dtype=np.int16)
+    batches = gpu.DeviceBatches(ids, np.array([[3]]), "cpu")
+    x = torch.empty((1, 4), dtype=torch.long)
+    y = torch.empty_like(x)
+    w = torch.empty_like(x, dtype=torch.bfloat16)
+    batches.copy(0, x, y, w)
+    assert x.tolist() == [[2, 3, 4, 5]]
+    assert y.tolist() == [[3, 4, 5, -100]]
+    assert w.tolist() == [[1, 32, 32, 1]]
+    assert ids.max() == 5 + gpu.VOCAB
+
+
+def test_extract_requires_pinned_overlay(tmp_path):
+    (tmp_path / "mix.json").write_text('{"root":"other"}')
+    with pytest.raises(ValueError, match="wrong Extract overlay"):
+        extract.batches(None, None, tmp_path, 128)
+
+
+def test_single_preserves_steps_and_masks(monkeypatch):
+    monkeypatch.setattr(gpu, "ROWS", 2)
+    monkeypatch.setattr(gpu, "LENGTH", 4)
+
+    def cached(folder, manifest, rank, steps):
+        ids = np.stack([np.full((2, 5), 10 * i + rank) for i in range(steps)])
+        counts = np.full((steps, 2), 4)
+        if rank == 7:
+            counts[-1, 1] = 1
+        return ids, counts
+
+    monkeypatch.setattr(gpu, "stage_cached", cached)
+    ids, counts = gpu.stage_single(None, None, 2)
+    assert ids[:, 0, 0].tolist() == list(range(8)) + list(range(10, 18))
+    assert counts.reshape(2, -1).sum(1).tolist() == [64, 61]
+    job = ["mix", "kernels", "--public-mix", "extract", "--single"]
+    assert not gpu.parse_args(job).fused_qk
+    for flags in (job + ["--private-return"], job + ["--fused-qk"],
+                  ["mix", "kernels", "--single"]):
+        with pytest.raises(SystemExit):
+            gpu.parse_args(flags)
 
 
 def test_cannot_substitute_a_split_or_unverified_data(tmp_path):

@@ -40,6 +40,7 @@ PUBLIC_RANKS = {
     "books": "fc4957bd51b6eb0a34ac70360e8db226c85fafbd16f7dd49a02aae884c6b366a",
     "reader": "e981371b6288ae4a7c9347ec8d2da30086512e3ca06c13fe9a684c736dd885be",
     "books-reader": "d5152d20b71bc147fa024e0451f6968e5de0ba6f99d81162ba7dead7048daff2",
+    "extract": "ab13642a0f39baad9dead45451e510483977af2dd852f36390e066f96cc17502",
 }
 
 
@@ -158,6 +159,17 @@ def stage_cached(folder, manifest, rank, steps):
 def check(status):
     if status:
         raise RuntimeError(f"CUDA driver error {status}")
+
+
+def stage_single(folder, manifest, steps):
+    """Preserve global batch order: step 0 ranks 0..7, then step 1 ranks 0..7, etc."""
+    import numpy as np
+
+    ids = np.empty((steps * GPUS, ROWS, LENGTH + 1), dtype=np.int16)
+    valid = np.empty((steps * GPUS, ROWS), dtype=np.int32)
+    for rank in range(GPUS):
+        ids[rank::GPUS], valid[rank::GPUS] = stage_cached(folder, manifest, rank, steps)
+    return ids, valid
 
 
 class Loss:
@@ -292,12 +304,17 @@ class DeviceBatches:
             masks = torch.arange(length, device=device) >= limits[:, :, None]
             self.padding = dict(zip(partial.tolist(), masks.unbind(), strict=True))
 
-    def copy(self, index, x, y):
+    def copy(self, index, x, y, weights=None):
         if index < 0:
             raise IndexError("padding masks require a nonnegative batch index")
         batch = self.data[index]
         x.copy_(batch[:, :-1])
         y.copy_(batch[:, 1:])
+        if weights is not None:
+            # Extract stores the answer bit on the target, not the preceding token.
+            weights.copy_(y >= VOCAB).mul_(31).add_(1)
+            x.remainder_(VOCAB)
+            y.remainder_(VOCAB)
         if (mask := self.padding.get(index)) is not None:
             y.masked_fill_(mask, -100)
 
@@ -328,11 +345,14 @@ def benchmark(args, rank, started):
     loader = stage_cached if args.private_return or args.rank_cache else stage
     if args.synthetic:
         ids, valid = synthetic_batches(rank, args.steps)
+    elif args.single:
+        ids, valid = stage_single(args.mix, manifest, args.steps)
     else:
         ids, valid = loader(args.mix, manifest, rank, args.steps)
     stage_seconds = time.monotonic() - stage_start
-    counts = torch.from_numpy(valid.sum(axis=1)).cuda()
-    dist.all_reduce(counts)
+    counts = torch.from_numpy(valid.reshape(args.steps, -1).sum(axis=1)).cuda()
+    if not args.single:
+        dist.all_reduce(counts)
     expected = [min(GLOBAL_BATCH, BUDGET - i * GLOBAL_BATCH) for i in range(args.steps)]
     if counts.tolist() != expected:
         raise ValueError("incorrect distributed sample counts")
@@ -352,6 +372,8 @@ def benchmark(args, rank, started):
     opt = torch.optim.AdamW(params, lr=0.0006, betas=(0.9, 0.95), weight_decay=0.1, fused=True)
     x = torch.zeros((ROWS, LENGTH), dtype=torch.long, device="cuda")
     y = torch.zeros_like(x)
+    weights = (torch.ones_like(y, dtype=torch.bfloat16)
+               if args.public_mix == "extract" else None)
     if args.fused_qk:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from fused_qk import FusedQK, check_equivalence, check_replay
@@ -367,13 +389,17 @@ def benchmark(args, rank, started):
         with torch.autocast("cuda", dtype=torch.bfloat16):
             logits = model(x)
         score = kernel(logits.detach(), y).sum()
+        if weights is not None:
+            # The loss kernel has replaced the logits with dL/dlogits. Keep the
+            # reported NLL unweighted; only amplify the answer gradients.
+            logits.detach().mul_(weights.unsqueeze(-1))
         logits.backward(logits.detach())
         return score
 
     if args.pack_projections:
         # Same individual weights, different BF16 accumulation order in dX.
         # Compare the whole gradient before capturing a graph or taking a step.
-        batches.copy(0, x, y)
+        batches.copy(0, x, y, weights)
         reference_loss = backward().detach()
         reference_grad = flat.clone()
         for layer in model.blk:
@@ -422,7 +448,7 @@ def benchmark(args, rank, started):
         # Different inputs catch stale graph buffers. Check the masked tail
         # on full runs too. No optimizer or scheduler updates in this gate.
         for batch, tail in ((0, False), (args.steps - 1, True)):
-            batches.copy(batch, x, y)
+            batches.copy(batch, x, y, weights)
             if args.fused_qk:
                 # A timing prefix normally has no masked tail. Exercise one
                 # in the scratch labels without touching the training inputs.
@@ -447,7 +473,11 @@ def benchmark(args, rank, started):
     if args.timings:
         events = [[torch.cuda.Event(enable_timing=True) for _ in range(6)] for _ in range(32)]
         time_loss(kernel, events)
-    dist.barrier()
+    if args.single:
+        accumulated = torch.empty_like(flat)
+        total_score = torch.empty_like(score)
+    else:
+        dist.barrier()
     torch.cuda.synchronize()
     loop = time.monotonic()
     for i, n in enumerate(expected):
@@ -455,8 +485,20 @@ def benchmark(args, rank, started):
         sample = events[i - 8] if 8 <= i < 8 + len(events) else None
         if sample:
             sample[0].record()
-        batches.copy(i, x, y)
-        replay(sample)
+        if args.single:
+            # Each gradient already contains 1/GLOBAL_BATCH from the loss kernel.
+            # Add, rather than average, exactly as NCCL SUM does across ranks.
+            accumulated.zero_()
+            total_score.zero_()
+            for micro in range(i * GPUS, (i + 1) * GPUS):
+                batches.copy(micro, x, y, weights)
+                graph.replay()
+                accumulated.add_(flat)
+                total_score.add_(score)
+            flat.copy_(accumulated)
+        else:
+            batches.copy(i, x, y, weights)
+            replay(sample)
         if sample:
             sample[2].record()
         if n != GLOBAL_BATCH:
@@ -468,8 +510,9 @@ def benchmark(args, rank, started):
         if sample:
             sample[3].record()
         if i == 0 or i % 250 == 249 or i + 1 == args.steps:
-            dist.all_reduce(score)
-            loss = score.item() / n
+            if not args.single:
+                dist.all_reduce(score)
+            loss = (total_score if args.single else score).item() / n
             if not math.isfinite(loss):
                 raise ValueError("nonfinite loss")
             if rank == 0:
@@ -484,6 +527,11 @@ def benchmark(args, rank, started):
         details["rank0_median_ms"] = timing_summary(rows)
     if args.vector_loss or events or split or args.rank_cache or args.private_return:
         details["rank_cache"] = loader is stage_cached
+        if args.single:
+            details["microbatches_per_update"] = GPUS
+            details["kernel_sha256"] = {"loss-sm90.cubin": KERNELS[(9, 0)]}
+        if weights is not None:
+            details["answer_weight"] = 32
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
         details["overlap_grad"] = bool(split)
         if args.fused_qk:
@@ -524,7 +572,8 @@ def benchmark(args, rank, started):
             "before": before, "after": after,
             **details,
         }, allow_nan=False))
-    dist.barrier()
+    if not args.single:
+        dist.barrier()
 
 
 def parse_args(argv=None):
@@ -548,13 +597,18 @@ def parse_args(argv=None):
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--public-mix", choices=PUBLIC_RANKS,
                         help="fixed MS-50M comparison, public rank cache and RAM-only return")
+    parser.add_argument("--single", action="store_true",
+                        help="public H100 comparison only: accumulate all eight ranks locally")
     args = parser.parse_args(argv)
+    if args.single and (not args.public_mix or args.fused_qk):
+        parser.error("single-GPU runs require a public recipe and the SM90 loss kernel")
     if args.public_mix:
         if (args.private_return or args.classroom or args.synthetic or args.timings
                 or args.steps != STEPS or args.profile != "ms-50m" or args.vector_loss
                 or args.overlap_grad or args.pack_projections):
             parser.error("public mixes require the fixed full public MS-50M run")
-        args.rank_cache = args.fused_qk = True
+        args.rank_cache = True
+        args.fused_qk = not args.single
     if args.synthetic and (not args.timings or args.steps > 256 or args.mix != Path("-")
                            or args.rank_cache or args.classroom or args.private_return):
         parser.error("synthetic timings require mix -, 40-256 steps and no corpus or return")
@@ -595,6 +649,14 @@ if __name__ == "__main__":
     import torch
     import torch.distributed as dist
 
+    if args.single:
+        if (torch.cuda.device_count() != 1 or torch.cuda.get_device_capability() != (9, 0)
+                or "H100" not in torch.cuda.get_device_name() or "WORLD_SIZE" in os.environ):
+            raise SystemExit("single mode requires one isolated H100")
+        torch.cuda.set_device(0)
+        torch.set_num_threads(2)
+        benchmark(args, 0, started)
+        sys.exit(0)
     if torch.cuda.device_count() != GPUS:
         raise SystemExit("requires eight GPUs")
     rank = int(os.environ["LOCAL_RANK"])

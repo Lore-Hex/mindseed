@@ -33,7 +33,9 @@ def comparison_batches(source, textbooks, overlay):
     return ids, counts
 
 
-def prepare(source, dest, manifest, *, textbooks=None, overlay=None):
+def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=None):
+    if extract and (not textbooks or overlay or manifest["root"] != mix.MS50_ROOT):
+        raise ValueError("Extract requires Books and its own reading overlay")
     if dest.exists() or dest.resolve().is_relative_to(source.resolve()):
         raise ValueError("choose a new rank cache outside the source")
     dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -47,7 +49,13 @@ def prepare(source, dest, manifest, *, textbooks=None, overlay=None):
             pack.atomic(scratch / filename, content)
         pack.atomic(scratch / "mix.json", pack.canonical(manifest))
         # Reconstruct each complete global batch once, then cut it by worker.
-        if textbooks or overlay:
+        if extract:
+            import prepare_extract
+
+            mix.verify(source, manifest)
+            root = gpu.public_root("extract")
+            ids, counts = prepare_extract.batches(source, textbooks, extract, gpu.ROWS * gpu.GPUS)
+        elif textbooks or overlay:
             mix.verify(source, manifest)
             name = "books-reader" if textbooks and overlay else "books" if textbooks else "reader"
             root = gpu.public_root(name)
@@ -98,14 +106,16 @@ if __name__ == "__main__":
     p.add_argument("--classroom", action="store_true")
     p.add_argument("--textbooks", type=Path, help="use the pinned Classroom textbook and Khan streams")
     p.add_argument("--overlay", type=Path, help="use the pinned late SQuAD training windows")
+    p.add_argument("--extract", type=Path, help="use the progressive answer-weighted overlay")
     p.add_argument("--compare", action="store_true", help="also time original serial staging")
     args = p.parse_args()
-    if (args.textbooks or args.overlay) and (args.classroom or args.compare):
+    if (args.textbooks or args.overlay or args.extract) and (args.classroom or args.compare):
         p.error("Reader variants have no Classroom or unpartitioned loader")
     m = (gpu.classroom_manifest(args.source) if args.classroom
          else mix.load(args.source, mix.MS50_ROOT))
     start = time.monotonic()
-    root = prepare(args.source, args.dest, m, textbooks=args.textbooks, overlay=args.overlay)
+    root = prepare(args.source, args.dest, m, textbooks=args.textbooks, overlay=args.overlay,
+                   extract=args.extract)
     m = {**m, "root": root}
     report = {"root": m["root"], "targets": gpu.BUDGET,
               "prepare_seconds": time.monotonic() - start,

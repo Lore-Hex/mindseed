@@ -20,7 +20,7 @@ def test_public_mixes_isolated(recipe):
     import bench_8gpu as gpu
 
     assert gpu.public_root("education") == mix.MS50_ROOT
-    assert len({gpu.public_root(name) for name in gpu.PUBLIC_RANKS}) == 4
+    assert len({gpu.public_root(name) for name in gpu.PUBLIC_RANKS}) == 5
     for name, pin in gpu.PUBLIC_RANKS.items():
         assert gpu.RANK_PINS[gpu.public_root(name)] == pin
         args = ["mix", "kernels", "--public-mix", name]
