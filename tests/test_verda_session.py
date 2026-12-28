@@ -114,7 +114,42 @@ def test_wait_for_listener_only(monkeypatch):
     assert sum(waits) == 2
 
 
-@pytest.mark.parametrize("failure", [None, "sev", "driver", "appraisal", "mode", "inventory", "disabled",
+def test_guest_creates_nodes_without_udev(monkeypatch, tmp_path):
+    pytest.importorskip("nacl")
+    pytest.importorskip("aiohttp")
+    monkeypatch.syspath_prepend(str(ROOT / "verda"))
+    import guest
+
+    (tmp_path / "dev").mkdir()
+    (tmp_path / "run").mkdir()
+    devices = set()
+
+    def path(*parts):
+        target = Path(*parts)
+        if len(parts) == 1:
+            return tmp_path / target.relative_to("/")
+        return SimpleNamespace(is_char_device=lambda: target.name in devices)
+
+    def helper(command, *args):
+        assert command == "nvidia-modprobe"
+        assert (tmp_path / "dev/char").is_dir()
+        if args == ("-u", "-c", "0"):
+            devices.update(("nvidia-uvm", "nvidia-uvm-tools"))
+            return
+        assert args[::2] == ("-c",) * 9
+        devices.update("nvidiactl" if n == "255" else f"nvidia{n}" for n in args[1::2])
+
+    monkeypatch.setattr(guest, "Path", path)
+    monkeypatch.setattr(guest, "run", helper)
+    guest.device_nodes()
+    assert len(devices) == 11
+    devices.remove("nvidia-uvm")
+    monkeypatch.setattr(guest, "run", lambda *_: None)
+    with pytest.raises(ValueError, match="missing NVIDIA character device"):
+        guest.device_nodes()
+
+
+@pytest.mark.parametrize("failure", [None, "sev", "driver", "devices", "appraisal", "mode", "inventory", "disabled",
                                       "unknown", "duplicate", "inactive", "missing", "shutdown",
                                       "preflight", "missing-gpu", "duplicate-gpu", "swapped",
                                       "delivery", "wrong-model", "interrupted", "network",
@@ -224,7 +259,11 @@ def test_single_session(monkeypatch, tmp_path, failure):
     monkeypatch.setattr(guest, "socket", SimpleNamespace(if_nameindex=lambda: interfaces))
     monkeypatch.setattr(guest.evidence, "collect", collect)
     monkeypatch.setattr(guest, "run", run)
-    monkeypatch.setattr(guest, "device_nodes", lambda: None)
+    def nodes():
+        if failure == "devices":
+            raise OSError("sensitive diagnostic")
+
+    monkeypatch.setattr(guest, "device_nodes", nodes)
     monkeypatch.setattr(guest, "RETURN_DIR", tmp_path / "ram")
     monkeypatch.setattr(guest, "subprocess", SimpleNamespace(run=job, PIPE=-1, DEVNULL=-3,
                                                             SubprocessError=guest.subprocess.SubprocessError))
@@ -258,8 +297,8 @@ def test_single_session(monkeypatch, tmp_path, failure):
                 start = time.monotonic()
                 client.receive_models(peer, output=result_dir, started=start, verify=verify,
                                       ordered=start-300)
-            elif failure in ("sev", "driver"):
-                name = "sev" if failure == "sev" else "nvidia"
+            elif failure in ("sev", "driver", "devices"):
+                name = "nvidia" if failure == "driver" else failure
                 with pytest.raises(ValueError, match=f"^unattested worker stopped at boot:{name}$"):
                     client.receive_models(peer, output=result_dir, started=time.monotonic(),
                                           verify=lambda *_: pytest.fail("unexpected appraisal"))
@@ -295,7 +334,7 @@ def test_single_session(monkeypatch, tmp_path, failure):
             assert receipt["process_seconds"] >= 0
             assert receipt["kernel_sha256"] == client.bench_8gpu.MEASURED_KERNELS
             assert not (result_dir / "ms-100m.gguf").exists()
-        elif failure in ("sev", "driver"):
+        elif failure in ("sev", "driver", "devices"):
             with pytest.raises(OSError, match="sensitive diagnostic"):
                 pending.result()
             assert not changes and not jobs and not result_dir.exists()

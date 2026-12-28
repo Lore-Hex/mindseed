@@ -102,6 +102,12 @@ report: `boot:sev`, `boot:nvidia`, `boot:uvm`, `boot:devices`, `boot:inventory`
 or `boot:evidence`. These stop the session before ReadyState changes.
 No stage label proves identity, health or a successful attestation.
 
+`boot:devices` means NVIDIA device setup failed **before** evidence collection.
+The minimal guest runs no udev. It creates `/dev/char` for the helper's device
+links and requests the control node (minor 255), GPU minors 0 through 7 and
+both UVM nodes (`-u -c 0`). The guest checks all eleven character devices
+before inventory. A successful module load alone is not sufficient.
+
 Before accepting connections the guest prints fixed stages to the serial
 console. For operators without console access, a dedicated 50 GiB staging
 volume can opt in to one last-stage record. Reserve two unused 4 KiB blocks

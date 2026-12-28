@@ -74,10 +74,17 @@ def configure():
 
 
 def device_nodes():
+    # No udev in this guest. nvidia-modprobe also creates /dev/char/M:m
+    # symlinks and exits nonzero if their parent directory is missing.
     Path("/run/lock").mkdir(exist_ok=True)
-    for idx in range(8):
-        run("nvidia-modprobe", "-c", str(idx))
-    run("nvidia-modprobe", "-u")
+    Path("/dev/char").mkdir(exist_ok=True)
+    minors = range(8)
+    run("nvidia-modprobe", "-c", "255", *(arg for i in minors for arg in ("-c", str(i))))
+    # -u alone loads the module but does not request either UVM node.
+    run("nvidia-modprobe", "-u", "-c", "0")
+    nodes = ["nvidiactl", "nvidia-uvm", "nvidia-uvm-tools", *(f"nvidia{i}" for i in minors)]
+    if not all(Path("/dev", name).is_char_device() for name in nodes):
+        raise ValueError("missing NVIDIA character device")
 
 
 def prepare_evidence(conn, reports, challenge):
