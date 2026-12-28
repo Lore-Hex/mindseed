@@ -36,8 +36,11 @@ def test_complete_questions_never_split_or_repeated():
 @pytest.mark.parametrize("books", [True, False])
 @pytest.mark.parametrize("qa", [True, False])
 def test_exact_allocations(monkeypatch, books, qa):
-    monkeypatch.setattr(prepare_classroom, "verify",
-                        lambda _: {"root": "book", "targets": prepare_classroom.TARGETS})
+    def verify_books(_, *, books_only):
+        assert books_only
+        return {"root": "book", "targets": prepare_classroom.TARGETS}
+
+    monkeypatch.setattr(prepare_classroom, "verify", verify_books)
     monkeypatch.setattr(reader, "verify", lambda _: {reader.QA: 31_121_408})
     targets, _ = bench.recipe(books, qa)
     assert sum(targets.values()) == 10**9

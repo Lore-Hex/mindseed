@@ -124,11 +124,13 @@ def exercises():
         yield group
 
 
-def verify(folder):
+def verify(folder, *, books_only=False):
     spec = bench_8gpu.classroom_manifest(folder)
     if spec["targets"] != TARGETS or spec["arc_sha256"] != ARC_SHA:
         raise ValueError("unexpected recipe")
     for name, size in TARGETS.items():
+        if books_only and name not in ("khan", "textbooks"):
+            continue
         path = folder / (name + ".u16")
         if (path.is_symlink() or path.stat().st_size != 2 * (size + 1)
                 or local.file_hash(path) != spec["sha256"][name]):

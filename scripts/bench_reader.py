@@ -30,7 +30,7 @@ def recipe(textbooks, overlay):
     if textbooks:
         import prepare_classroom
 
-        spec = prepare_classroom.verify(textbooks)
+        spec = prepare_classroom.verify(textbooks, books_only=True)
         roots["textbooks"] = spec["root"]
         targets.pop("cosmopedia-v2")
         for name in ("textbooks", "khan"):

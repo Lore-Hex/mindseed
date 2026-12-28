@@ -15,7 +15,25 @@ import bench_8gpu as gpu
 from mindseed import mix, pack
 
 
-def prepare(source, dest, manifest):
+def comparison_batches(source, textbooks, overlay):
+    from types import SimpleNamespace
+
+    import bench_reader
+
+    targets, _ = bench_reader.recipe(textbooks, overlay)
+    args = SimpleNamespace(base=source, textbooks=textbooks, overlay=overlay)
+    streams = bench_reader.open_streams(args, targets)
+    _, plan = bench_reader.schedule(targets, gpu.ROWS * gpu.GPUS)
+    ids, counts = bench_reader.partition(plan, streams, 0, 1)
+    # Match the reference stage() padding even though these labels are masked.
+    partial = (counts > 0) & (counts < gpu.LENGTH)
+    for i, j in zip(*partial.nonzero(), strict=True):
+        n = counts[i, j]
+        ids[i, j, n+1:] = ids[i, j, n]
+    return ids, counts
+
+
+def prepare(source, dest, manifest, *, textbooks=None, overlay=None):
     if dest.exists() or dest.resolve().is_relative_to(source.resolve()):
         raise ValueError("choose a new rank cache outside the source")
     dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -29,8 +47,15 @@ def prepare(source, dest, manifest):
             pack.atomic(scratch / filename, content)
         pack.atomic(scratch / "mix.json", pack.canonical(manifest))
         # Reconstruct each complete global batch once, then cut it by worker.
-        ids, counts = gpu.stage(source, manifest, 0, gpu.STEPS,
-                                rows=gpu.ROWS * gpu.GPUS, length=gpu.LENGTH, world=1)
+        if textbooks or overlay:
+            mix.verify(source, manifest)
+            name = "books-reader" if textbooks and overlay else "books" if textbooks else "reader"
+            root = gpu.public_root(name)
+            ids, counts = comparison_batches(source, textbooks, overlay)
+        else:
+            root = manifest["root"]
+            ids, counts = gpu.stage(source, manifest, 0, gpu.STEPS,
+                                    rows=gpu.ROWS * gpu.GPUS, length=gpu.LENGTH, world=1)
         hashes = []
         for rank in range(gpu.GPUS):
             part = slice(rank * gpu.ROWS, (rank + 1) * gpu.ROWS)
@@ -44,10 +69,11 @@ def prepare(source, dest, manifest):
                     del block
             hashes.append(h.hexdigest())
         checks = pack.canonical(hashes)
-        if pack.digest(checks) != gpu.RANK_PINS.get(manifest["root"]):
+        if pack.digest(checks) != gpu.RANK_PINS.get(root):
             raise ValueError("rank data differs from original loader")
         pack.atomic(scratch / "ranks.json", checks)
         scratch.rename(dest)
+        return root
     finally:
         if scratch.exists():
             shutil.rmtree(scratch)
@@ -70,12 +96,17 @@ if __name__ == "__main__":
     p.add_argument("source", type=Path)
     p.add_argument("dest", type=Path)
     p.add_argument("--classroom", action="store_true")
+    p.add_argument("--textbooks", type=Path, help="use the pinned Classroom textbook and Khan streams")
+    p.add_argument("--overlay", type=Path, help="use the pinned late SQuAD training windows")
     p.add_argument("--compare", action="store_true", help="also time original serial staging")
     args = p.parse_args()
+    if (args.textbooks or args.overlay) and (args.classroom or args.compare):
+        p.error("Reader variants have no Classroom or unpartitioned loader")
     m = (gpu.classroom_manifest(args.source) if args.classroom
          else mix.load(args.source, mix.MS50_ROOT))
     start = time.monotonic()
-    prepare(args.source, args.dest, m)
+    root = prepare(args.source, args.dest, m, textbooks=args.textbooks, overlay=args.overlay)
+    m = {**m, "root": root}
     report = {"root": m["root"], "targets": gpu.BUDGET,
               "prepare_seconds": time.monotonic() - start,
               "cached_serial_seconds": measure(args.dest, m, gpu.stage_cached)}

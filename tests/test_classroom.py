@@ -16,6 +16,22 @@ def recipe(monkeypatch):
     return prepare_classroom
 
 
+def test_public_mixes_isolated(recipe):
+    import bench_8gpu as gpu
+
+    assert gpu.public_root("education") == mix.MS50_ROOT
+    assert len({gpu.public_root(name) for name in gpu.PUBLIC_RANKS}) == 4
+    for name, pin in gpu.PUBLIC_RANKS.items():
+        assert gpu.RANK_PINS[gpu.public_root(name)] == pin
+        args = ["mix", "kernels", "--public-mix", name]
+        job = gpu.parse_args(args)
+        assert job.rank_cache and job.fused_qk and job.steps == 7630
+        for extra in (["--private-return"], ["--classroom"], ["--steps", "128"],
+                      ["--profile", "ms-100m"], ["--timings"], ["--vector-loss"]):
+            with pytest.raises(SystemExit):
+                gpu.parse_args(args + extra)
+
+
 def test_classroom_isolated(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
     import bench_8gpu as gpu

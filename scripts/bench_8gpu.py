@@ -33,6 +33,26 @@ RANK_PINS = {
     CLASSROOM_ROOT: "83ff36d83eb0495d7a178bdac9ad9a844c564c5cea4f41cea2be9f48108e615f",
 }
 
+# Precomputed over every mask count and token ID, in contiguous rank order.
+# Only the public benchmark accepts a selection. The guest still pins Education.
+PUBLIC_RANKS = {
+    "education": RANK_PINS[mix.MS50_ROOT],
+    "books": "fc4957bd51b6eb0a34ac70360e8db226c85fafbd16f7dd49a02aae884c6b366a",
+    "reader": "e981371b6288ae4a7c9347ec8d2da30086512e3ca06c13fe9a684c736dd885be",
+    "books-reader": "d5152d20b71bc147fa024e0451f6968e5de0ba6f99d81162ba7dead7048daff2",
+}
+
+
+def public_root(name):
+    if name == "education":
+        return mix.MS50_ROOT
+    return pack.digest(pack.canonical({"format": "mindseed/reader-ranks-v1",
+                                       "base": mix.MS50_ROOT, "recipe": name,
+                                       "ranks": PUBLIC_RANKS[name]}))
+
+
+RANK_PINS.update({public_root(name): pin for name, pin in PUBLIC_RANKS.items()})
+
 
 def classroom_manifest(folder):
     """Separate public experiment. Never accept a caller-supplied recipe pin."""
@@ -292,6 +312,9 @@ def benchmark(args, rank, started):
     if not args.synthetic:
         manifest = (classroom_manifest(args.mix) if args.classroom
                     else mix.load(args.mix, mix.MS50_ROOT))
+        if args.public_mix:
+            # The base manifest pins the shared tokenizer and evaluation bank.
+            manifest = {**manifest, "root": public_root(args.public_mix)}
         vocab = pack.limited(args.mix / "tokenizer.model", 1024**2)
         if pack.digest(vocab) != manifest["vocab_sha256"]:
             raise ValueError("tokenizer digest mismatch")
@@ -482,7 +505,7 @@ def benchmark(args, rank, started):
             for layer in model.blk:
                 layer.fused_qk = None
         after = train.evaluate(model, bank)
-        if args.private_return or (args.classroom and not args.timings):
+        if args.private_return or args.public_mix or (args.classroom and not args.timings):
             # The launcher creates this owner-only, RAM-backed directory.
             path = Path("/dev/shm/mindseed-return") / (args.profile + ".gguf")
             if not path.parent.is_dir() or path.exists():
@@ -523,7 +546,15 @@ def parse_args(argv=None):
     parser.add_argument("--rank-cache", action="store_true",
                         help="use a pinned directory from prepare_ranks.py (public benchmark only)")
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--public-mix", choices=PUBLIC_RANKS,
+                        help="fixed MS-50M comparison, public rank cache and RAM-only return")
     args = parser.parse_args(argv)
+    if args.public_mix:
+        if (args.private_return or args.classroom or args.synthetic or args.timings
+                or args.steps != STEPS or args.profile != "ms-50m" or args.vector_loss
+                or args.overlap_grad or args.pack_projections):
+            parser.error("public mixes require the fixed full public MS-50M run")
+        args.rank_cache = args.fused_qk = True
     if args.synthetic and (not args.timings or args.steps > 256 or args.mix != Path("-")
                            or args.rank_cache or args.classroom or args.private_return):
         parser.error("synthetic timings require mix -, 40-256 steps and no corpus or return")
