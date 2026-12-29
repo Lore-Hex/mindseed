@@ -230,6 +230,8 @@ if __name__ == "__main__":
     split.add_argument("--full-squad", action="store_true", help="score all SQuAD 2.0 dev questions")
     split.add_argument("--additional", action="store_true",
                        help="next 128 eligible questions per class, excluding the original 64")
+    split.add_argument("--grounded-check", action="store_true",
+                       help="next 64 per class after both prior samples (skip 32 + 128 per class)")
     args = p.parse_args()
     vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -239,7 +241,9 @@ if __name__ == "__main__":
         if not build or build[1].get("profile") != "ms-50m" or build[1].get("quant") != "Q8_0":
             raise ValueError("expected a verified MS-50M Q8 build")
         model = score_classroom.load_q8(build[0])
-        if args.additional:
+        if args.grounded_check:
+            dev = reading_test(model, tok, args.dev, 64, skip_per_class=160)
+        elif args.additional:
             dev = reading_test(model, tok, args.dev, 128, skip_per_class=32)
         else:
             dev = reading_test(model, tok, args.dev, None if args.full_squad else 32)

@@ -397,3 +397,106 @@ Both models score below always refusing (50% exact) on this balanced
 sample. Keep Education as the default. The next comparison should retain
 span supervision and test more hard negatives, tracking false answers
 and false refusals separately on untouched questions.
+
+## Grounded: retaining the full negatives
+
+This public-only comparison keeps the two short answerable stages and three
+full-passage stages of Extract. Instead of sampling 20% of the unanswerable
+training questions in each full stage, retain all that fit: 43,488 per pass.
+The additional windows replace web targets, not other questions. The budget
+is still exactly one billion. No dev questions enter the overlay.
+
+Both Grounded variants use the **same eight rank files**. For positive
+answers including EOS, multiply the gradient by 32. For explicit refusals
+use 16 (`grounded-16`) or 32 (`grounded`). Both strip target markers before
+embedding and loss. The recipe name is part of the receipt root even when
+two recipes have identical rank bytes. Both use one FP32 norm on the shared
+gradient buffer instead of a host check per step. Any nonfinite norm stays
+flagged through the next loss report, including the last step, blocking export.
+Extract uses the original clipper, so comparisons against it change both
+the curriculum and the reduction path.
+
+```sh
+"$PY" -I -B scripts/prepare_extract.py "$BASE" .local/train-v2.0.json qa-grounded --grounded
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-grounded --textbooks "$BOOKS" --extract qa-grounded --grounded
+# One run at a time, with the network namespace and RAM-only return rules above.
+"$PY" -I -B scripts/launch_8gpu.py cache-grounded kernels --public-mix grounded-16
+# Use --public-mix grounded for the equal-weight arm, same cache.
+# On the Mac, after checking the Q8 return:
+"$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json "$ID" --grounded-check
+```
+
+The last command skips the first 32 + 128 eligible prompts per class, then
+scores 64 answerable and 64 absent cases. This is a third disjoint question
+sample from the same dev split, not a new corpus or blind test.
+
+### Separate confidential candidate
+
+[Confidential Cloud](https://console.confidential.ai/docs/gpus) lists a
+whole-board TDX `g1-b300.8x` in `latam-central-1`. Check `purchaseOptions`,
+`spotPrice`, and location-specific `spotAvailable` in `GET /v1/sizes` with a
+[Cloud catalog key](https://console.confidential.ai/docs/authentication).
+The reservation list price is not a Spot quote. Catalog presence is not
+capacity or an attestation. The public runs below used Verda instead.
+
+Before a private trial, bind the session to the measured training process
+as well as the VM, all eight GPUs and encrypted NVSwitch topology. An SSH
+login to a verified vendor image does not establish which training code
+runs afterward. The existing Verda SNP check is not a TDX verifier.
+Only public data and code belong on host-visible cache disks.
+
+### Public B300 results, 2026-12-29
+
+One ordinary Verda Spot node, 8 x B300, FIN-03, trainer
+[`fd63ff6`](https://github.com/Lore-Hex/mindseed/commit/fd63ff609c70b7da3bf43ae9faf0769f57724c9f).
+Each run initialized a fresh MS-50M at seed 42, trained 1,000,000,000
+targets in 7,630 steps and sealed a 52,615,968-byte Q8 GGUF for the Mac.
+All three local checks verified the recipe, rank-cache use, kernels, target
+count, model size and digest. The training processes ran with loopback only.
+These are **not attested runs**. No weights are distributed.
+
+| Run order | Train (s) | Process (s) | Local cache (s) | First offline answer (s) | Prorated job USD |
+|---|---:|---:|---:|---:|---:|
+| Grounded-16 | 119.52 | 163.47 | 189.48 | 193.76 | 2.58 |
+| Extract | 121.29 | 162.58 | 197.50 | 200.63 | 2.68 |
+| Grounded (32) | 119.50 | 160.83 | 181.64 | 181.88 | 2.43 |
+
+All columns measure that job from a prepared machine, not three independent
+boots. **Cold request to local answer: 562.58 s**, not under five minutes.
+SSH worked at 163.78 s, the runtime was ready at 247.53 s, transfer ended at
+358.41 s and both rank caches passed at 368.82 s. Even eliminating all work
+between SSH and the first job would leave 357.54 s on this boot. To hit 300 s
+at the fastest prepared time, reduce pre-job work to under 118.12 s or overlap
+it with training. The roughly 1.5% shorter loops are single observations, not
+a controlled speedup: training data changed too, and return latency varied.
+
+At $48/hour, the 946.49 s from instance creation to deletion request would
+prorate to $12.62. **Observed balance change: $16.01** for the project over
+the experiment, not three separate invoices. This includes any storage and
+billing adjustments. Verified removal of the instance, disposable OS volume
+and temporary SSH key. Scoring used the Mac, not another rental.
+
+| Same local Q8 tests | Extract | Grounded-16 | Grounded (32) |
+|---|---:|---:|---:|
+| Original 64, EM / F1 (%) | 40.63 / 46.51 | 50.00 / 53.20 | 50.00 / 54.34 |
+| Additional 256, EM / F1 (%) | 38.28 / 40.78 | 48.05 / 50.36 | 44.53 / 46.68 |
+| Next 128, EM / F1 (%) | 29.69 / 33.58 | 43.75 / 47.03 | 42.97 / 45.90 |
+| Pooled 448, EM / F1 (%) | 36.16 / 39.55 | 47.10 / 49.81 | 44.87 / 47.55 |
+| Exact answers /224 (SQuAD normalization) | 80 | 77 | 56 |
+| Correct refusals /224 | 82 | 134 | 145 |
+| False refusals /224 | 38 | 70 | 81 |
+| Answerable F1 (%) | 42.48 | 39.80 | 30.37 |
+| Manuals /24 | 6 | 6 | 7 |
+| ARC-Easy sample /100 | 36 | 31 | 36 |
+| ARC-Easy full /2,365 | 845 | 821 | 830 |
+| Perplexity: web / Cosmopedia / Python | 21.97 / 9.59 / 4.29 | 22.53 / 9.75 / 4.32 | 22.63 / 9.77 / 4.30 |
+
+On the new 128, Grounded-16 answered 16/64 versus 15/64 for Extract and
+correctly declined 40/64 versus 23/64. On the pooled set it avoided 52 more
+unsupported answers but lost three exact spans and falsely declined 32 more
+answerable questions. Always abstaining would still get 50% EM and F1.
+The full ARC comparison to Extract was inconclusive (paired two-sided
+p = 0.271 and 0.499 respectively). No model got both manual editions right
+on any pair or completed "The capital of France is" with Paris. Do not
+promote these variants. The next target is answer extraction and evidence
+selection, not a larger blanket reward for refusing.
