@@ -74,10 +74,10 @@ def run(args):
     raw = json.loads(args.predictions.read_text())
     if raw["kind"] != "pretraining" or raw["targets"] not in (10**9, 2 * 10**9):
         raise ValueError("pretraining predictions required")
-    rows = list(grade.tasks("notes", 32))
+    rows = list(grade.tasks(args.split, 32))
     # Each ambiguous note is a separate counterfactual, not another update to the same key.
     pos = [r for r in rows if not r.abstain]
-    answers = raw["notes"]["model"]["predictions"]
+    answers = raw[args.split]["model"]["predictions"]
     changes = proposals(pos, [a for a, r in zip(answers, rows, strict=True) if not r.abstain])
     questions = (
         [f"For the {r.relation} of {r.entity}, supply the entry to put on file." for r in pos]
@@ -89,6 +89,7 @@ def run(args):
         ]
     )
     report = {
+        "split": args.split,
         "sha256": raw["sha256"],
         "subject": args.model.name,
         "writes": len(changes),
@@ -141,5 +142,6 @@ if __name__ == "__main__":
     for name in ("model", "predictions", "wiki", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--transfer", action="store_true")
+    parser.add_argument("--split", choices=("notes", "canonical"), default="notes")
     parser.add_argument("--device", default="mps", choices=("mps", "cpu", "cuda"))
     run(parser.parse_args())

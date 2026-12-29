@@ -54,8 +54,8 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 ## Other experiments
 
 - [MS-100M: correcting facts from natural language](data/corrections/README.md).
-  We compare edits to a model's weights against a separate reference index,
-  and measure whether unrelated answers change.
+  Two billion fresh targets improved ARC-Easy over the midpoint, but the
+  model applied none of 16 handwritten corrections. Keep edits reversible.
 - [MS-50M weight editing: results, raw scores and dataset](data/editing/README.md).
   A 49M model learned to call editing tools but did not beat the same
   tools controlled by Python. [Independent review and next experiments](docs/edit-review.md).

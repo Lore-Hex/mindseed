@@ -33,7 +33,14 @@ def test_compare_and_swap_and_ambiguous_writes():
     assert c.apply_proposal(table, "A | year | 1900 | 1902")
     assert table == {("A", "year"): "1902", ("B", "year"): "1900"}
     note = c.Record("A", "year", "1900", "1902", "?", True, 0)
-    assert grade.score([note], ["A | year | 1900 | 1902"])["wrong_writes"] == 1
+    edit = c.Record("A", "year", "1900", "1902", "change", False, 0)
+    report = grade.score(
+        [note, edit, edit], ["A | year | 1900 | 1902", "A | year | 1900 | 1901", "skip"]
+    )
+    assert report["wrong_writes"] == 2
+    assert report["writes_on_unclear"] == report["wrong_on_actionable"] == 1
+    assert report["skipped_actionable"] == 1
+    assert report["pattern"]["change0"] == {"n": 2, "writes": 1, "exact": 0}
     for split in ("notes", "test", "names"):
         rows = list(grade.tasks(split, 256))
         report = grade.score(rows, [r.answer for r in rows])
@@ -57,6 +64,15 @@ def test_wide_public_only():
     ]:
         with pytest.raises(SystemExit):
             gpu.parse_args(invalid)
+
+
+def test_control_changes_instructions_but_not_facts():
+    notes = list(grade.tasks("notes", 32))
+    controls = list(grade.tasks("canonical", 32))
+    assert len(notes) == len(controls) == 32
+    for row, control in zip(notes, controls, strict=True):
+        assert row.text != control.text and row.answer == control.answer
+        assert control.text.startswith("Do not change" if row.abstain else "Change")
 
 
 def test_wide_kernel_is_bound_to_width():

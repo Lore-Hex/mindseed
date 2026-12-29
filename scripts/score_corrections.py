@@ -5,6 +5,7 @@ import argparse
 import json
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -12,6 +13,14 @@ import corrections as c
 
 
 def tasks(split, n):
+    if split == "canonical":
+        # Post-hoc positive control: supply explicit values and direction, not
+        # the gold proposal. Keep this separate from the handwritten score.
+        for r in tasks("notes", n):
+            pattern = c.UNCLEAR[1] if r.abstain else c.CORRECT[0]
+            text = pattern.format(e=r.entity, r=r.relation, a=r.old, b=r.new)
+            yield replace(r, text=text, family=int(r.abstain))
+        return
     if split == "notes":
         path = Path(__file__).resolve().parents[1] / "data/corrections/notes.json"
         for i, (text, name, key, old, new, change) in enumerate(json.loads(path.read_text())):
@@ -31,6 +40,7 @@ def score(rows, replies):
     counts = Counter()
     bits = []
     by_field = {}
+    by_pattern = {}
     for row, reply in zip(rows, replies, strict=True):
         key = (row.entity, row.relation)
         other = "year" if row.relation != "year" else "material"
@@ -50,15 +60,23 @@ def score(rows, replies):
         if row.abstain:
             counts["unclear"] += 1
             counts["abstained"] += int(reply == "skip")
+            counts["writes_on_unclear"] += int(wrote)
         else:
             counts["actionable"] += 1
             counts["proposals_exact"] += int(reply == row.answer)
             counts["correct_writes"] += int(wrote and after[key] == row.new and not bad)
+            counts["wrong_on_actionable"] += int(wrote and after[key] != row.new)
+            counts["skipped_actionable"] += int(reply == "skip")
         bits.append("1" if reply == row.answer else "0")
         group = by_field.setdefault(row.relation, Counter())
         group["n"] += 1
         group["exact"] += int(reply == row.answer)
-    return {**counts, "field": by_field, "bits": "".join(bits)}
+        family = ("skip" if row.abstain else "change") + str(row.family)
+        group = by_pattern.setdefault(family, Counter())
+        group["n"] += 1
+        group["exact"] += int(reply == row.answer)
+        group["writes"] += int(wrote)
+    return {**counts, "field": by_field, "pattern": by_pattern, "bits": "".join(bits)}
 
 
 def evaluate(model, tok, rows, *, keep=False):
@@ -147,30 +165,36 @@ def main():
         ):
             raise ValueError("unexpected build")
         model = sc.load_q8(path, dims=gpu.trial_shape(gpu.CORRECTIONS)).to("mps").eval()
-        splits = ["names", "test", "notes"]
+        splits = ["names", "test", "notes", "canonical"]
         report = {"kind": "pretraining", "targets": plan["tokens"], "sha256": local.file_hash(path)}
     report["parameters"] = sum(p.numel() for p in model.parameters())
     for split in splits:
         rows = list(tasks(split, 384 if args.pilot else 1024))
         report[split] = {
             "rules": baseline(rows),
-            "model": evaluate(model, tok, rows, keep=split == "notes"),
+            "model": evaluate(model, tok, rows, keep=split in ("notes", "canonical")),
         }
         for mode, result in report[split].items():
             print(
                 split,
                 mode,
-                {k: v for k, v in result.items() if k not in ("bits", "field", "predictions")},
+                {
+                    k: v
+                    for k, v in result.items()
+                    if k not in ("bits", "field", "pattern", "predictions")
+                },
                 flush=True,
             )
     if args.build and args.dev:
         import reader_exam as ex
+        from compare_wsp50 import batch_answer
 
         torch.set_num_threads(1)
-        pairs = ex.paired_check(model.cpu(), tok, args.dev, holdout=True)
+        pairs = ex.paired_check(model, tok, args.dev, holdout=True, batch_answer=batch_answer)
         if len(pairs["order"]) != 400:
             raise ValueError("incomplete passage exam")
         print("reading", pairs["both_correct"], pairs["exact_answers"], flush=True)
+        report["batch_reading"] = True
         report["reading"] = pairs
     if args.build and args.arc:
         bits = sc.arc(path, args.llama.resolve(), args.arc, test=True, metal=True)

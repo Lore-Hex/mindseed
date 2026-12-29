@@ -6,6 +6,121 @@ in the [MS-50M review](../../docs/edit-review.md). The MS-100M decoder
 has 99,307,776 parameters. One fresh initialization, seed 42. The 1B
 checkpoint is the midpoint of a continuous 2B schedule, not a second run.
 
+**Result: do not automate writes.** On familiar templates the final
+checkpoint changed 513/514 requested values correctly. On the handwritten
+notes it changed 0/16. Extra tokens improved multiple choice but not this
+generalization problem. The older MS-50M Format remains the better reader.
+
+[Download the 873,009 synthetic training records](https://github.com/Lore-Hex/mindseed/releases/tag/ms100m-corrections-v1)
+and verify the three release files with
+`python scripts/verify_edit_release.py --corrections DIRECTORY`.
+
+## What changed in the second billion?
+
+| Test | [Format 50M](format-reference.json) | [100M midpoint](midpoint.json) | [100M final](final.json) |
+|---|---:|---:|---:|
+| ARC-Easy, four choices | 864/2,365 | 863/2,365 | 908/2,365 |
+| Both questions per passage | 65/400 | 0/400 | 0/400 |
+| Exact reading answers | 320/800 | 0/800 | 0/800 |
+
+On ARC-Easy, the second billion fixed 154 misses and lost 109 correct
+answers (+1.90 percentage points). This is one seed, not a size ablation.
+Both 100M checkpoints failed the 65-passage floor; only the final one
+cleared the 853-question ARC floor. Batched Metal decoding reproduced
+Format's original 400 passage outcomes and answer count. For the first
+eight final-model answers, uncached CPU and Metal output matched and each
+re-encoded to 16 tokens, the answer limit. Exact match measures short
+answer production as well as comprehension.
+
+**A material confound:** [Format](../../docs/reasoning.md) included 88.25M
+SQuAD training targets, tutorial and FAQ text and answer-specific weighting.
+To use fresh documents throughout, this trial used web, textbooks and
+corrections without that short-answer curriculum or weighting. We cannot
+attribute the reading regression to model size or editing alone. Restore a
+disjoint short-answer curriculum and test against a matched non-editing
+control before claiming retention.
+
+### Correction decisions
+
+Exact decisions include both correct updates and explicit skips. A malformed
+response may be blocked without earning credit. Wrong writes include both
+wrong values and writes on unclear requests.
+
+| Test | Method | Exact decisions | Correct updates | Correct skips | Wrong writes |
+|---|---|---:|---:|---:|---:|
+| New names | Rules | 899/1,024 | 389/514 | 510/510 | 0 |
+| | 1B | 1,022/1,024 | 513/514 | 509/510 | 1 |
+| | 2B | 993/1,024 | 513/514 | 480/510 | 1 |
+| New names and wording | Rules | 844/1,024 | 335/515 | 509/509 | 0 |
+| | 1B | 336/1,024 | 92/515 | 244/509 | 43 |
+| | 2B | 357/1,024 | 80/515 | 277/509 | 33 |
+| Handwritten | Rules | 20/32 | 10/16 | 10/16 | 5 |
+| | 1B | 13/32 | 0/16 | 13/16 | 0 |
+| | 2B | 13/32 | 0/16 | 13/16 | 0 |
+
+With new wording, the 2B model gained 33 correct skips but lost 12
+successful updates. Of its 33 wrong writes, 28 were on unclear requests.
+Neither model changed any of the two additional table controls per case.
+The generated sets cover only 24 and 16 template families respectively.
+Do not treat each question as an independent linguistic construction.
+
+### Did the parser or the editor fail?
+
+There were no accepted positive proposals for [Qwen](qwen-notes.json) or
+[SmolLM2](smol-notes.json) from the handwritten set. No weight change in
+that test is **not** evidence of safe editing.
+
+In a separate **post-hoc** control, we rendered the same entries as
+"Change the field of entity from A to B" or "Do not change ...".
+This supplies direction explicitly, not general language understanding.
+Rules scored 32/32. The midpoint got 11/16 updates, the final got 9/16
+and both skipped 16/16. Six of the seven final misses had the correct field
+and values but altered the entity, e.g. Quarry Gate became Quarry Gateway.
+Prefer copying a validated entity span over generating an identifier.
+
+We passed the nine accepted final proposals to disposable subjects.
+All 16 intended changes stay in the denominator, with two questions each.
+Other-field changes compare answers to the same model before editing;
+they are not necessarily newly incorrect answers.
+
+| Method | Exact /32 | Other field changed /16 | Previously correct controls broken /12 |
+|---|---:|---:|---:|
+| Unedited, either subject | 0 | 0 | 0 |
+| Entity-only lookup, either | 18 | 9 | 0 |
+| Entity and explicit field lookup, either | 9 | 0 | 0 |
+| [Qwen tied rows](qwen-canonical.json) | 2 | 5 | 1 |
+| [SmolLM2 tied rows](smol-canonical.json) | 1 | 7 | 1 |
+
+Entity-only retrieval blindly returned the same answer for unrelated
+fields. Requiring the field prevented that but missed all paraphrases.
+Keep facts separately, use an explicit field and require user confirmation.
+The weight changes were reverted in memory. No edited weights were saved.
+
+## Time and cost
+
+[Run receipt](run.json), one public, non-attested Verda 8xB300 Spot
+node, $48/hour. Training took 351.20 s including midpoint export
+(176.43 s to the midpoint), 5.69M targets/s. Encrypted return and cache
+verification finished 567.26 s after GPU order. The first offline Mac
+completion arrived at 567.65 s (9m28s). It did not answer the France
+capital prompt correctly. Each local Q8 file was 105,770,784 bytes.
+
+Successful CPU staging to GPU order took 423.67 s, for 991.32 s combined.
+The first CPU-only attempt failed on a local SSH socket path that was too
+long. Including that attempt and recovery, wall time was 1,091.70 s.
+Deletion was requested at GPU order +569.34 s. At +697.27 s the guard
+confirmed removal of the test instances, temporary key and disk. The
+account balance fell $7.61501 over the experiment, not an itemized invoice.
+Local scoring and public corpus preparation are outside these clocks.
+
+Neither the five-minute target nor the prior 450 s cap was met. Non-training
+time from GPU order was 216.45 s, above the prior 206.52 s, not a speedup.
+The second checkpoint adds export and transfer work. An untested 9-block,
+768-wide, 12-head, 1,984-FFN alternative has 74,972,544 parameters. Scaling
+only training linearly by parameter count with this overhead gives about
+482 s, not a measurement. We did not run the six additional cold controls
+or a 75M trial.
+
 ## Can we safely change facts?
 
 [Qwen2.5 0.5B](qwen.json) and [SmolLM2 135M](smol.json) each received the
@@ -121,6 +236,7 @@ Add `--transfer` for SmolLM2. Keep checkpoints local.
 python scripts/score_corrections.py --build "$BUILD" --tokenizer "$BASE/tokenizer.model" --dev "$DEV" --arc "$ARC" --llama "$LLAMA" --report ms.json
 python scripts/edit_retention.py --model "$SUBJECT" --task "$TASK" --wiki "$WIKI" --report retention.json
 python scripts/correction_transfer.py --model "$SUBJECT" --predictions ms.json --wiki "$WIKI" --report transfer.json
+python scripts/correction_transfer.py --model "$SUBJECT" --predictions ms.json --wiki "$WIKI" --split canonical --report control.json
 ```
 
 The original synthetic records and code are [Apache-2.0](../../LICENSE).
