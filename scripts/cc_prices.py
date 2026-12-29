@@ -55,13 +55,21 @@ def voltage(tiers):
                    "usd_hour": float(row["pricePerHour"])}
 
 
-def confidential(sizes, limits):
+def confidential(sizes, limits, *, single_images=None):
     """Quoted price per whole Spot VM, not per GPU. Stock is regional, quota is not."""
     org = limits["org"]
+    count = 1 if single_images is not None else 8
+    supported = {sku for image in (single_images or {}).get("items", [])
+                 if image["family"] == "confos-gpu" and image["status"] == "active"
+                 for artifact in image["artifacts"] if artifact["tee"] == "tdx"
+                 and artifact.get("referenceManifest", {}).get("digest")
+                 for sku in artifact["sizes"]}
     for row in sizes["items"]:
         gpu = row.get("gpu") or {}
-        if (gpu.get("count") != 8 or gpu["model"].upper() not in PEAK
+        if (gpu.get("count") != count or gpu["model"].upper() not in PEAK
                 or "spot" not in row["purchaseOptions"] or "tdx" not in row["tees"]):
+            continue
+        if count == 1 and (gpu["model"].upper() != "B300" or row["id"] not in supported):
             continue
         price = row.get("spotPrice")
         if not price:
@@ -74,17 +82,22 @@ def confidential(sizes, limits):
             if "tdx" not in location["tees"]:
                 continue
             yield {"provider": "Confidential Cloud", "sku": row["id"], "region": location["id"],
+                   "gpu_count": count,
                    "gpu": gpu["model"].upper(), "tee": "tdx", "billing": "spot",
                    "usd_hour": float(price["perHour"]), "stock": location["spotAvailable"] is True,
                    "org_shortfall": {k: n for k, n in shortage.items() if n > 0}}
 
 
-def fetch(provider):
+def fetch(provider, *, single_b300=False):
+    if single_b300 and provider != "confidential":
+        raise ValueError("single B300 catalog check requires Confidential Cloud")
     if provider == "confidential":
         base = "https://api.cloud.confidential.ai/v1/"
         headers = {"Authorization": "Bearer " + os.environ["CONFIDENTIAL_AI_CLOUD_API_KEY"],
                    "Api-Version": "2026-10-15", "Accept": "application/json"}
-        return confidential(request(base + "sizes", headers), request(base + "limits", headers))
+        images = request(base + "images", headers) if single_b300 else None
+        return confidential(request(base + "sizes", headers), request(base + "limits", headers),
+                            single_images=images)
     if provider == "voltage":
         return voltage(request("https://api.voltagegpu.com/api/confidential/vm/tiers",
                                {"X-API-Key": os.environ["VOLT_API_KEY"]}))
@@ -101,7 +114,7 @@ def scenario(offer, profile, tokens, mfu, overhead):
     rate = offer["usd_hour"]
     if not (0 < mfu <= 1 and 0 <= overhead < 300 and 0 < rate < math.inf):
         raise ValueError("invalid utilization, overhead or rate")
-    peak = PEAK[offer["gpu"]]
+    peak = PEAK[offer["gpu"]] * offer.get("gpu_count", 8) / 8
     estimates = sizing.estimate(32, tokens=tokens, overhead=overhead, sustained_pf=peak * mfu,
                                 hourly_usd=rate)
     row = next(x for x in estimates["profiles"] if x["name"] == profile)
@@ -113,6 +126,8 @@ def scenario(offer, profile, tokens, mfu, overhead):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("provider", choices=("voltage", "verda", "confidential"))
+    p.add_argument("--single-b300", action="store_true",
+                   help="Confidential Cloud: quote only 1x B300 with an active TDX ConfOS image")
     p.add_argument("--profile", choices=("ms-50m", "ms-100m", "ms-500m"), default="ms-500m")
     p.add_argument("--tokens", type=int)
     p.add_argument("--mfu", type=float, default=0.35, help="assumed fraction of dense peak")
@@ -120,10 +135,14 @@ def main():
     args = p.parse_args()
     n = args.tokens if args.tokens is not None else (4_000_000_000 if args.profile == "ms-500m"
                                                     else 1_000_000_000)
-    rows = [scenario(x, args.profile, n, args.mfu, args.overhead) for x in fetch(args.provider)]
+    if args.single_b300 and args.provider != "confidential":
+        p.error("--single-b300 requires confidential")
+    rows = [scenario(x, args.profile, n, args.mfu, args.overhead)
+            for x in fetch(args.provider, single_b300=args.single_b300)]
     print(json.dumps({"as_of": datetime.now(UTC).isoformat(), "profile": args.profile,
                       "targets": n, "assumed_mfu": args.mfu, "overhead_seconds": args.overhead,
                       "attestation_verified": False, "reservation": False,
+                      "in_stock_with_org_quota": sum(x["stock"] and not x.get("org_shortfall") for x in rows),
                       "offers": sorted(rows, key=lambda r: (not r["stock"], r["estimated_usd"]))},
                      indent=2))
 

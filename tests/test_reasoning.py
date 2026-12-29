@@ -72,11 +72,19 @@ def test_format_200_hardware_profiles():
     multi = gpu.parse_args(command)
     assert multi.fused_qk and not multi.single and multi.public_mix in gpu.BOOT_RECIPES
     assert multi.public_mix in gpu.EXTRACT_RECIPES and multi.public_mix not in gpu.REFUSAL_WEIGHTS
-    single = gpu.parse_args(command + ["--single-b300"])
+    options = ["--single-b300", "--gpu-ordered-at", "1000"]
+    single = gpu.parse_args(command + options)
     assert single.single and single.single_b300 and not single.fused_qk and single.rank_cache
+    assert gpu.seconds_left(1000, 1100) == 3490
+    assert gpu.seconds_left(1000, 4589.9) == 1
+    for now in (999, 4590, 4600):
+        with pytest.raises(ValueError):
+            gpu.seconds_left(1000, now)
+    with pytest.raises(SystemExit):
+        gpu.parse_args(command + ["--single-b300"])
     for flag in ("--single", "--private-return", "--fused-qk"):
         with pytest.raises(SystemExit):
-            gpu.parse_args(command + ["--single-b300", flag])
+            gpu.parse_args(command + options + [flag])
 
 
 def test_pair_isolation(tmp_path, monkeypatch):

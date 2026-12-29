@@ -460,6 +460,35 @@ def test_confidential_cloud_distinguishes_stock_and_quota(monkeypatch):
         list(cc_prices.fetch("confidential"))
 
 
+def test_single_b300_needs_compatible_image_and_scales_estimates(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import cc_prices
+
+    item = {"id": "g1-b300.1x", "gpu": {"count": 1, "model": "b300"}, "vcpus": 8,
+            "purchaseOptions": ["spot"], "tees": ["tdx"],
+            "spotPrice": {"currency": "USD", "perHour": "4.3"},
+            "locations": [{"id": "A", "spotAvailable": False, "tees": ["tdx"]},
+                          {"id": "B", "spotAvailable": True, "tees": ["tdx"]}]}
+    images = {"items": [{"family": "confos-gpu", "status": "active", "artifacts": [
+        {"tee": "tdx", "sizes": [item["id"]], "referenceManifest": {"digest": "test"}}]}]}
+    limits = {"org": {name: {"limit": n, "inUse": 0}
+                      for name, n in (("instances", 1), ("vcpus", 8), ("spotGpus", 1))}}
+
+    def offers():
+        return list(cc_prices.confidential({"items": [item]}, limits, single_images=images))
+
+    a, b = offers()
+    assert not a["stock"] and b["stock"] and not b["org_shortfall"]
+    assert cc_prices.scenario(a, "ms-50m", 10**9, 0.35, 0)["dense_bf16_peak_pf"] == 2.25
+    limits["org"]["spotGpus"]["inUse"] = 1
+    assert offers()[1]["org_shortfall"] == {"spotGpus": 1}
+    images["items"][0]["status"] = "retired"
+    assert not offers()
+    images["items"][0]["status"] = "active"
+    images["items"][0]["artifacts"][0]["sizes"] = ["g1-b300.8x"]
+    assert not offers()
+
+
 def test_verda_uses_spot_inventory(monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import cc_prices

@@ -707,7 +707,9 @@ For the CPU staging step on an Ubuntu 24.04 CUDA 13.4 image with GRUB:
 2. Install [grub.cfg](../scripts/public-boot/grub.cfg) as
    `/etc/default/grub.d/99-mindseed.cfg` there. Regenerate the image boot
    menu with `update-grub`, check it with `grub-script-check` and verify
-   that the selected Linux entry actually includes `maxcpus=64`.
+   that the selected Linux entry actually includes `maxcpus=32` for the
+   [latest cold run](reasoning.md#cold-start). The earlier comparison
+   below used `maxcpus=64`.
    [Linux maxcpus](https://docs.kernel.org/admin-guide/kernel-parameters.html)
    limits processors brought online at boot, not the VM size or bill.
    The existing kernel, memory layout and isolation checks stay intact.

@@ -5,6 +5,7 @@ import ctypes as c
 import json
 import math
 import os
+import signal
 import statistics
 import sys
 import time
@@ -653,6 +654,15 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         dist.barrier()
 
 
+def seconds_left(ordered_at, now):
+    """Leave time for the operator's independent lease cleanup. Never restart the clock."""
+    elapsed = now - ordered_at
+    if not 0 <= elapsed < 3590:
+        raise ValueError("expired or future single B300 order")
+    # alarm(0) would disarm the timeout.
+    return math.ceil(3590 - elapsed)
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mix", type=Path)
@@ -679,7 +689,11 @@ def parse_args(argv=None):
                      help="public H100 comparison only: accumulate all eight ranks locally")
     one.add_argument("--single-b300", action="store_true",
                      help="public single B300 comparison; does not establish attestation")
+    parser.add_argument("--gpu-ordered-at", type=int,
+                        help="single B300 only: original order time in Unix seconds, including boot")
     args = parser.parse_args(argv)
+    if args.single_b300 != (args.gpu_ordered_at is not None):
+        parser.error("--single-b300 and --gpu-ordered-at must be supplied together")
     args.single = args.single or args.single_b300
     if args.single and (not args.public_mix or args.fused_qk):
         parser.error("single-GPU runs require a public recipe and the pinned native loss kernel")
@@ -727,6 +741,9 @@ def parse_args(argv=None):
 if __name__ == "__main__":
     started = time.monotonic()
     args = parse_args()
+    if args.single_b300:
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(seconds_left(args.gpu_ordered_at, time.time()))
     preloaded = startup = None
     if not args.single and args.public_mix in BOOT_RECIPES and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
         preloaded = boot_inputs(args, int(os.environ["LOCAL_RANK"]))

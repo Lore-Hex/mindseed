@@ -252,3 +252,85 @@ Format starts at boot; the operator signals Reason with a new, empty,
 root-owned `/dev/shm/ms-public-next` file within 60 seconds of the first
 encrypted result. Each job starts fresh processes, model and optimizer.
 No intermediate weights pass from one job to the next.
+
+## Format 200
+
+**Keep Format as the candidate.** The second 100M structured targets
+did not improve the reading point estimates, and ARC-Easy dropped 0.72
+percentage points relative to Format, beyond the 0.50-point tolerance.
+The paired changes are not statistically conclusive. No default promotion.
+
+| Returned Q8 | Both correct | Individual answers | ARC-Easy |
+|---|---:|---:|---:|
+| Format | 65/400 (16.25%) | 320/800 (40.00%) | 864/2,365 (36.53%) |
+| Format 200 | 63/400 (15.75%) | 312/800 (39.00%) | 847/2,365 (35.81%) |
+
+Same evaluation protocol as above. Against Format, the new run won 33
+and lost 35 passages (paired p=0.904), won 177 and lost 194 science
+questions (p=0.406). Against Extract it scored five more complete pairs
+and two more ARC questions. Web / textbook / Python perplexities before
+quantization: 22.96 / 9.61 / 4.25. One seed and a reused evaluation set:
+test on a fresh split before making general claims.
+
+On 2026-12-29 we doubled structured text from 100M to 200M targets
+without replacing any reading examples. Total: 120M tutorial, 80M FAQ,
+356,243,133 ordinary web, 247,463,936 textbook, 22,020,096 Khan,
+86,021,632 Python and 88,251,203 SQuAD targets. The regenerated Format
+manifest matched the previous digest; the new ranks differ in 97,743
+full web windows. Counts still sum to 1B. The extra examples are
+127,106 tutorials and 77,283 FAQs, one pass each, excluding the source
+IDs and accepted rewrite texts of the original six FinePhrase shards.
+The evaluation overlap filter rejected 133 more candidates.
+
+For the extension, put the [six new shards](../scripts/format200_inputs.json)
+in a separate `$MORE` folder and keep `$INPUT` from the original build:
+
+```sh
+python scripts/prepare_reasoning.py extend "$BASE" "$MORE" "$DEV" "$ARC" "$MORE/extra" --original-inputs "$INPUT"
+python scripts/prepare_reasoning.py ranks "$BASE" "$INPUT" "$BOOKS" "$QA" "$EXTRACT_RANKS" "$MORE/ranks" --extension "$MORE/extra"
+```
+
+Use only the `format-200` ranks with the
+[single-job drop-in](../scripts/public-boot/format-200.conf), not the pair
+transport. The returned model was trained from random initialization by
+[06a86be](https://github.com/Lore-Hex/mindseed/commit/06a86be76bb5ad4e1f44bc8b9efc926c67be4fca)
+on a public, non-attested 8 x B300 Spot node. The
+[single confidential B300](single-b300.md) is a different target.
+
+### Cold start
+
+| Seconds | Format (64 CPUs) | Format 200 (32 CPUs) |
+|---|---:|---:|
+| GPU order to provider running | 49.15 | 42.06 |
+| GPU order to guest clock start, estimated interval | 110.76-113.00 | 116.82-119.78 |
+| Linux uptime at worker entry | 38.40 | 24.79 |
+| Rank zero setup | 43.25 | 43.53 |
+| Training | 121.85 | 121.78 |
+| Worker including export | 168.99 | 168.89 |
+| Order to encrypted download | 329.33 | 323.70 |
+| Order to local Q8 verification | 330.07 | 324.43 |
+| **GPU order to first offline answer** | **330.20** | **324.56** |
+
+One boot each, not a causal estimate. Linux kernel startup took 23.63 s
+on the second boot. Worker entry was roughly 142-145 s from order. To
+finish under 300 s with the same worker and transfer we need entry by
+about 117 s or equivalent savings later. Provider running is not worker
+readiness. The Mac decrypted a 52,615,968-byte Q8 and completed the CPU
+smoke, but again failed to supply Paris.
+
+The first order was rejected before GPU allocation: the Spot hourly cap
+is incompatible with opting out of a ten-minute commitment. We removed
+its temporary CPU setup before restaging. From the successful CPU order
+to a detached disk took 212.35 s; through local completion, 539.66 s.
+Neither figure includes corpus preparation, the rejected attempt or
+offline grading. GPU deletion was requested 326.13 s after the order,
+within the 450 s cutoff. The temporary CPU and GPU instances, test disks
+and operator keys were confirmed absent. The original unrelated disk
+remained detached.
+
+At the $48/hour order quote, the GPU interval prorates to $3.79 from
+provider running to deletion request or $4.35 from order to deletion
+request. Two CPU stages at $0.096/hour add about $0.01 on the same
+order-to-delete basis. These are not invoices. The project balance rose
+across the experiment, so it could not isolate a charge; storage, billing
+increments and teardown time may change the amount.
