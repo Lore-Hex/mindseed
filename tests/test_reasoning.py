@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: Apache-2.0
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import bench_8gpu as gpu
+import prepare_reasoning as prep
+import transfer_pair
+
+from mindseed import pack
+
+
+def test_rewrites_and_short_answer_controls():
+    row = {"rollout_results": [{"text": "Question?" * 40, "finish_reason": "stop"}],
+           "language": "en", "text": "application orbital velocity"}
+    assert prep.rewrite(row, "faq") is None
+    row["rollout_results"][0]["text"] += "This application uses orbital velocity."
+    assert prep.rewrite(row, "faq")
+    row["rollout_results"][0]["finish_reason"] = "length"
+    assert prep.rewrite(row, "faq") is None
+    stats = Counter()
+    selected = prep.select(iter([range(n) for n in [7, 9, 10]]), 17, stats, 1)
+    assert [len(x) for x in selected] == [7, 10]
+    with pytest.raises(ValueError, match="insufficient"):
+        prep.select(iter([range(1)]), 5, Counter(), 3)
+
+
+def test_guarded_pair_transport(tmp_path, monkeypatch):
+    for name, number in (("GPUS", 1), ("STEPS", 2), ("ROWS", 3), ("LENGTH", 4)):
+        monkeypatch.setattr(gpu, name, number)
+    for i, name in enumerate(("format", "reason")):
+        folder = tmp_path / name
+        other = tmp_path / ("cache-" + name)
+        folder.mkdir()
+        other.mkdir()
+        tokens = np.arange(30, dtype="<i2")
+        tokens[10] += i
+        raw = np.full(6, 4, dtype="<i4").tobytes() + tokens.tobytes()
+        (folder / "rank-0.bin").write_bytes(raw)
+        manifest = pack.canonical([pack.digest(raw)])
+        (folder / "ranks.json").write_bytes(manifest)
+        (other / "ranks.json").write_bytes(manifest)
+        monkeypatch.setitem(gpu.PUBLIC_RANKS, name, pack.digest(manifest))
+        monkeypatch.setitem(gpu.RANK_PINS, gpu.public_root(name), pack.digest(manifest))
+    transfer_pair.encode(tmp_path, 0)
+    transfer_pair.decode(tmp_path, 0)
+    for name in ("format", "reason"):
+        assert ((tmp_path / ("cache-" + name) / "rank-0.bin").read_bytes()
+                == (tmp_path / name / "rank-0.bin").read_bytes())
+    (tmp_path / "cache-reason" / "ranks.json").write_bytes(b"[]")
+    with pytest.raises(ValueError, match="unexpected destination"):
+        transfer_pair.decode(tmp_path, 0)
+    with pytest.raises(ValueError, match="invalid substitution"):
+        transfer_pair.restore(np.empty((2, 3)), np.array([1, 1]), np.zeros((2, 3)))
+
+
+def test_pair_isolation(tmp_path, monkeypatch):
+    pytest.importorskip("nacl.public")
+    import public_boot
+
+    calls = []
+    monkeypatch.setattr(public_boot, "ROOT", tmp_path)
+    monkeypatch.setattr(public_boot, "RAM", tmp_path)
+    monkeypatch.setattr(public_boot, "SEALED", tmp_path / "sealed")
+    monkeypatch.setattr(public_boot, "train_once", lambda *a: calls.append(a))
+    for name in ("format", "reason"):
+        (tmp_path / f"recipient-{name}.pub").write_bytes(b"a"*32)
+        spec = gpu.parse_args(["cache", "kernels", "--public-mix", name])
+        assert spec.rank_cache and spec.fused_qk and name in gpu.EXTRACT_RECIPES
+        assert name not in gpu.REFUSAL_WEIGHTS
+    with pytest.raises(RuntimeError, match="duplicate"):
+        public_boot.run_jobs(("format", "reason"))
+    assert not calls
+    (tmp_path / "recipient-reason.pub").write_bytes(b"b"*32)
+    marker = tmp_path / "ms-public-next"
+    marker.write_bytes(b"bad")
+    with pytest.raises(RuntimeError, match="stale"):
+        public_boot.run_jobs(("format", "reason"))
+    with pytest.raises(RuntimeError, match="invalid"):
+        public_boot.wait_next()
+    marker.unlink()
+    starts = []
+    monkeypatch.setattr(public_boot, "wait_next", lambda: starts.append(len(calls)))
+    public_boot.run_jobs(("format", "reason"))
+    assert starts == [1]
+    assert [x[0] for x in calls] == ["format", "reason"]
+    assert calls[0][2] != calls[1][2]

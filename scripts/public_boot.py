@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Cold-start public MS-50M/Span benchmark. This is NOT a private slot."""
+"""Cold-start public MS-50M benchmarks. This is NOT a private slot."""
 import argparse
 import ctypes
 import hashlib
@@ -8,6 +8,7 @@ import os
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -54,22 +55,60 @@ def uptime():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--early", action="store_true", help="Span Early with overlapped runtime imports")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--early", action="store_true", help="Span Early with overlapped runtime imports")
+    mode.add_argument("--pair", action="store_true", help="fresh Format then Reason training processes")
     args = parser.parse_args()
-    recipe = "span-early" if args.early else "span"
     os.umask(0o077)
-    entered = uptime()
-    online_cpus = os.sysconf("SC_NPROCESSORS_ONLN")
     os.chdir(ROOT)
     if [name for _, name in socket.if_nameindex()] != ["lo"]:
         raise RuntimeError("expected a private network namespace")
     if (subprocess.check_output(["findmnt", "-n", "-o", "FSTYPE", "--target", str(RAM)]).strip()
             != b"tmpfs" or len(Path("/proc/swaps").read_text().splitlines()) != 1):
         raise RuntimeError("expected tmpfs with no swap")
-    recipient = PublicKey((ROOT / "recipient.pub").read_bytes())
-    if SEALED.exists():
-        raise RuntimeError("a result is already present")
-    if not args.early:
+    recipes = ("format", "reason") if args.pair else ("span-early" if args.early else "span",)
+    run_jobs(recipes)
+
+
+def wait_next():
+    # Time a fresh client request, not a job already in progress during download.
+    marker = RAM / "ms-public-next"
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        try:
+            info = marker.lstat()
+        except FileNotFoundError:
+            time.sleep(0.05)
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_size != 0:
+            raise RuntimeError("invalid second request")
+        return
+    raise TimeoutError("missing second request")
+
+
+def run_jobs(recipes):
+    jobs = []
+    for recipe in recipes:
+        suffix = "-" + recipe if len(recipes) > 1 else ""
+        recipient = PublicKey((ROOT / f"recipient{suffix}.pub").read_bytes())
+        destination = SEALED.with_name(SEALED.name + suffix)
+        if destination.exists() or any(recipient == key for _, key, _ in jobs):
+            raise RuntimeError("stale output or duplicate recipient")
+        jobs.append((recipe, recipient, destination))
+    # A failed first run stops the comparison. Never reuse model or optimizer state.
+    if len(jobs) > 1 and os.path.lexists(RAM / "ms-public-next"):
+        raise RuntimeError("stale second request")
+    for i, job in enumerate(jobs):
+        if i:
+            wait_next()
+        train_once(*job)
+
+
+def train_once(recipe, recipient, destination):
+    entered = uptime()
+    online_cpus = os.sysconf("SC_NPROCESSORS_ONLN")
+    overlap = recipe != "span"
+    if not overlap:
         wait_for_gpus()
         ready = uptime()
     WORK.mkdir(mode=0o700)
@@ -77,7 +116,7 @@ def main():
         started = time.monotonic()
         env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "CUDA_CACHE_DISABLE": "1",
                "PYTHONDONTWRITEBYTECODE": "1", "HOME": str(WORK), "TMPDIR": str(WORK)}
-        if args.early:
+        if overlap:
             env.update(MINDSEED_SPAN_BOOT="1", NCCL_SOCKET_FAMILY="AF_INET",
                        CUDA_CACHE_DISABLE="0", CUDA_CACHE_PATH=str(WORK / "cuda-cache"))
         command = [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-" + recipe,
@@ -85,7 +124,7 @@ def main():
         # Workers import PyTorch concurrently, but cannot initialize CUDA before the gate.
         with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, start_new_session=True) as child:
             try:
-                if args.early:
+                if overlap:
                     wait_for_gpus()
                     ready = uptime()
                     (WORK / "gpu.ready").touch(exist_ok=False)
@@ -108,7 +147,7 @@ def main():
         ciphertext = SealedBox(recipient).encrypt(data)
         pending = WORK / "sealed"
         pending.write_bytes(ciphertext)
-        os.link(pending, SEALED)
+        os.link(pending, destination)
     finally:
         shutil.rmtree(WORK)
 

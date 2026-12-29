@@ -37,6 +37,8 @@ RANK_PINS = {
 GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c"
 REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 16}
 SPAN_START_WEIGHT = 96
+BOOT_RECIPES = {"span-early", "format", "reason"}
+EXTRACT_RECIPES = {"extract", "format", "reason"}
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
@@ -50,6 +52,8 @@ PUBLIC_RANKS = {
     "grounded-16": GROUNDED_PIN,
     "span": "97d7045ce305243ff37fce82532ded589a711ebd88eb396ca98d8f49a37ac544",
     "span-early": "6813114431aff7ac9e723d4578b167bc6fa43d51f34c5fae0e9666fe37c02c65",
+    "format": "85377b7a785abe691ef06228900060e2eef45967d151fc6868f34e472b89d697",
+    "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 
 
@@ -349,8 +353,8 @@ def boot_inputs(args, rank):
 
     import numpy  # noqa: F401  # Finish NumPy initialization before torch imports it too.
 
-    if args.public_mix != "span-early" or not args.rank_cache or args.single:
-        raise ValueError("boot prefetch requires the eight-rank Span Early recipe")
+    if args.public_mix not in BOOT_RECIPES or not args.rank_cache or args.single:
+        raise ValueError("boot prefetch requires an approved eight-rank recipe")
 
     def read():
         start = time.monotonic()
@@ -391,7 +395,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
     # reconstruct or fetch a replacement stream if a partition is missing.
     loader = stage_cached if args.private_return or args.rank_cache else stage
     if preloaded is not None:
-        if args.public_mix != "span-early" or args.private_return or loader is not stage_cached:
+        if args.public_mix not in BOOT_RECIPES or args.private_return or loader is not stage_cached:
             raise ValueError("unexpected boot prefetch")
         ids, valid, stage_seconds = preloaded
     elif args.synthetic:
@@ -431,7 +435,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
     x = torch.zeros((ROWS, LENGTH), dtype=torch.long, device="cuda")
     y = torch.zeros_like(x)
     weights = (torch.ones_like(y, dtype=torch.bfloat16)
-               if args.public_mix == "extract" or flat_clip else None)
+               if args.public_mix in EXTRACT_RECIPES or flat_clip else None)
     finite = torch.tensor(True, device="cuda") if flat_clip else None
     if args.fused_qk:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -718,7 +722,7 @@ if __name__ == "__main__":
     started = time.monotonic()
     args = parse_args()
     preloaded = startup = None
-    if args.public_mix == "span-early" and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
+    if args.public_mix in BOOT_RECIPES and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
         preloaded = boot_inputs(args, int(os.environ["LOCAL_RANK"]))
         startup = {"inputs_and_imports": time.monotonic() - started}
 
