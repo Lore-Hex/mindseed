@@ -428,6 +428,38 @@ def test_confidential_offers_are_region_specific(monkeypatch):
     assert not offer["stock"] and not offer["vendor_gpu_evidence"]
 
 
+def test_confidential_cloud_distinguishes_stock_and_quota(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import cc_prices
+
+    monkeypatch.setenv("CONFIDENTIAL_AI_CLOUD_API_KEY", "test")
+    item = {"id": "g1-b300.8x", "gpu": {"count": 8, "model": "b300"}, "vcpus": 64,
+            "purchaseOptions": ["reservation", "spot"], "tees": ["tdx"],
+            "spotPrice": {"currency": "USD", "perHour": "34.4"}, "spotAvailable": True,
+            "locations": [{"id": "A", "spotAvailable": False, "tees": ["tdx"]},
+                          {"id": "B", "spotAvailable": True, "tees": ["tdx"]},
+                          {"id": "C", "spotAvailable": True, "tees": []}]}
+
+    def request(url, headers):
+        assert headers["Authorization"] == "Bearer test"
+        if url == "https://api.cloud.confidential.ai/v1/sizes":
+            return {"items": [item, {**item, "purchaseOptions": ["reservation"]},
+                              {**item, "gpu": {"count": 1}}, {"gpu": None}]}
+        assert url == "https://api.cloud.confidential.ai/v1/limits"
+        return {"org": {"instances": {"limit": 2, "inUse": 1},
+                        "spotGpus": {"limit": 8, "inUse": 1},
+                        "vcpus": {"limit": 48, "inUse": 16}}}
+
+    monkeypatch.setattr(cc_prices, "request", request)
+    a, b = cc_prices.fetch("confidential")
+    assert not a["stock"] and b["stock"] and b["region"] == "B"
+    assert b["org_shortfall"] == {"spotGpus": 1, "vcpus": 32}
+    assert b["usd_hour"] == 34.4
+    item["spotPrice"]["currency"] = "EUR"
+    with pytest.raises(ValueError, match="USD"):
+        list(cc_prices.fetch("confidential"))
+
+
 def test_verda_uses_spot_inventory(monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     import cc_prices

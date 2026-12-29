@@ -55,7 +55,36 @@ def voltage(tiers):
                    "usd_hour": float(row["pricePerHour"])}
 
 
+def confidential(sizes, limits):
+    """Quoted price per whole Spot VM, not per GPU. Stock is regional, quota is not."""
+    org = limits["org"]
+    for row in sizes["items"]:
+        gpu = row.get("gpu") or {}
+        if (gpu.get("count") != 8 or gpu["model"].upper() not in PEAK
+                or "spot" not in row["purchaseOptions"] or "tdx" not in row["tees"]):
+            continue
+        price = row.get("spotPrice")
+        if not price:
+            continue
+        if price["currency"] != "USD":
+            raise ValueError("expected USD")
+        needs = {"instances": 1, "spotGpus": gpu["count"], "vcpus": row["vcpus"]}
+        shortage = {k: n + org[k]["inUse"] - org[k]["limit"] for k, n in needs.items()}
+        for location in row["locations"]:
+            if "tdx" not in location["tees"]:
+                continue
+            yield {"provider": "Confidential Cloud", "sku": row["id"], "region": location["id"],
+                   "gpu": gpu["model"].upper(), "tee": "tdx", "billing": "spot",
+                   "usd_hour": float(price["perHour"]), "stock": location["spotAvailable"] is True,
+                   "org_shortfall": {k: n for k, n in shortage.items() if n > 0}}
+
+
 def fetch(provider):
+    if provider == "confidential":
+        base = "https://api.cloud.confidential.ai/v1/"
+        headers = {"Authorization": "Bearer " + os.environ["CONFIDENTIAL_AI_CLOUD_API_KEY"],
+                   "Api-Version": "2026-10-15", "Accept": "application/json"}
+        return confidential(request(base + "sizes", headers), request(base + "limits", headers))
     if provider == "voltage":
         return voltage(request("https://api.voltagegpu.com/api/confidential/vm/tiers",
                                {"X-API-Key": os.environ["VOLT_API_KEY"]}))
@@ -83,7 +112,7 @@ def scenario(offer, profile, tokens, mfu, overhead):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("provider", choices=("voltage", "verda"))
+    p.add_argument("provider", choices=("voltage", "verda", "confidential"))
     p.add_argument("--profile", choices=("ms-50m", "ms-100m", "ms-500m"), default="ms-500m")
     p.add_argument("--tokens", type=int)
     p.add_argument("--mfu", type=float, default=0.35, help="assumed fraction of dense peak")

@@ -28,16 +28,24 @@ are downloaded or cached on a server.
 ## Eight-GPU comparison
 
 In a trusted local checkout, query fresh listed prices and stock. Supply the
-two Verda variables `VERDA_CLOUD_API_ID` and `VERDA_CLOUD_API_SECRET` or the
-VoltageGPU pod key `VOLT_API_KEY` in the corresponding process environment.
+two Verda variables `VERDA_CLOUD_API_ID` and `VERDA_CLOUD_API_SECRET`, the
+VoltageGPU pod key `VOLT_API_KEY`, or a Confidential Cloud catalog key
+`CONFIDENTIAL_AI_CLOUD_API_KEY` in the corresponding process environment.
 Never put a key in an argument, dataset, image or USB bundle.
 
 ```sh
 python3 -I -B scripts/cc_prices.py verda --profile ms-500m --mfu 0.35
 python3 -I -B scripts/cc_prices.py voltage --profile ms-50m --mfu 0.35
+python3 -I -B scripts/cc_prices.py confidential --profile ms-50m --mfu 0.35
 ```
 
-Estimates default to 4B and 1B targets respectively. Inputs use dense BF16
+For [Confidential Cloud](https://console.confidential.ai/docs/gpus), this
+reads only the sizes and limits endpoints. `stock` is the location's Spot
+flag for a TDX-capable size. `org_shortfall` is the extra organization quota
+needed for one VM at current usage, not a check of per-key restrictions,
+billing or access to the TEE. `usd_hour` is for the whole node.
+
+Estimates default to 4B targets for MS-500M and 1B otherwise. Inputs use dense BF16
 peak from [HGX](https://www.nvidia.com/en-us/data-center/hgx/) and
 [H100 SXM](https://www.nvidia.com/en-us/data-center/h100/), not sparse or
 inference figures. MFU is assumed model FLOP utilization, not a measurement.
