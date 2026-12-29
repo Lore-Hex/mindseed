@@ -192,13 +192,15 @@ def test_exact_allocations(monkeypatch, books, qa):
     assert (reader.QA in targets) == qa
 
 
-def test_partitions_preserve_targets_including_last_mask():
+@pytest.mark.parametrize("halfway", [False, True])
+def test_partitions_preserve_targets_including_last_mask(halfway):
     targets = {"books": 100*1024, reader.QA: 16*1024, "web": 56*1024+512}
     streams = {name: np.arange(size+1) % 8192 for name, size in targets.items()}
-    cuts, plan = bench.schedule(targets, 16)
+    cuts, plan = bench.schedule(targets, 16, halfway=halfway)
     sources, offsets, lengths = plan
     assert reader.QA in targets
-    assert not (sources[:cuts[2]] == sorted(targets).index(reader.QA)).any()
+    cutoff = len(sources) // 2 if halfway else cuts[2]
+    assert not (sources[:cutoff] == sorted(targets).index(reader.QA)).any()
     for number, name in enumerate(sorted(targets)):
         idx = (sources == number) & (lengths > 0)
         assert lengths[idx].sum() == targets[name]
@@ -283,6 +285,30 @@ def test_additional_items_are_disjoint_after_context_filter(monkeypatch):
     assert result["squad_v2"]["counts"] == {"answerable": 5, "absent": 5}
     with pytest.raises(ValueError, match="full dev"):
         reader_exam.reading_test(None, Tokenizer(), None, None, skip_per_class=2)
+
+
+def test_answer_only_score_excludes_previous_questions(monkeypatch):
+    import random
+
+    rows = [(str(i), ["gold"]) for i in range(352)] + [("absent", [])]
+    random.Random(1997).shuffle(rows)
+    expected = [prompt for prompt, answers in rows if answers][224:]
+    monkeypatch.setattr(reader, "questions", lambda path, dev: iter(
+        [(str(i), ["gold"]) for i in range(352)] + [("absent", [])]))
+    seen = []
+
+    def answer(model, tok, prompt):
+        seen.append(prompt)
+        return ("Not stated.", "", "gold", "wrong")[len(seen) % 4]
+
+    class Tok:
+        def encode(self, text, add_bos):
+            return [1, 2]
+
+    monkeypatch.setattr(reader_exam, "greedy_answer", answer)
+    assert reader_exam.span_check(None, Tok(), None) == {
+        "n": 128, "exact_answers": 32, "refused_or_blank": 64, "exact": 25.0, "f1": 25.0}
+    assert seen == expected
 
 
 def test_deepening_preserves_logits_and_optimizer_state():

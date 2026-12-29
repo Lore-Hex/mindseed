@@ -33,7 +33,10 @@ def comparison_batches(source, textbooks, overlay):
     return ids, counts
 
 
-def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=None, grounded=False, span=False):
+def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=None,
+            grounded=False, span=False, early=False):
+    if early and not span:
+        raise ValueError("--early requires --span")
     if (grounded or span) and (not extract or (grounded and span)):
         raise ValueError("choose one reading variant with its own overlay")
     if extract and (not textbooks or overlay or manifest["root"] != mix.MS50_ROOT):
@@ -55,9 +58,10 @@ def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=Non
             import prepare_extract
 
             mix.verify(source, manifest)
-            root = gpu.public_root("span" if span else "grounded" if grounded else "extract")
+            name = "span" if span else "grounded" if grounded else "extract"
+            root = gpu.public_root("span-early" if early else name)
             ids, counts = prepare_extract.batches(source, textbooks, extract, gpu.ROWS * gpu.GPUS,
-                                                  grounded=grounded, span=span)
+                                                  grounded=grounded, span=span, early=early)
         elif textbooks or overlay:
             mix.verify(source, manifest)
             name = "books-reader" if textbooks and overlay else "books" if textbooks else "reader"
@@ -113,6 +117,7 @@ if __name__ == "__main__":
     variant = p.add_mutually_exclusive_group()
     variant.add_argument("--grounded", action="store_true", help="use Grounded ranks for both refusal weights")
     variant.add_argument("--span", action="store_true", help="use the pinned follow-up and span-start ranks")
+    p.add_argument("--early", action="store_true", help="start Span halfway through training")
     p.add_argument("--compare", action="store_true", help="also time original serial staging")
     args = p.parse_args()
     if (args.textbooks or args.overlay or args.extract) and (args.classroom or args.compare):
@@ -121,7 +126,7 @@ if __name__ == "__main__":
          else mix.load(args.source, mix.MS50_ROOT))
     start = time.monotonic()
     root = prepare(args.source, args.dest, m, textbooks=args.textbooks, overlay=args.overlay,
-                   extract=args.extract, grounded=args.grounded, span=args.span)
+                   extract=args.extract, grounded=args.grounded, span=args.span, early=args.early)
     m = {**m, "root": root}
     report = {"root": m["root"], "targets": gpu.BUDGET,
               "prepare_seconds": time.monotonic() - start,

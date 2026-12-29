@@ -35,7 +35,7 @@ RANK_PINS = {
 
 # Both Grounded runs read identical tokens; only the refusal loss weight differs.
 GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c"
-REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16}
+REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 16}
 SPAN_START_WEIGHT = 96
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
@@ -49,6 +49,7 @@ PUBLIC_RANKS = {
     "grounded": GROUNDED_PIN,
     "grounded-16": GROUNDED_PIN,
     "span": "97d7045ce305243ff37fce82532ded589a711ebd88eb396ca98d8f49a37ac544",
+    "span-early": "6813114431aff7ac9e723d4578b167bc6fa43d51f34c5fae0e9666fe37c02c65",
 }
 
 
@@ -381,7 +382,7 @@ def benchmark(args, rank, started):
         raise ValueError("incorrect distributed sample counts")
     flat_clip = args.public_mix in REFUSAL_WEIGHTS
     batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32),
-                            span=args.public_mix == "span")
+                            span=args.public_mix in ("span", "span-early"))
     del ids, valid
     torch.manual_seed(42)
     dims = local.PROFILES[args.profile]
@@ -684,6 +685,14 @@ if __name__ == "__main__":
     args = parse_args()
     import torch
     import torch.distributed as dist
+
+    if args.public_mix == "span-early" and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
+        gate = Path("/dev/shm/mindseed-return/gpu.ready")
+        deadline = started + 175
+        while not gate.is_file():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("public boot GPU check did not pass")
+            time.sleep(0.05)
 
     if args.single:
         if (torch.cuda.device_count() != 1 or torch.cuda.get_device_capability() != (9, 0)

@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 [Unit]
 Description=Mindseed one-shot public B300 benchmark
-After=local-fs.target
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service
+RequiresMountsFor=/opt/mindseed /dev/shm
+Conflicts=shutdown.target
+Before=shutdown.target
 ConditionPathExists=/opt/mindseed/recipient.pub
 
 [Service]
@@ -9,7 +13,7 @@ Type=exec
 User=mindseed
 SupplementaryGroups=video render
 WorkingDirectory=/opt/mindseed
-ExecStart=/opt/mindseed/.venv/bin/python -I -B scripts/public_boot.py
+ExecStart=/opt/mindseed/.venv/bin/python -I -B scripts/public_boot.py --early
 RuntimeMaxSec=620
 LimitCORE=0
 LimitMEMLOCK=infinity

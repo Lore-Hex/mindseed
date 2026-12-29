@@ -160,6 +160,38 @@ def greedy_answer(model, tok, prompt):
     return tok.decode(output)
 
 
+def span_check(model, tok, dev):
+    """Score only answerable questions beyond all three prior samples. No refusal credit."""
+    rows = list(prepare_reader.questions(dev, dev=True))
+    random.Random(1997).shuffle(rows)
+    seen = set()
+    skipped = 0
+    exact = refused = total = 0
+    f1 = 0.0
+    for prompt, answers in rows:
+        if not answers or len(tok.encode(prompt, add_bos=True)) + 16 > 1024:
+            continue
+        if skipped < 224:
+            seen.add(prompt)
+            skipped += 1
+            continue
+        if prompt in seen:
+            continue
+        seen.add(prompt)
+        raw = greedy_answer(model, tok, prompt)
+        total += 1
+        if not raw.strip() or normalized(raw) == "not stated":
+            refused += 1
+        else:
+            hit, partial = squad_scores(raw, answers)
+            exact += int(hit)
+            f1 += partial
+        if total == 128:
+            return {"n": total, "exact_answers": exact, "refused_or_blank": refused,
+                    "exact": 100 * exact / total, "f1": 100 * f1 / total}
+    raise ValueError("incomplete answer-only sample")
+
+
 def reading_test(model, tok, dev, per_class=32, *, skip_per_class=0):
     """Use per_class=None for the full dev split. Never drop long examples there."""
     if skip_per_class < 0 or (per_class is None and skip_per_class):
@@ -232,6 +264,8 @@ if __name__ == "__main__":
                        help="next 128 eligible questions per class, excluding the original 64")
     split.add_argument("--grounded-check", action="store_true",
                        help="next 64 per class after both prior samples (skip 32 + 128 per class)")
+    split.add_argument("--span-check", action="store_true",
+                       help="next 128 answerable prompts after the first 224, no refusal credit")
     args = p.parse_args()
     vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -241,7 +275,9 @@ if __name__ == "__main__":
         if not build or build[1].get("profile") != "ms-50m" or build[1].get("quant") != "Q8_0":
             raise ValueError("expected a verified MS-50M Q8 build")
         model = score_classroom.load_q8(build[0])
-        if args.grounded_check:
+        if args.span_check:
+            dev = span_check(model, tok, args.dev)
+        elif args.grounded_check:
             dev = reading_test(model, tok, args.dev, 64, skip_per_class=160)
         elif args.additional:
             dev = reading_test(model, tok, args.dev, 128, skip_per_class=32)

@@ -126,7 +126,7 @@ def prepare(base, train, output, *, grounded=False, span=False):
     return spec
 
 
-def batches(base, textbooks, overlay, rows, *, grounded=False, span=False):
+def batches(base, textbooks, overlay, rows, *, grounded=False, span=False, early=False):
     from types import SimpleNamespace
 
     import bench_reader as bench
@@ -155,7 +155,9 @@ def batches(base, textbooks, overlay, rows, *, grounded=False, span=False):
         raise ValueError("incorrect training mask")
     targets[reader.QA] = size
     streams[reader.QA] = np.concatenate((web[start:start+1], raw % FLAG))
-    _, plan = bench.schedule(targets, rows)
+    if early and not span:
+        raise ValueError("the early schedule is for Span only")
+    _, plan = bench.schedule(targets, rows, halfway=early)
     # Preserve the order of the short-to-full curriculum across the late QA slots.
     selected = plan[0] == sorted(targets).index(reader.QA)
     plan[1][selected] = np.arange(0, size, WIDTH)

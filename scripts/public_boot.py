@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Cold-start public MS-50M/Span benchmark. This is NOT a private slot."""
+import argparse
 import ctypes
 import hashlib
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -51,6 +53,10 @@ def uptime():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--early", action="store_true", help="Span Early with overlapped runtime imports")
+    args = parser.parse_args()
+    recipe = "span-early" if args.early else "span"
     os.umask(0o077)
     entered = uptime()
     os.chdir(ROOT)
@@ -62,22 +68,38 @@ def main():
     recipient = PublicKey((ROOT / "recipient.pub").read_bytes())
     if SEALED.exists():
         raise RuntimeError("a result is already present")
-    wait_for_gpus()
-    ready = uptime()
+    if not args.early:
+        wait_for_gpus()
+        ready = uptime()
     WORK.mkdir(mode=0o700)
     try:
         started = time.monotonic()
         env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "CUDA_CACHE_DISABLE": "1",
                "PYTHONDONTWRITEBYTECODE": "1", "HOME": str(WORK), "TMPDIR": str(WORK)}
-        output = subprocess.check_output(
-            [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-span",
-             "kernels", "--public-mix", "span"], timeout=440, env=env)
+        if args.early:
+            env.update(MINDSEED_SPAN_BOOT="1", NCCL_SOCKET_FAMILY="AF_INET",
+                       CUDA_CACHE_DISABLE="0", CUDA_CACHE_PATH=str(WORK / "cuda-cache"))
+        command = [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-" + recipe,
+                   "kernels", "--public-mix", recipe]
+        # Workers import PyTorch concurrently, but cannot initialize CUDA before the gate.
+        with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, start_new_session=True) as child:
+            try:
+                if args.early:
+                    wait_for_gpus()
+                    ready = uptime()
+                    (WORK / "gpu.ready").touch(exist_ok=False)
+                output, _ = child.communicate(timeout=440)
+                if child.returncode:
+                    raise RuntimeError("public benchmark launcher failed")
+            finally:
+                if child.poll() is None:
+                    os.killpg(child.pid, signal.SIGKILL)
         info = json.loads(output)
         blob = (WORK / "ms-50m.gguf").read_bytes()
         if (info["q8_bytes"] != len(blob) or info["targets"] != 10**9
                 or info["profile"] != "ms-50m" or not blob.startswith(b"GGUF")):
             raise ValueError("incomplete benchmark")
-        info.update(confidential=False, attested=False, recipe="span",
+        info.update(confidential=False, attested=False, recipe=recipe,
                     boot_entry_s=entered, boot_cuda_s=ready, boot_export_s=uptime(),
                     process_seconds=time.monotonic() - started, sha256=hashlib.sha256(blob).hexdigest())
         data = json.dumps(info, allow_nan=False).encode() + b"\n" + blob

@@ -51,7 +51,7 @@ def open_streams(args, targets):
             for name, n in targets.items()}
 
 
-def schedule(targets, rows, late=True):
+def schedule(targets, rows, late=True, *, halfway=False):
     """Shuffle once in 1024-target units, before changing context or world size."""
     source, starts, lengths = mix.windows(targets, WIDTH, 42)
     steps = math.ceil(len(source) / rows)
@@ -59,7 +59,7 @@ def schedule(targets, rows, late=True):
     if late and reader.QA in targets:
         # Only exchange full windows. Leave the final partial window in place.
         qa = sorted(targets).index(reader.QA)
-        cut = cuts[2] * rows
+        cut = (steps // 2 if halfway else cuts[2]) * rows
         early = np.flatnonzero(source[:cut] == qa)
         pool = np.flatnonzero((source[cut:] != qa) & (lengths[cut:] == WIDTH)) + cut
         other = np.random.default_rng(43).choice(pool, size=len(early), replace=False)
