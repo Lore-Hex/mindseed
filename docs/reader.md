@@ -329,3 +329,71 @@ refusals in addition to aggregate EM and F1. The `--additional` selection
 excludes the original 32 eligible questions of each class, then takes the
 next 128 per class. It tests different questions, not necessarily different
 articles. It is still a dev sample, not a blind leaderboard evaluation.
+
+### Extract results: confidential H100 hardware, public benchmark
+
+One VoltageGPU H100 80 GB, Intel TDX, trainer revision `636c276`. The
+Mac verified a fresh challenge, signed Intel TDX quote and current TCB
+and revocation status, plus the NVIDIA attestation result for one GH100.
+The guest reported GPU confidential mode on. There was no GPU fabric.
+**Not a private workload admission**: the stock guest software and
+training endpoint were not independently measured and pinned. See
+[the provider's measurement limitations](https://voltagegpu.com/proofs).
+Only public training data was used. The VM had one active swap device;
+the operator disabled it and verified no active swap and a tmpfs output
+directory before training. The training process used a separate network
+namespace with loopback only. Only the sealed model returned to the Mac.
+
+| Milestone | Elapsed since rental request |
+|---|---:|
+| SSH ready | 147 s |
+| Hardware evidence checked | 177 s |
+| Runtime installed | 282 s |
+| Runtime and compressed rank upload complete | 448 s |
+| Trainer launched | 455 s |
+| Encrypted Q8 ready | 2,838 s |
+| Verified Q8 and local completion | 2,857 s |
+
+The 1,377,663,981-byte compressed cache was prepared before the request.
+Installation overlapped transfer. The loop took **2,361.77 s** at 423,411
+targets/s. From trainer launch through first offline completion took
+2,401.08 s; the cold path took **2,856.54 s**, not five minutes. Q8 size:
+52,615,968 bytes. Balance differences after release: $5.71 for the run,
+$0.04 for an earlier attempt stopped at RAM preflight. Both VMs and
+their temporary SSH keys were removed. No weights are published.
+
+| Same local Q8 evaluation | Books + Reader | Extract |
+|---|---:|---:|
+| Exact answers /32, SQuAD-normalized | 1 | 13 |
+| False refusals /32 | 26 | 6 |
+| Correct refusals /32 | 25 | 15 |
+| Overall exact /64 | 26 | 28 |
+| Overall F1 (%) | 41.70 | 48.13 |
+| Answerable F1 (%) | 5.27 | 49.39 |
+| Manuals /24 | 5 | 6 |
+| Both manual editions correct /4 | 0 | 0 |
+| ARC-Easy convenience sample /100 | 29 | 31 |
+| ARC-Easy full /2,365 | 807 | 826 |
+| Perplexity: web / Cosmopedia / Python | 20.13 / 9.04 / 4.11 | 21.88 / 9.62 / 4.26 |
+
+Full ARC changed by +0.80 percentage points (209 wins, 190 losses,
+two-sided paired p = 0.368). Do not infer a general reasoning improvement.
+The comparison changes both the curriculum and loss weighting, and
+the earlier baseline used eight B300s with fused QK rather than one
+H100. This is not a controlled ablation of any one intervention.
+
+| Additional 256 questions | Books + Reader | Extract |
+|---|---:|---:|
+| Exact answers /128 | 11 | 49 |
+| False refusals /128 | 97 | 16 |
+| Correct refusals /128 | 99 | 51 |
+| Answerable F1 (%) | 10.03 | 47.93 |
+| Overall exact (%) | 42.97 | 39.06 |
+| Overall F1 (%) | 43.68 | 43.89 |
+
+Extract learned to produce more correct spans, but the 38 new exact
+answers did not offset the 48 lost correct refusals on the additional set.
+Both models score below always refusing (50% exact) on this balanced
+sample. Keep Education as the default. The next comparison should retain
+span supervision and test more hard negatives, tracking false answers
+and false refusals separately on untouched questions.
