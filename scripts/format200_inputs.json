@@ -1,0 +1,32 @@
+{
+  "extra-faq10.parquet": {
+    "sha256": "483e756e04c869b015bc24c91658c416a3a58c303919907d3258368ebbb91eb4",
+    "size": 270244026,
+    "url": "https://huggingface.co/datasets/HuggingFaceFW/finephrase/resolve/78cf4a5ed0099214979c094c963e699c19163838/faq/000_00000_18.parquet"
+  },
+  "extra-faq11.parquet": {
+    "sha256": "794e27492b1530dd4c0c208db97a7f81301bac3981cc86d365310bb80e75b5d0",
+    "size": 271700513,
+    "url": "https://huggingface.co/datasets/HuggingFaceFW/finephrase/resolve/78cf4a5ed0099214979c094c963e699c19163838/faq/000_00000_19.parquet"
+  },
+  "extra-faq9.parquet": {
+    "sha256": "903a39684f4aa3499776ceaf646c8e9c4f2a0e749f818a21386962fe88182319",
+    "size": 270584621,
+    "url": "https://huggingface.co/datasets/HuggingFaceFW/finephrase/resolve/78cf4a5ed0099214979c094c963e699c19163838/faq/000_00000_17.parquet"
+  },
+  "extra-tutorial6.parquet": {
+    "sha256": "208d3dd0a2f6a36bfe422ff8f1954d6b7e6f1a0256c38e74f467902f3fc2d0fc",
+    "size": 272114731,
+    "url": "https://huggingface.co/datasets/HuggingFaceFW/finephrase/resolve/78cf4a5ed0099214979c094c963e699c19163838/tutorial/000_00000_14.parquet"
+  },
+  "extra-tutorial7.parquet": {
+    "sha256": "63d1621ca8a9383cc0057a259e6f0419ba1864e3ee38e4b3139dc0f3e28cf69b",
+    "size": 272089445,
+    "url": "https://huggingface.co/datasets/HuggingFaceFW/finephrase/resolve/78cf4a5ed0099214979c094c963e699c19163838/tutorial/000_00000_15.parquet"
+  },
+  "extra-tutorial8.parquet": {
+    "sha256": "63409120ad80442909e734d2e29cde3caedc97d3d5aa59ecdf8c96f517b4e741",
+    "size": 271767483,
+    "url": "https://huggingface.co/datasets/HuggingFaceFW/finephrase/resolve/78cf4a5ed0099214979c094c963e699c19163838/tutorial/000_00000_16.parquet"
+  }
+}

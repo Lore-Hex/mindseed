@@ -37,8 +37,8 @@ RANK_PINS = {
 GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c"
 REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 16}
 SPAN_START_WEIGHT = 96
-BOOT_RECIPES = {"span-early", "format", "reason"}
-EXTRACT_RECIPES = {"extract", "format", "reason"}
+BOOT_RECIPES = {"span-early", "format", "reason", "format-200"}
+EXTRACT_RECIPES = {"extract", "format", "reason", "format-200"}
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
@@ -53,6 +53,7 @@ PUBLIC_RANKS = {
     "span": "97d7045ce305243ff37fce82532ded589a711ebd88eb396ca98d8f49a37ac544",
     "span-early": "6813114431aff7ac9e723d4578b167bc6fa43d51f34c5fae0e9666fe37c02c65",
     "format": "85377b7a785abe691ef06228900060e2eef45967d151fc6868f34e472b89d697",
+    "format-200": "ac8316ecb399a933c5b9792ca6f05cb03ab0333cde34714dc959bb1bd97baa44",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 
@@ -597,7 +598,8 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         details["rank_cache"] = loader is stage_cached
         if args.single:
             details["microbatches_per_update"] = GPUS
-            details["kernel_sha256"] = {"loss-sm90.cubin": KERNELS[(9, 0)]}
+            sm = torch.cuda.get_device_capability()
+            details["kernel_sha256"] = {f"loss-sm{sm[0]}{sm[1]}.cubin": KERNELS[sm]}
         if weights is not None:
             details["answer_weight"] = 32
         if batches.span:
@@ -672,11 +674,15 @@ def parse_args(argv=None):
     parser.add_argument("--private-return", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--public-mix", choices=PUBLIC_RANKS,
                         help="fixed MS-50M comparison, public rank cache and RAM-only return")
-    parser.add_argument("--single", action="store_true",
-                        help="public H100 comparison only: accumulate all eight ranks locally")
+    one = parser.add_mutually_exclusive_group()
+    one.add_argument("--single", action="store_true",
+                     help="public H100 comparison only: accumulate all eight ranks locally")
+    one.add_argument("--single-b300", action="store_true",
+                     help="public single B300 comparison; does not establish attestation")
     args = parser.parse_args(argv)
+    args.single = args.single or args.single_b300
     if args.single and (not args.public_mix or args.fused_qk):
-        parser.error("single-GPU runs require a public recipe and the SM90 loss kernel")
+        parser.error("single-GPU runs require a public recipe and the pinned native loss kernel")
     if args.public_mix:
         if (args.private_return or args.classroom or args.synthetic or args.timings
                 or args.steps != STEPS or args.profile != "ms-50m" or args.vector_loss
@@ -722,7 +728,7 @@ if __name__ == "__main__":
     started = time.monotonic()
     args = parse_args()
     preloaded = startup = None
-    if args.public_mix in BOOT_RECIPES and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
+    if not args.single and args.public_mix in BOOT_RECIPES and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
         preloaded = boot_inputs(args, int(os.environ["LOCAL_RANK"]))
         startup = {"inputs_and_imports": time.monotonic() - started}
 
@@ -739,9 +745,10 @@ if __name__ == "__main__":
         startup["gate_released"] = time.monotonic() - started
 
     if args.single:
-        if (torch.cuda.device_count() != 1 or torch.cuda.get_device_capability() != (9, 0)
-                or "H100" not in torch.cuda.get_device_name() or "WORLD_SIZE" in os.environ):
-            raise SystemExit("single mode requires one isolated H100")
+        name, sm = ("B300", (10, 3)) if args.single_b300 else ("H100", (9, 0))
+        if (torch.cuda.device_count() != 1 or torch.cuda.get_device_capability() != sm
+                or name not in torch.cuda.get_device_name() or "WORLD_SIZE" in os.environ):
+            raise SystemExit(f"single mode requires one isolated {name}")
         torch.cuda.set_device(0)
         torch.set_num_threads(2)
         benchmark(args, 0, started)

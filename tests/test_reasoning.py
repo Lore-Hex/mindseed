@@ -58,6 +58,27 @@ def test_guarded_pair_transport(tmp_path, monkeypatch):
         transfer_pair.restore(np.empty((2, 3)), np.array([1, 1]), np.zeros((2, 3)))
 
 
+def test_extra_structured_material_only_replaces_unused_full_web_rows():
+    labels = [prep.reader.WEB, prep.reader.QA]
+    plan = (np.array([[0, 1, 0, 0, 0, 0]]), None, np.array([[1024, 1024, 100, 1024, 1024, 1024]]))
+    original, new = prep.placements(plan, labels, [1], 2, 2, extend=True)
+    assert set(original) | set(new) == {0, 3, 4, 5}
+    with pytest.raises(ValueError, match="not enough full web"):
+        prep.placements(plan, labels, [1], 2, 3, extend=True)
+
+
+def test_format_200_hardware_profiles():
+    command = ["cache", "kernels", "--public-mix", "format-200"]
+    multi = gpu.parse_args(command)
+    assert multi.fused_qk and not multi.single and multi.public_mix in gpu.BOOT_RECIPES
+    assert multi.public_mix in gpu.EXTRACT_RECIPES and multi.public_mix not in gpu.REFUSAL_WEIGHTS
+    single = gpu.parse_args(command + ["--single-b300"])
+    assert single.single and single.single_b300 and not single.fused_qk and single.rank_cache
+    for flag in ("--single", "--private-return", "--fused-qk"):
+        with pytest.raises(SystemExit):
+            gpu.parse_args(command + ["--single-b300", flag])
+
+
 def test_pair_isolation(tmp_path, monkeypatch):
     pytest.importorskip("nacl.public")
     import public_boot

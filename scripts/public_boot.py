@@ -58,6 +58,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--early", action="store_true", help="Span Early with overlapped runtime imports")
     mode.add_argument("--pair", action="store_true", help="fresh Format then Reason training processes")
+    mode.add_argument("--format-200", action="store_true", help="one cold public Format 200 trial")
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
@@ -66,7 +67,12 @@ def main():
     if (subprocess.check_output(["findmnt", "-n", "-o", "FSTYPE", "--target", str(RAM)]).strip()
             != b"tmpfs" or len(Path("/proc/swaps").read_text().splitlines()) != 1):
         raise RuntimeError("expected tmpfs with no swap")
-    recipes = ("format", "reason") if args.pair else ("span-early" if args.early else "span",)
+    if args.format_200:
+        recipes = ("format-200",)
+    elif args.pair:
+        recipes = ("format", "reason")
+    else:
+        recipes = ("span-early" if args.early else "span",)
     run_jobs(recipes)
 
 

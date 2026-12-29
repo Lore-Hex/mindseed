@@ -20,6 +20,7 @@ import prepare_reader as reader
 from mindseed import local, mix, pack
 
 INPUTS = Path(__file__).with_name("reasoning_inputs.json")
+EXTRA_INPUTS = Path(__file__).with_name("format200_inputs.json")
 ARC = "4160597d618ae851c7eb04e281574f3f654776216ac6b6641588d64527b47177"
 FORMAT = {"tutorial": 60_000_000, "faq": 40_000_000}
 REASON = {"ropes": 3_000_000, "drop": 6_000_000, "hotpot": 15_000_000}
@@ -63,11 +64,13 @@ def exclusions(dev, arc):
     return Holdout(sorted(refs))
 
 
-def rows(folder, kind):
+def rows(folder, kind, *, extra=False):
     import pyarrow.parquet as pq
 
-    for name, record in sorted(json.loads(INPUTS.read_bytes()).items()):
-        if not name.startswith(kind):
+    inputs = EXTRA_INPUTS if extra else INPUTS
+    prefix = "extra-" + kind if extra else kind
+    for name, record in sorted(json.loads(inputs.read_bytes()).items()):
+        if not name.startswith(prefix):
             continue
         path = folder / name
         if path.is_symlink() or local.file_hash(path) != record["sha256"]:
@@ -123,9 +126,9 @@ def question(row, kind, rng):
     return f"[{title}] {context}\nQuestion: {row['question'].strip()}\nAnswer:", answers[0].strip()
 
 
-def unique_examples(folder, kind, holdout, seen, stats):
+def unique_examples(folder, kind, holdout, seen, stats, *, extra=False):
     rng = random.Random(42)
-    for row in rows(folder, kind):
+    for row in rows(folder, kind, extra=extra):
         stats["considered"] += 1
         if kind in FORMAT:
             text = rewrite(row, kind)
@@ -192,16 +195,24 @@ def select(examples, budget, stats, passes):
     raise ValueError(f"insufficient complete examples: missing {remaining} targets")
 
 
-def prepare(base, folder, dev, arc, output, targets):
+def prepare(base, folder, dev, arc, output, targets, *, original_inputs=None):
     import sentencepiece as spm
 
     tok = spm.SentencePieceProcessor(model_proto=mix.verify(base, mix.load(base, mix.MS50_ROOT)))
     holdout = exclusions(dev, arc)
     output.mkdir(mode=0o700, exist_ok=False)
     seen, docs, report = set(), [], {}
+    if original_inputs is not None:
+        # Exclude even the unused tails of the original shards. The two views
+        # of a FinePhrase source can have different text but the same source ID.
+        for kind in FORMAT:
+            for row in rows(original_inputs, kind):
+                seen.add(row["id"])
+                if text := rewrite(row, kind):
+                    seen.add(hashlib.sha256(text.encode()).digest())
     for kind, budget in targets.items():
         stats = Counter()
-        examples = unique_examples(folder, kind, holdout, seen, stats)
+        examples = unique_examples(folder, kind, holdout, seen, stats, extra=original_inputs is not None)
         samples = encoded(tok, examples, kind, stats)
         docs.extend(select(samples, budget, stats, 1 if kind in FORMAT else 3))
         report[kind] = dict(stats)
@@ -220,7 +231,7 @@ def prepare(base, folder, dev, arc, output, targets):
     print(report["sha256"], len(windows), flush=True)
 
 
-def placements(plan, sources, lengths, n_format, n_reason):
+def placements(plan, sources, lengths, n_format, n_reason, *, extend=False):
     """Match Extract slots; remove exactly 24M whole late SQuAD labels, not short contexts."""
     kinds, _, valid = plan
     rng = np.random.default_rng(42)
@@ -230,6 +241,11 @@ def placements(plan, sources, lengths, n_format, n_reason):
     qa = np.flatnonzero(kinds == sources.index(reader.QA))
     if len(qa) != len(lengths) or len(fmt) != n_format:
         raise ValueError("unexpected Extract schedule")
+    if extend:
+        extra = web[n_format:n_format + n_reason]
+        if len(extra) != n_reason:
+            raise ValueError("not enough full web windows for Format 200")
+        return fmt, extra
     # 23,430 full windows plus 8 windows of 960 real labels (the rest is web fill).
     pool = np.arange(len(qa)) >= 7497 + 12317
     remove = np.concatenate([rng.permutation(np.flatnonzero(pool & (lengths == width)))[:n]
@@ -253,7 +269,7 @@ def swap(ids, rank, slots, data):
     ids[step[mine], column[mine] % gpu.ROWS, 1:] = data[mine]
 
 
-def build_ranks(base, books, qa, original, folder, output):
+def build_ranks(base, books, qa, original, folder, output, *, extension=None):
     import bench_8gpu as gpu
     import bench_reader as bench
 
@@ -273,8 +289,9 @@ def build_ranks(base, books, qa, original, folder, output):
     # Continue beyond both the original web windows and their QA gap fillers.
     offset = targets[reader.WEB] + targets[reader.QA] - int(lengths.sum()) + 1
     overlays = []
-    for kind, counts in (("format", FORMAT), ("reason", REASON)):
-        path = folder / kind / "overlay.u16"
+    second = (extension, FORMAT) if extension is not None else (folder / "reason", REASON)
+    for directory, counts in ((folder / "format", FORMAT), second):
+        path = directory / "overlay.u16"
         report = json.loads(pack.limited(path.with_name("report.json"), 65536))
         if local.file_hash(path) != report["sha256"]:
             raise ValueError("changed overlay")
@@ -285,11 +302,11 @@ def build_ranks(base, books, qa, original, folder, output):
         end = offset + int(gap.sum())
         data[gap] = web[offset:end]
         offset = end
-        if data.max() >= extract.FLAG * (1 if kind == "format" else 2):
+        if data.max() >= extract.FLAG * (1 if counts == FORMAT else 2):
             raise ValueError("unexpected token marker")
         overlays.append(data)
-    slots = placements(plan, sorted(targets), lengths, *map(len, overlays))
-    names = ("format", "reason")
+    slots = placements(plan, sorted(targets), lengths, *map(len, overlays), extend=extension is not None)
+    names = ("format", "format-200" if extension is not None else "reason")
     for name in names:
         dest = output / name
         dest.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -323,14 +340,20 @@ if __name__ == "__main__":
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(required=True, dest="variant")
-    for name in ("format", "reason", "ranks"):
+    for name in ("format", "reason", "extend", "ranks"):
         entry = sub.add_parser(name)
+        if name == "extend":
+            entry.add_argument("--original-inputs", required=True, type=Path)
+        if name == "ranks":
+            entry.add_argument("--extension", type=Path)
         sources = ("books", "qa", "original") if name == "ranks" else ("dev", "arc")
         for arg in ("base", "folder", *sources, "output"):
             entry.add_argument(arg, type=Path)
     args = p.parse_args()
     if args.variant == "ranks":
-        build_ranks(args.base, args.books, args.qa, args.original, args.folder, args.output)
+        build_ranks(args.base, args.books, args.qa, args.original, args.folder, args.output,
+                    extension=args.extension)
     else:
         prepare(args.base, args.folder, args.dev, args.arc, args.output,
-                FORMAT if args.variant == "format" else REASON)
+                REASON if args.variant == "reason" else FORMAT,
+                original_inputs=getattr(args, "original_inputs", None))
