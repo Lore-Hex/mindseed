@@ -19,6 +19,7 @@ from mindseed import local, mix, pack
 FLAG = 8192
 WIDTH = reader.WIDTH
 ROOT = "258799181edf4d23328d2641fb00cfccc230e6672366351636fe04adbc362e20"
+GROUNDED_ROOT = "5e77a9f1fdfd728d5a93c0f8bc15c2ec703976c82c11083619b176b5b9abab54"
 
 
 def excerpt(passage, answer, radius):
@@ -30,11 +31,11 @@ def excerpt(passage, answer, radius):
     return passage[boundaries[max(0, left-radius)]:boundaries[min(len(boundaries)-1, right+radius)]]
 
 
-def examples(rows, radius, rng):
+def examples(rows, radius, rng, *, grounded=False):
     for prompt, answers in rows:
         if not answers:
             # Only introduce negatives on full passages; never convert a cropped positive.
-            if radius is None and rng.random() < 0.2:
+            if radius is None and (grounded or rng.random() < 0.2):
                 yield prompt, "Not stated.", False
             continue
         answer = answers[0]
@@ -47,7 +48,7 @@ def examples(rows, radius, rng):
         yield prompt, answer, True
 
 
-def encode(tok, batch, counts):
+def encode(tok, batch, counts, *, grounded=False):
     prompts, answers, positives = zip(*batch, strict=True)
     prefixes = tok.encode(list(prompts), add_bos=True, num_threads=6)
     suffixes = tok.encode(list(answers), add_eos=True, num_threads=6)
@@ -55,15 +56,15 @@ def encode(tok, batch, counts):
         if len(prefix) + len(suffix) > WIDTH:
             continue
         ids = np.asarray(prefix + suffix, dtype="<u2")
-        # High bit is a loss weight, never an input feature. Include the answer's EOS.
-        ids[len(prefix):] += FLAG
+        # Keep the answer and refusal classes out of the vocabulary. Include EOS.
+        ids[len(prefix):] += 2 * FLAG if grounded and not positive else FLAG
         counts["answers" if positive else "refusals"] += 1
         counts["weighted_tokens"] += len(suffix)
         counts["qa_tokens"] += len(ids)
         yield ids
 
 
-def prepare(base, train, output):
+def prepare(base, train, output, *, grounded=False):
     import sentencepiece as spm
 
     parent = mix.load(base, mix.MS50_ROOT)
@@ -78,10 +79,10 @@ def prepare(base, train, output):
     with overlay.open("xb") as stream:
         for radius in (0, 1, None, None, None):
             counts = Counter()
-            batches = list(examples(docs, radius, rng))
+            batches = list(examples(docs, radius, rng, grounded=grounded))
             rng.shuffle(batches)
             encoded = (ids for i in range(0, len(batches), 512)
-                       for ids in encode(tok, batches[i:i+512], counts))
+                       for ids in encode(tok, batches[i:i+512], counts, grounded=grounded))
             windows = reader.group(encoded)
             for group in windows:
                 # Fill any residual space with the original web stream at assembly time.
@@ -92,19 +93,22 @@ def prepare(base, train, output):
             stages.append({"radius": radius, "windows": len(windows), **counts})
     spec = {"format": "mindseed/extract-v1", "squad_train": reader.TRAIN,
             "base": parent["root"], "sha256": local.file_hash(overlay), "stages": stages}
+    if grounded:
+        spec["format"] = "mindseed/grounded-v1"
     spec["root"] = pack.digest(pack.canonical(spec))
     pack.atomic(output / "mix.json", pack.canonical(spec))
     return spec
 
 
-def batches(base, textbooks, overlay, rows):
+def batches(base, textbooks, overlay, rows, *, grounded=False):
     from types import SimpleNamespace
 
     import bench_reader as bench
 
     spec = json.loads(pack.limited(overlay / "mix.json", 65536))
     path = overlay / "extract.u16"
-    if (spec.pop("root") != ROOT or pack.digest(pack.canonical(spec)) != ROOT
+    expected = GROUNDED_ROOT if grounded else ROOT
+    if (spec.pop("root") != expected or pack.digest(pack.canonical(spec)) != expected
             or path.is_symlink() or local.file_hash(path) != spec["sha256"]):
         raise ValueError("wrong Extract overlay")
     targets, _ = bench.recipe(textbooks, None)
@@ -117,7 +121,8 @@ def batches(base, textbooks, overlay, rows):
     start = targets[reader.WEB]
     web = np.memmap(base / (reader.WEB + ".u16"), dtype="<u2", mode="r")
     raw[gap] = web[start+1:start+1+gap.sum()]
-    if len(raw) != size or raw.max() >= 2 * FLAG or (raw >= FLAG).sum() != sum(
+    limit = (3 if grounded else 2) * FLAG
+    if len(raw) != size or raw.max() >= limit or (raw >= FLAG).sum() != sum(
             s["weighted_tokens"] for s in spec["stages"]):
         raise ValueError("incorrect training mask")
     targets[reader.QA] = size
@@ -137,5 +142,6 @@ if __name__ == "__main__":
     parser.add_argument("base", type=Path)
     parser.add_argument("train", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--grounded", action="store_true", help="keep all full-passage negatives")
     args = parser.parse_args()
-    print(json.dumps(prepare(args.base, args.train, args.output), indent=2))
+    print(json.dumps(prepare(args.base, args.train, args.output, grounded=args.grounded), indent=2))

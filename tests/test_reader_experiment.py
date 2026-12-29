@@ -27,6 +27,41 @@ def test_extract_curriculum_no_spurious_negatives():
     longer, = extract.examples(rows, 1, rng)
     assert longer[0] == rows[0][0]
     assert next(extract.examples(rows, None, rng))[0] == rows[0][0]
+    assert list(extract.examples(rows, 0, rng, grounded=True)) == [short]
+    assert list(extract.examples(rows, None, rng, grounded=True))[-1] == (
+        rows[1][0], "Not stated.", False)
+
+
+@pytest.mark.parametrize("name,weight", [("grounded", 32), ("grounded-16", 16)])
+def test_grounded_targets(name, weight):
+    torch = pytest.importorskip("torch")
+    assert gpu.PUBLIC_RANKS[name] == gpu.GROUNDED_PIN != gpu.PUBLIC_RANKS["extract"]
+    ids = np.array([[[1, 2 + 2 * gpu.VOCAB, 3 + gpu.VOCAB, 4, 5]]], dtype=np.int16)
+    batches = gpu.DeviceBatches(ids, np.array([[3]]), "cpu", refusal_weight=gpu.REFUSAL_WEIGHTS[name])
+    x = torch.empty((1, 4), dtype=torch.long)
+    y = torch.empty_like(x)
+    w = torch.empty_like(x, dtype=torch.bfloat16)
+    batches.copy(0, x, y, w)
+    assert x.tolist() == [[1, 2, 3, 4]]
+    assert y.tolist() == [[2, 3, 4, -100]]
+    assert w.tolist() == [[weight, 32, 1, 1]]
+
+
+def test_flat_clipping_matches_reference_and_latches_failure():
+    torch = pytest.importorskip("torch")
+    finite = torch.tensor(True)
+    for size in (0., 0.1, 3.):
+        flat = torch.tensor([size, size, size, 0.])
+        params = [torch.zeros(2), torch.zeros(2)]
+        for p, grad in zip(params, flat.chunk(2), strict=True):
+            p.grad = grad.clone()
+        torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
+        gpu.clip_flat(flat, finite)
+        torch.testing.assert_close(flat, torch.cat([p.grad for p in params]))
+        assert finite
+    gpu.clip_flat(torch.tensor([float("inf")]), finite)
+    gpu.clip_flat(torch.ones(4), finite)
+    assert not finite
 
 
 def test_extract_only_changes_target_weights():
