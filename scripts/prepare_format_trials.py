@@ -179,7 +179,7 @@ def write(args, slots, data):
         old = ids[idx][:, 1:]
         replacement = data[mine]
         keep = replacement == 65535
-        if args.variant in ("science", "contrast") and (old >= extract.FLAG).any():
+        if args.variant in ("science", "contrast", "wsp") and (old >= extract.FLAG).any():
             raise ValueError("would replace reading targets")
         replacement[keep] = old[keep]
         ids[idx[0], idx[1], 1:] = replacement
