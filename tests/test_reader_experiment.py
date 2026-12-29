@@ -357,6 +357,30 @@ def test_paired_check_requires_different_answers_and_new_passages(monkeypatch):
         reader_exam.paired_check(None, None, None)
 
 
+def test_paired_holdout_skips_initial_pairs_and_prior_negatives(monkeypatch):
+    def examples(tok, dev):
+        for i in range(465):
+            yield (f"{i}\nQuestion: first", {("blue",)}, f"{i}\nQuestion: next", {("red",)})
+
+    class Tok:
+        def encode(self, prompt, add_bos):
+            return [1]
+
+    played = []
+
+    def answer(model, tok, prompt):
+        i, q = prompt.split("\nQuestion: ")
+        played.append(int(i))
+        return "red" if q == "next" and int(i) % 2 else "blue"
+
+    monkeypatch.setattr(reader_exam, "passage_pairs", examples)
+    monkeypatch.setattr(reader, "questions", lambda path, dev: [("64\nQuestion: absent", [])])
+    monkeypatch.setattr(reader_exam, "greedy_answer", answer)
+    results = reader_exam.paired_check(None, Tok(), None, holdout=True)
+    assert played == [i for i in range(65, 465) for _ in range(2)]
+    assert results == {"pairs": 400, "exact_answers": 600, "both_correct": 200, "order": "10" * 200}
+
+
 def test_deepening_preserves_logits_and_optimizer_state():
     torch = pytest.importorskip("torch")
     pytest.importorskip("gguf")

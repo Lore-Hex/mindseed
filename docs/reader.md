@@ -8,6 +8,9 @@ checkpoint or provider provisioning code. Do not send personal data here.
 
 ## Why these sources
 
+See [Reasoning at 49M](reasoning.md) for the literature review, next
+one-billion-target comparisons and a separate 400-passage evaluation.
+
 - [WebOrganizer](https://arxiv.org/html/2502.10341v1) section 3 trains 50M
   proxies on 1B tokens. Its best mixture depends on the evaluation. Its larger
   model results are not scores for a 50M reader.
@@ -687,3 +690,40 @@ the full ARC comparison with Extract, Span won 215 and lost 234 questions
 (paired two-sided p = 0.396); Span Early won 195 and lost 220 (p = 0.239).
 Span Early's four correct manual questions were all missing-information
 cases. Keep these recipes experimental.
+
+## Cold boot profile
+
+This opt-in profile is **only for an expendable public research disk**.
+It is not installed by Mindseed, does not change the attested boot path,
+and is not a generic GRUB configuration for laptops. Do not apply it to
+a live system or an existing confidential image.
+
+For the CPU staging step on an Ubuntu 24.04 CUDA 13.4 image with GRUB:
+
+1. Verify that both `nvidia` and `nvidia_uvm` are installed for the GPU
+   boot kernel. Place [modules.conf](../scripts/public-boot/modules.conf)
+   at `/etc/modules-load.d/mindseed.conf` on that image. This requests
+   driver loading during boot rather than waiting for the first CUDA user.
+2. Install [grub.cfg](../scripts/public-boot/grub.cfg) as
+   `/etc/default/grub.d/99-mindseed.cfg` there. Regenerate the image boot
+   menu with `update-grub`, check it with `grub-script-check` and verify
+   that the selected Linux entry actually includes `maxcpus=64`.
+   [Linux maxcpus](https://docs.kernel.org/admin-guide/kernel-parameters.html)
+   limits processors brought online at boot, not the VM size or bill.
+   The existing kernel, memory layout and isolation checks stay intact.
+3. Keep the staged image checks above, including eight data digests, unit
+   verification, a fresh host identity and an independent cleanup guard.
+   Only short CPU-stage commands shared a connection. Bulk transfers and the
+   GPU boot use separate connections; never reuse the CPU host identity.
+4. With Span Early the worker reads the assigned rank into private CPU
+   memory and verifies it while importing the runtime. CUDA operations
+   still wait for the supervisor's eight-device check. Rank zero reports
+   `startup_elapsed_s` relative to its own start. The timestamps are
+   cumulative and include waits on other ranks. The control and measured
+   private paths do not use prefetch.
+
+For clock alignment, bracket a remote `/proc/uptime` read by local elapsed
+times since ordering. Subtract guest uptime from either endpoint to bound
+the time before the guest clock began. Add `boot_entry_s` to that interval
+to bound service start. This cannot distinguish host preparation, firmware,
+scheduling and time before Linux starts tracking uptime.

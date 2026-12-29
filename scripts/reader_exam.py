@@ -195,13 +195,12 @@ def span_check(model, tok, dev):
     raise ValueError("incomplete answer-only sample")
 
 
-def paired_check(model, tok, dev):
-    """Ask two different questions independently. Never feed the first answer to the second."""
+def passage_pairs(tok, dev):
+    """Deterministic pairs with disjoint reference sets, one pair per passage."""
     rows = answerable_rows(tok, dev)
     # Exclude whole passages from the three mixed samples' positives and Span check.
     exclude = {prompt.rsplit("\nQuestion:", 1)[0] for prompt, _ in islice(rows, 224 + 128)}
     pending = {}
-    pairs = both = exact = 0
     for prompt, answers in rows:
         passage, separator, _ = prompt.rpartition("\nQuestion:")
         if not separator or passage in exclude:
@@ -216,14 +215,36 @@ def paired_check(model, tok, dev):
         if first == prompt or not references.isdisjoint(gold):
             continue
         exclude.add(passage)
+        yield first, gold, prompt, references
+
+
+def paired_check(model, tok, dev, *, holdout=False):
+    """Ask independently. The second sample excludes the first 64 and earlier negatives."""
+    examples = passage_pairs(tok, dev)
+    if holdout:
+        # Preserve the first 64 exactly before applying the stricter exclusion.
+        examples = islice(examples, 64, None)
+        rows = list(prepare_reader.questions(dev, dev=True))
+        random.Random(1997).shuffle(rows)
+        absent = (p.rsplit("\nQuestion:", 1)[0] for p, answers in rows
+                  if not answers and len(tok.encode(p, add_bos=True)) + 16 <= 1024)
+        seen = set(islice(absent, 224))
+        examples = (pair for pair in examples if pair[0].rsplit("\nQuestion:", 1)[0] not in seen)
+    count = 400 if holdout else 64
+    chosen = list(islice(examples, count))
+    if len(chosen) != count:
+        raise ValueError("incomplete paired sample")
+    exact = 0
+    order = []
+    for first, gold, prompt, references in chosen:
         a = tuple(squad_tokens(greedy_answer(model, tok, first))) in gold
         b = tuple(squad_tokens(greedy_answer(model, tok, prompt))) in references
         exact += a + b
-        both += a and b
-        pairs += 1
-        if pairs == 64:
-            return {"pairs": pairs, "exact_answers": exact, "both_correct": both}
-    raise ValueError("incomplete paired sample")
+        order.append("1" if a and b else "0")
+    result = {"pairs": count, "exact_answers": exact, "both_correct": order.count("1")}
+    if holdout:
+        result["order"] = "".join(order)
+    return result
 
 
 def reading_test(model, tok, dev, per_class=32, *, skip_per_class=0):
@@ -302,6 +323,8 @@ if __name__ == "__main__":
                        help="next 128 answerable prompts after the first 224, no refusal credit")
     split.add_argument("--paired-check", action="store_true",
                        help="64 further passages with two different answerable questions each")
+    split.add_argument("--paired-holdout", action="store_true",
+                       help="400 new passages beyond the 64-pair check, with per-pair scores")
     args = p.parse_args()
     vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -311,8 +334,8 @@ if __name__ == "__main__":
         if not build or build[1].get("profile") != "ms-50m" or build[1].get("quant") != "Q8_0":
             raise ValueError("expected a verified MS-50M Q8 build")
         model = score_classroom.load_q8(build[0])
-        if args.paired_check:
-            dev = paired_check(model, tok, args.dev)
+        if args.paired_check or args.paired_holdout:
+            dev = paired_check(model, tok, args.dev, holdout=args.paired_holdout)
         elif args.span_check:
             dev = span_check(model, tok, args.dev)
         elif args.grounded_check:
