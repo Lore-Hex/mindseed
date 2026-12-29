@@ -727,3 +727,62 @@ times since ordering. Subtract guest uptime from either endpoint to bound
 the time before the guest clock began. Add `boot_entry_s` to that interval
 to bound service start. This cannot distinguish host preparation, firmware,
 scheduling and time before Linux starts tracking uptime.
+
+### Measured boot and native-binary limits
+
+One public Verda FIN-03 8 x B300 Spot order, 2026-12-29, worker
+[`49a2777`](https://github.com/Lore-Hex/mindseed/commit/49a277735fd4239e5d25126b8c944b1c6d7e31fc).
+Same pinned Span Early data, 49,297,408 parameters and 1B targets. No
+attestation, no private data and no change to the default training mix.
+The worker verified eight devices and reported 64 CPUs online and available.
+
+| Seconds | Previous Span Early | Boot profile |
+|---|---:|---:|
+| CPU staging order to detached disk | 219.08 | 262.71 |
+| GPU order to provider running | 41.68 | 49.46 |
+| Linux kernel startup, systemd-analyze | 78.32 | 43.56 |
+| Guest uptime at service entry | 79.85 | 44.76 |
+| GPU order to pinned SSH | 152.61 | 157.33 |
+| Rank zero setup | 45.55 | 43.63 |
+| Training only | 120.13 | 120.15 |
+| Full trainer process | 169.31 | 167.39 |
+| GPU order to encrypted download | 325.50 | 328.46 |
+| GPU order to verified local Q8 | 326.85 | 329.24 |
+| **GPU order through offline answer** | **327.09** | **329.37** |
+| CPU order through offline answer | 548.78 | 595.31 |
+
+These intervals overlap. Kernel startup measured 34.76 s shorter; this
+was not an end-to-end speedup. One observation per profile cannot establish
+a causal effect. In particular, initial GPU-order elapsed was 157.33 to
+159.59 s around a 53.77 s uptime read. The guest clock thus began about
+103.56 to 105.82 s after the request; the service entered at 148.32 to
+150.58 s. The CPU stage also spent 224.38 s through the last upload. Do not
+count an uploaded copy of a full corpus as a reusable production cache.
+
+Rank zero milestones, seconds from the start of that worker:
+
+| Verified input and imports | CUDA gate | Process group | First collective and count check | Optimizer | Training starts |
+|---:|---:|---:|---:|---:|---:|
+| 3.44 | 12.25 | 20.16 | 30.54 | 33.42 | 43.63 |
+
+The SM103 loss and QK kernels are already compiled. The rank read (0.81 s)
+and runtime imports ended before device readiness. **Removing only the
+interpreter launch and imports would not advance that gate.** Even if a
+native trainer could erase all 31.38 s between CUDA readiness and the
+training loop, the result would be about 298 s with just two seconds of
+margin. That is an optimistic arithmetic bound for that change, not a
+measured native training run: it assumes zero cost for device setup, NCCL,
+model initialization, numerical checks and graph capture. Keep those checks.
+
+At the observed throughput, reaching the worker by roughly 119 s after
+the order (target 115 s for margin) would instead put this job under five
+minutes with the rest unchanged. Ask the host for a faster launch path
+to a GPU VM with the prepared disk. Measure order-to-worker, not the
+provider's running flag. Do not claim an SLA from a single boot.
+
+**Already compiled and local** is different. The verified 52,615,968-byte
+Q8 launched in a fresh llama.cpp b13733 process five times on the Mac,
+CPU only, four threads, no warmup, local cache warm. Median process start
+to exit for up to 12 greedy tokens: 0.130 s (0.128 to 0.143 s). This
+excludes hashing and training. The first completion repeated the question
+instead of naming Paris; this was a latency test, not a quality improvement.
