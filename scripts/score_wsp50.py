@@ -126,7 +126,7 @@ def generate(model, tok, prompts, limit, batch=32):
 
 
 @torch.inference_mode()
-def generate_ids(model, tok, enc, limit, batch=32):
+def generate_ids(model, tok, enc, limit, batch=32, *, require_eos=True):
     device = next(model.parameters()).device
     results = [""] * len(enc)
     for group in itertools.batched(sorted(range(len(enc)), key=lambda i: len(enc[i])), batch):
@@ -152,6 +152,8 @@ def generate_ids(model, tok, enc, limit, batch=32):
         for i, series in zip(group, torch.cat(words, dim=1).tolist(), strict=True):
             if tok.eos_id() in series:
                 results[i] = tok.decode(series[: series.index(tok.eos_id())])
+            elif not require_eos:
+                results[i] = tok.decode(series)
     return results
 
 

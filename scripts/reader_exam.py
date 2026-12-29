@@ -218,7 +218,7 @@ def passage_pairs(tok, dev):
         yield first, gold, prompt, references
 
 
-def paired_check(model, tok, dev, *, holdout=False):
+def paired_check(model, tok, dev, *, holdout=False, batch_answer=None):
     """Ask independently. The second sample excludes the first 64 and earlier negatives."""
     examples = passage_pairs(tok, dev)
     if holdout:
@@ -236,9 +236,14 @@ def paired_check(model, tok, dev, *, holdout=False):
         raise ValueError("incomplete paired sample")
     exact = 0
     order = []
-    for first, gold, prompt, references in chosen:
-        a = tuple(squad_tokens(greedy_answer(model, tok, first))) in gold
-        b = tuple(squad_tokens(greedy_answer(model, tok, prompt))) in references
+    prompts = [p for first, _, second, _ in chosen for p in (first, second)]
+    predictions = (batch_answer(model, tok, prompts) if batch_answer else
+                   [greedy_answer(model, tok, p) for p in prompts])
+    if len(predictions) != len(prompts):
+        raise ValueError("incomplete reading answers")
+    for i, (_, gold, _, references) in enumerate(chosen):
+        a = tuple(squad_tokens(predictions[2*i])) in gold
+        b = tuple(squad_tokens(predictions[2*i + 1])) in references
         exact += a + b
         order.append("1" if a and b else "0")
     result = {"pairs": count, "exact_answers": exact, "both_correct": order.count("1")}

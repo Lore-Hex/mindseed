@@ -18,13 +18,21 @@ import score_wsp50 as score
 from mindseed import local, pack, train
 
 
+def batch_answer(model, tok, prompts):
+    enc = tok.encode(prompts, add_bos=True)
+    enc = [ids if len(ids) <= 1008 else ids[:1] + ids[-1007:] for ids in enc]
+    return score.generate_ids(model.to("mps"), tok, enc, 16, batch=8, require_eos=False)
+
+
 def measure(path, tok, args):
     model = score.sft.score_classroom.load_q8(path)
     result = {"sha256": local.file_hash(path), "build": args.build_id or str(args.run)}
     if args.history_only:
         result["own_history"] = score.interactive(model.to("mps").eval(), tok, history=True)
         return result
-    reading = reader_exam.paired_check(model, tok, args.dev, holdout=True)
+    reading = reader_exam.paired_check(model, tok, args.dev, holdout=True,
+                                       batch_answer=batch_answer if args.batch_reading else None)
+    result["batch_reading"] = args.batch_reading
     if len(reading["order"]) != 400:
         raise ValueError("wrong reading split")
     result["reading"] = reading
@@ -47,6 +55,7 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--run", type=Path)
     group.add_argument("--build-id")
+    parser.add_argument("--batch-reading", action="store_true", help="cached Metal greedy readout")
     parser.add_argument("--history-only", action="store_true",
                         help="separate diagnostic using only the model's previous turns")
     for arg in ("tokenizer", "test", "dev", "arc", "llama", "report"):
@@ -69,7 +78,8 @@ def main():
         cache = local.cache_dir()
         path, plan = local.checked_build(cache, local.resolve_id(cache, args.build_id))
         if (plan["profile"] != "ms-50m" or plan["quant"] != "Q8_0" or
-                plan["recipe"] not in {"public-read400-v1:format", "public-ablation-v1:format-wsp"}):
+                plan["recipe"] not in {"public-read400-v1:format", "public-ablation-v1:format-wsp",
+                                       "public-ablation-v1:format-editor"}):
             raise ValueError("expected Format or WSP Q8 build")
         result = measure(path, tok, args)
     result["elapsed"] = time.monotonic() - start
