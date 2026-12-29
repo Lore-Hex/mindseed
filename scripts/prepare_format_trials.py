@@ -9,7 +9,7 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
-from itertools import batched, combinations
+from itertools import batched, combinations, pairwise
 from pathlib import Path
 
 import numpy as np
@@ -51,17 +51,17 @@ SCIENCE = re.compile(
     r"magnet\w+|genetics|evolution|optics|forces?|equilibrium|photosynthesis|"
     r"pressure|temperature|waves?|water cycle|acceleration|solar|matter|motion|"
     r"ratio|equations?|geometry|algebra|statistic\w+|probability|friction|"
-    r"photosynthesis|sediment\w*|crust|tectonic\w*|volcan\w+|organisms?|ocean\w*|"
+    r"sediment\w*|crust|tectonic\w*|volcan\w+|organisms?|ocean\w*|"
     r"rivers?|erosion|precipitation|roots?|plants?|soil|magnetic|conservation|"
-    r"heat|light|gases?|density|acceleration|orbit\w*|rotation|clouds?|"
-    r"tides?|wavelength|radiation|weather|variables?|fractions?|polygons?)\b", re.I)
+    r"heat|light|gases?|density|orbit\w*|rotation|clouds?|"
+    r"tides?|wavelength|radiation|weather|variables?|fractions?|polygons?)\b", re.IGNORECASE)
 EXPLAIN = re.compile(r"\b(?:because|therefore|causes?|results? in|for example|"
                      r"in other words|due to|leads? to|means that|defined as|thus|"
                      r"as a result|for instance|we can|in contrast|is called|is known as|"
                      r"is a measure|depends on|is the process|consequently|increases?|"
-                     r"decreases?|is equal to|is proportional to|explains?|in order to)\b", re.I)
+                     r"decreases?|is equal to|is proportional to|explains?|in order to)\b", re.IGNORECASE)
 SKIP = re.compile(r"answer key|navigation|click here|all rights reserved|^references$|"
-                  r"^copyright|^exercises?$|^solutions?$|^table of contents|https?://", re.I)
+                  r"^copyright|^exercises?$|^solutions?$|^table of contents|https?://", re.IGNORECASE)
 
 
 def paragraphs(text):
@@ -118,7 +118,7 @@ def lessons(folder, holdout, stats):
                         stats["holdout"] += 1
                         continue
                     stats[kind] += 1
-                    yield chunk, dict(source=kind, id=item["id"], sha256=digest, metadata=meta)
+                    yield chunk, {"source": kind, "id": item["id"], "sha256": digest, "metadata": meta}
 
 
 def science(tok, args):
@@ -204,7 +204,7 @@ def pair_slots(examples, locations, answers, passages):
     """Match related questions to adjacent, same-length slots within one stage."""
     slots = defaultdict(list)
     for row in locations:
-        for a, b in zip(row, row[1:]):
+        for a, b in pairwise(row):
             left, right = sorted((a, b), key=lambda i: len(examples[i]))
             slots[len(examples[left]), len(examples[right])].append((left, right))
     assigned, used = {}, set()

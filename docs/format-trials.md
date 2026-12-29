@@ -1,0 +1,153 @@
+# Format trials: six cold MS-50M builds
+
+2026-12-29. Keep the original 12-block Format as the comparison candidate.
+No variant improved complete-passage accuracy while staying within 0.5
+percentage points of Format on ARC-Easy (at least 853 correct). The
+[original comparison](reasoning.md#public-data-trial) still does not
+establish that Format beats Extract across seeds.
+
+## Results
+
+Six independent runs from random initialization, one at a time on Verda
+FIN-03 8 x B300 Spot, public training data only. These were **not**
+confidential or attested runs. Each used seed 42, 7,630 updates, exactly
+1,000,000,000 valid targets and the same tokenizer. Each change starts
+from Format, not the prior trial. The original Format Q8 and results were
+reused, not retrained or charged again.
+
+All returned files passed encrypted download, SHA-256, shape and cache
+checks and completed a local CPU inference. The timing smoke asked for
+the capital of France. None of the six supplied Paris. The reading and
+science scores below are separate from that smoke.
+
+| Run | Parameters | Both correct /400 | Answers /800 | ARC-Easy /2,365 | Web / book / Python perplexity |
+|---|---:|---:|---:|---:|---|
+| Format | 49,297,408 | 65 | 320 | 864 | 22.10 / 9.52 / 4.24 |
+| Higher floor | 49,297,408 | 58 | 294 | 836 | 22.81 / 10.03 / 4.37 |
+| Science | 49,297,408 | 55 | 295 | 842 | 22.28 / 9.64 / 4.27 |
+| Grouped | 49,297,408 | 65 | 318 | 827 | 21.86 / 9.48 / 4.23 |
+| Scaled norms | 49,297,408 | 50 | 288 | 858 | 22.15 / 9.60 / 4.23 |
+| 10 blocks | 49,360,640 | 60 | 312 | 863 | 22.57 / 9.75 / 4.22 |
+| 14 blocks | 49,234,176 | 66 | 320 | 845 | 22.62 / 9.66 / 4.26 |
+
+The 400-passage SQuAD dev check asks two questions independently per
+passage. It has no refusal points. ARC is the same fixed four-choice
+subset, not a full official score. Both were graded offline from the
+returned Q8; perplexities are before quantization. Grouping helped
+perplexity but lost 37 ARC questions. It is not a reason to switch.
+
+### Paired changes vs Format
+
+Wins and losses use the preserved item order, not just the aggregate.
+Two-sided exact McNemar p-values, unadjusted. These are comparisons on
+reused items at one seed, not confidence intervals across training runs.
+
+| Run | Passages won / lost | p | ARC won / lost | p |
+|---|---:|---:|---:|---:|
+| Higher floor | 27 / 34 | 0.443 | 153 / 181 | 0.140 |
+| Science | 22 / 32 | 0.220 | 185 / 207 | 0.289 |
+| Grouped | 28 / 28 | 1.000 | 155 / 192 | 0.053 |
+| Scaled norms | 21 / 36 | 0.063 | 212 / 218 | 0.809 |
+| 10 blocks | 30 / 35 | 0.620 | 212 / 213 | 1.000 |
+| 14 blocks | 32 / 31 | 1.000 | 196 / 215 | 0.375 |
+
+The deeper decoder's single additional complete passage came from 32
+gains and 31 losses. It did not get more individual answers right.
+The 10-block model traded five passages and one ARC answer for 10.34 s
+less training. Confirm on independent seeds and a new article-disjoint
+split before treating any accuracy change as reliable.
+
+## End-to-end timing and spend
+
+Seconds, one fresh Spot order per model. The GPU clock starts at the
+order on a preloaded disk and ends at the first offline Mac answer, not
+at the last training step. Staging, deletion and offline grading are
+outside that clock. No warm second jobs. The 450 s limit was enforced
+by an independent cleanup process from GPU order, with a 440 s trigger.
+The operator cannot guarantee when Verda finishes deletion.
+
+| Run | CPU prep | Rank 0 setup | Training | Order to answer | From CPU order | Delete accepted | Delete complete | USD interval |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Higher floor | 169.76 | 43.60 | 121.87 | 327.22 | 496.98 | 328.82 | 451.75 | 4.43221 |
+| Science | 153.47 | 43.46 | 121.80 | 330.28 | 483.75 | 332.12 | 455.68 | 4.43412 |
+| Grouped | 175.83 | 43.48 | 121.83 | 328.76 | 504.59 | 330.72 | 452.93 | 4.37321 |
+| Scaled norms | 150.81 | 44.48 | 124.20 | 336.87 | 487.68 | 338.99 | 457.22 | 4.52907 |
+| 10 blocks | 182.28 | 42.77 | 111.51 | 317.99 | 500.27 | 320.42 | 551.00 | 4.27856 |
+| 14 blocks | 213.73 | 43.54 | 134.06 | 333.94 | 547.67 | 335.70 | 565.24 | 4.49782 |
+
+- All six delivered before 450 s from GPU order; none beat 300 s.
+  The historical Format took 330.20 s, including 121.85 s training,
+  on a different boot profile (64 vs 32 online CPUs). Do not attribute
+  cold-time differences solely to the model.
+- None met 450 s from a fresh **CPU** order. The table uses the successful
+  stage for 14 blocks. The first CPU upload timed out before any GPU order.
+  That setup was deleted; retrying with four transfers over an existing
+  SSH connection worked. Including that first attempt and the retry gap,
+  the last job took 818.79 s from the initial staging order. No GPU run
+  was repeated. Corpus preparation is not included.
+- Delete columns are seconds from GPU order using Verda journal events.
+  All delete requests were accepted by 339 s. All final deletion events
+  were later than 450 s. All trial instances, disks and operator keys
+  were verified absent, including the failed CPU attempt. The existing
+  detached disk was not modified.
+- **Net observed project spend: $26.54499.** Account credit decrease
+  plus the single automatic replenishment. USD rows are observed changes
+  between balance samples adjusted for the replenishment, not itemized
+  invoices. Boundaries were the GPU preflights for the first five runs,
+  the first 14-block staging preflight and the final balance. A sample
+  can include neighboring CPU staging, storage, and delayed usage/refunds.
+  Rates at order were $48/h GPU and $0.096/h CPU. Verda describes its
+  [prepayment and refund timing](https://docs.verda.com/account/billing/pricing-and-billing/).
+
+The fastest run spent 206.48 s outside its 111.51 s training loop. At
+unchanged throughput, saving over 18 s of startup or transfer would put
+that run under five minutes. For the original Format, budget over 30 s
+of savings. Avoid switching training data just to optimize cold start.
+
+## Reproduction notes
+
+See the [research plan](ms50m-research.md) and the
+[public data builder](../scripts/prepare_format_trials.py). The floor
+experiment ran revision `52f79744d`, all subsequent experiments
+`f6310699e`. Run one public boot job at a time with
+`scripts/public_boot.py --format-trial NAME` in the existing isolated
+public worker service with its matching pinned rank directory and a
+fresh recipient. This is not a general-purpose hosted profile.
+
+| Name | Only change vs Format |
+|---|---|
+| `format-floor` | End cosine at 30% instead of 10% of 0.0006 peak. |
+| `format-science` | Replace 40M web targets with explanatory science and math sections. |
+| `format-group` | Permute complete examples within stages into adjacent, equal-length slots. |
+| `format-scale` | Scale each pre-attention and pre-MLP norm output by the inverse square root of block index, then verify and fold gains before Q8. |
+| `format-10` | 10 blocks, FFN 1,984 instead of 12 blocks, FFN 1,536. |
+| `format-14` | 14 blocks, FFN 1,216. |
+
+The science selection was rule-filtered, not individually reviewed.
+It used 74,172 sections, one pass: 23,867,626 Pressbooks targets,
+923,826 OER Commons and 15,208,548 LibreTexts. The initial filter fell
+4,469,902 targets short. Additional science topics and explanation
+patterns plus LibreTexts as a third archive let us hit the budget without
+repetition. Rejected 39 holdout overlaps. Source archives are pinned
+in the builder. Keep their provenance local; no redistribution clearance
+is implied. Grouping assigned 31,437 adjacent pairs with distinct answers.
+Both builds kept all 3,139,581 weighted labels and the five-stage schedule.
+
+To rebuild the two changed datasets with the same inputs as the
+[Format preparation](reasoning.md#public-data-trial), provide the three
+pinned Common Pile archives in one directory. Use the original Format
+rank directory, books-only classroom pack, Extract overlay directory,
+SQuAD dev JSON and ARC-Easy test parquet. The environment needs the
+training and curation extras plus pyahocorasick.
+
+```sh
+python scripts/prepare_format_trials.py science "$FORMAT_RANKS" "$BOOKS" "$QA" "$OUT/format-science" "$ARCHIVES" "$DEV" "$ARC"
+python scripts/prepare_format_trials.py group "$FORMAT_RANKS" "$BOOKS" "$QA" "$OUT/format-group" "$ARCHIVES" "$DEV" "$ARC"
+```
+
+For the other four jobs reuse the verified Format rank bytes. Verify each
+receipt's recipe, public root, kernel digests, target and parameter counts.
+Use [load_q8](../scripts/score_classroom.py) with the dimensions from
+[trial_shape](../scripts/bench_8gpu.py), then the same
+[paired_check](../scripts/reader_exam.py) with holdout enabled and
+ARC test mode with Metal. Never load a prior model as initialization.

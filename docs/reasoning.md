@@ -6,6 +6,10 @@ The shortlist below checks that proposal against primary sources and the
 followed by a [public-data trial](#public-data-trial), not a recommendation
 to redistribute training data.
 
+See the [MS-50M follow-up](ms50m-research.md) for the learning-rate
+analysis and the [six cold trial results](format-trials.md) for the
+science curriculum, question grouping and decoder comparisons.
+
 ## What transfers to this budget?
 
 1. **Same scale.** [WebOrganizer, Section 3 and Appendix](https://arxiv.org/html/2502.10341v1)

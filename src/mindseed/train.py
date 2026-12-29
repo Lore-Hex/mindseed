@@ -260,14 +260,14 @@ def export(model, tok, dims, path, *, direct_q8=False, name=None):
     w.add_add_bos_token(True)
     w.add_add_eos_token(False)
     w.add_add_space_prefix(True)
-    for name, weight in model.named_parameters():
+    for tensor_name, weight in model.named_parameters():
         if direct_q8 and weight.ndim == 2:
             kind = gguf.GGMLQuantizationType.Q8_0
             data = gguf.quants.quantize(weight.detach().cpu().float().numpy(), kind)
-            w.add_tensor(name, data, raw_dtype=kind)
+            w.add_tensor(tensor_name, data, raw_dtype=kind)
             continue
         dtype = torch.float32 if weight.ndim == 1 else torch.float16
-        w.add_tensor(name, weight.detach().to("cpu", dtype=dtype).numpy())
+        w.add_tensor(tensor_name, weight.detach().to("cpu", dtype=dtype).numpy())
     try:
         w.write_header_to_file()
         w.write_kv_data_to_file()
