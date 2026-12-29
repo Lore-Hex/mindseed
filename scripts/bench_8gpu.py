@@ -28,6 +28,7 @@ QK_SM103 = "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
 MEASURED_KERNELS = {"loss-sm103.cubin": KERNELS[(10, 3)], "qk-sm103.cubin": QK_SM103}
 CORRECTIONS = "format-corrections"
 WSP100 = "format-wsp100"
+WSP100_TRAIN_LIMIT_S = 360
 WIDE_RECIPES = {CORRECTIONS, WSP100}
 WIDE_KERNELS = {
     "loss-sm103.cubin": KERNELS[(10, 3)],
@@ -645,6 +646,11 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
     else:
         dist.barrier()
     torch.cuda.synchronize()
+    # Limit actual training, including the midpoint export, not cold boot or download.
+    timed_wsp = args.public_mix == WSP100 and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
+    if timed_wsp:
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(WSP100_TRAIN_LIMIT_S)
     loop = time.monotonic()
     for i, n in enumerate(expected):
         # Record only after eight updates, skipping first-step setup and logging.
@@ -700,6 +706,10 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
                 print(f"step {i+1} loss {loss:.5f}", file=sys.stderr, flush=True)
     torch.cuda.synchronize()
     elapsed = time.monotonic() - loop
+    if timed_wsp:
+        signal.alarm(0)
+        if elapsed >= WSP100_TRAIN_LIMIT_S:
+            raise TimeoutError("WSP100 training deadline exceeded")
     details = {}
     if events and rank == 0:
         # Resolve all event times together, never synchronize for a per-step timer.
