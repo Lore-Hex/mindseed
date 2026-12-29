@@ -640,6 +640,13 @@ key was stopped rather than accepting the changed identity.
 [Verda billing](https://docs.verda.com/account/billing/pricing-and-billing/)
 uses prepaid increments and can credit unused time later.
 
+The project balance fell by about **$25.82** over the three attempts:
+$8.63 across the failed launch, $8.65 across Span and $8.54 across Span
+Early. These are net changes between staging orders and a post-cleanup
+read, not itemized invoices. They can include storage, unrelated project
+charges and adjustments from previous billing intervals. Do not use
+training-loop time alone to price a slot.
+
 ### Does it answer better?
 
 These are the returned Q8 models, not unquantized checkpoints. The first
@@ -654,10 +661,24 @@ with different scheduling of the reading examples.
 | Paired passages: exact answers /128 | 39 | 38 | 45 | **47** |
 | Paired passages: both correct /64 | 7 | 5 | 7 | **10** |
 | Blank or refusal on new answer-only /128 | 27 | 45 | 18 | 30 |
+| Earlier mixed samples: answerable exact /224 | 80 | 77 | **83** | 79 |
+| Earlier mixed samples: answerable F1 (%) | 42.48 | 39.80 | **44.78** | 43.61 |
+| Correct refusals /224 absent | 82 | 134 | 71 | 93 |
+| False refusals /224 answerable | 38 | 70 | 48 | 51 |
+| Mixed EM / F1 (%) on all 448 | 36.16 / 39.55 | 47.10 / 49.81 | 34.38 / 38.24 | 38.39 / 42.57 |
 | Manuals /24 | 6 | 6 | 4 | 4 |
 | ARC-Easy sample /100 | 36 | 31 | 35 | 27 |
 | ARC-Easy full /2,365 | **845** | 821 | 826 | 820 |
 | Perplexity: web / Cosmopedia / Python | 21.97 / 9.59 / 4.29 | 22.53 / 9.75 / 4.32 | 22.72 / 10.02 / 4.37 | 23.34 / 10.18 / 4.45 |
+
+Across the two new answer-only checks, the individual totals are 83, 72,
+90 and 88 out of 256, respectively. Span's seven additional exact answers
+over Extract correspond to 2.73 percentage points. These are descriptive
+counts, not 256 independent trials: paired questions share a passage.
+On the earlier mixed samples, Span got three more exact answers but
+made 11 more unsupported guesses than Extract. Span Early's higher mixed
+exact match compared with Extract came from 11 more correct refusals,
+not from more correct answers.
 
 Span Early got three more pairs right than Extract but three fewer exact
 answers on the separate 128. Span gained one exact answer there and no
