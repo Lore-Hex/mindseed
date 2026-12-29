@@ -98,14 +98,14 @@ def paired(before, after):
             "p": min(1.0, 2 * tail / (2**n))}
 
 
-def load_q8(model_path):
+def load_q8(model_path, *, dims=None):
     import gguf
     import torch
 
     from mindseed import train
 
     torch.set_num_threads(3)
-    model = train.Decoder(local.PROFILES["ms-50m"], 8192)
+    model = train.Decoder(dims or local.PROFILES["ms-50m"], 8192)
     params = dict(model.named_parameters())
     with torch.no_grad():
         for tensor in gguf.GGUFReader(str(model_path)).tensors:

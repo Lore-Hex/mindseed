@@ -118,3 +118,32 @@ def test_pair_isolation(tmp_path, monkeypatch):
     assert starts == [1]
     assert [x[0] for x in calls] == ["format", "reason"]
     assert calls[0][2] != calls[1][2]
+
+
+def test_format_trials():
+    assert gpu.trial_rate(gpu.STEPS - 1, "format-floor") == pytest.approx(0.00018)
+    assert gpu.trial_rate(gpu.STEPS - 1, "format") == pytest.approx(0.00006)
+    assert len({gpu.public_root(n) for n in (*gpu.FORMAT_TRIALS, "format")}) == len(gpu.FORMAT_TRIALS) + 1
+    for name in gpu.FORMAT_TRIALS:
+        command = ["cache", "kernels", "--public-mix", name]
+        assert gpu.parse_args(command).fused_qk
+        for flag in ("--single", "--private-return"):
+            with pytest.raises(SystemExit):
+                gpu.parse_args(command + [flag])
+
+
+def test_format_decoder_shapes_and_scale_folding():
+    torch = pytest.importorskip("torch")
+    from mindseed import train
+
+    with torch.device("meta"):
+        for name, count in [("format", 49297408), ("format-10", 49360640), ("format-14", 49234176)]:
+            model = train.Decoder(gpu.trial_shape(name), 8192)
+            assert sum(p.numel() for p in model.parameters()) == count
+    model = train.Decoder((32, 3, 2, 64, 128, 32), 128)
+    hooks = gpu.scale_blocks(model)
+    gpu.fold_scales(model, hooks)
+    for i, block in enumerate(model.blk, 1):
+        assert block.ffn_norm.weight[0].item() == pytest.approx(i**-0.5)
+        assert block.attn_norm.weight[0].item() == pytest.approx(i**-0.5)
+        assert block.attn_q_norm.weight[0].item() == 1

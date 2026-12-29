@@ -38,8 +38,10 @@ RANK_PINS = {
 GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c"
 REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 16}
 SPAN_START_WEIGHT = 96
-BOOT_RECIPES = {"span-early", "format", "reason", "format-200"}
-EXTRACT_RECIPES = {"extract", "format", "reason", "format-200"}
+DEPTH_TRIALS = {"format-10": (10, 1984), "format-14": (14, 1216)}
+FORMAT_TRIALS = {"format-floor", "format-scale", *DEPTH_TRIALS}
+BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *FORMAT_TRIALS}
+EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *FORMAT_TRIALS}
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
@@ -57,6 +59,46 @@ PUBLIC_RANKS = {
     "format-200": "ac8316ecb399a933c5b9792ca6f05cb03ab0333cde34714dc959bb1bd97baa44",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
+
+
+# Same byte-for-byte training stream, distinct receipts and cache identities.
+PUBLIC_RANKS.update({name: PUBLIC_RANKS["format"] for name in FORMAT_TRIALS})
+
+
+def trial_shape(name):
+    width, depth, heads, hidden, vocab, length = local.PROFILES["ms-50m"]
+    depth, hidden = DEPTH_TRIALS.get(name, (depth, hidden))
+    return width, depth, heads, hidden, vocab, length
+
+
+def trial_rate(i, name):
+    warm = min(1.0, (i + 1) / (STEPS // 20))
+    mean, amplitude = (0.65, 0.35) if name == "format-floor" else (0.55, 0.45)
+    return 0.0006 * warm * (mean + amplitude * math.cos(math.pi * i / STEPS))
+
+
+def scale_blocks(model):
+    # Captured during graph construction. Fold the constants into the norm
+    # weights only after AdamW has finished, for ordinary llama.cpp inference.
+    hooks = []
+    for index, block in enumerate(model.blk, 1):
+        factor = 1 / math.sqrt(index)
+        for norm in (block.attn_norm, block.ffn_norm):
+            hook = norm.register_forward_hook(lambda m, args, y, scale=factor: y * scale)
+            hooks.append((norm, hook, factor))
+    return hooks
+
+
+def fold_scales(model, hooks):
+    import torch
+
+    with torch.no_grad():
+        probe = torch.arange(16, device=model.token_embd.weight.device)[None]
+        before = model(probe)
+        for norm, hook, factor in hooks:
+            hook.remove()
+            norm.weight.mul_(factor)
+        torch.testing.assert_close(model(probe), before, rtol=2e-4, atol=2e-4)
 
 
 def public_root(name):
@@ -421,8 +463,9 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
                             span=args.public_mix in ("span", "span-early"))
     del ids, valid
     torch.manual_seed(42)
-    dims = local.PROFILES[args.profile]
+    dims = trial_shape(args.public_mix) if args.public_mix else local.PROFILES[args.profile]
     model = train.Decoder(dims, VOCAB).cuda()
+    scales = scale_blocks(model) if args.public_mix == "format-scale" else None
     params = list(model.parameters())
     flat = torch.empty(sum(p.numel() for p in params), device="cuda")
     for p, buf in zip(params, flat.split([p.numel() for p in params]), strict=True):
@@ -572,8 +615,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
             clip_flat(flat, finite)
         else:
             torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
-        warm = min(1.0, (i + 1) / (STEPS // 20))
-        opt.param_groups[0]["lr"] = 0.0006 * warm * (0.55 + 0.45 * math.cos(math.pi * i / STEPS))
+        opt.param_groups[0]["lr"] = trial_rate(i, args.public_mix)
         opt.step()
         if sample:
             sample[3].record()
@@ -630,13 +672,21 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         if args.fused_qk:
             for layer in model.blk:
                 layer.fused_qk = None
+        if scales:
+            fold_scales(model, scales)
+        if args.public_mix in FORMAT_TRIALS:
+            details.update(blocks=dims[1], ffn_width=dims[3], scaled_norms=bool(scales),
+                           last_lr=trial_rate(args.steps - 1, args.public_mix))
         after = train.evaluate(model, bank)
         if args.private_return or args.public_mix or (args.classroom and not args.timings):
             # The launcher creates this owner-only, RAM-backed directory.
             path = Path("/dev/shm/mindseed-return") / (args.profile + ".gguf")
             if not path.parent.is_dir() or path.exists():
                 raise ValueError("missing or stale return directory")
-            train.export(model.eval(), tok, dims, path, direct_q8=True)
+            if args.public_mix in DEPTH_TRIALS:
+                train.export(model.eval(), tok, dims, path, direct_q8=True, name=args.public_mix)
+            else:
+                train.export(model.eval(), tok, dims, path, direct_q8=True)
             size = path.stat().st_size
         else:
             with os.fdopen(os.memfd_create("benchmark"), "w+b") as out:
@@ -695,6 +745,8 @@ def parse_args(argv=None):
     if args.single_b300 != (args.gpu_ordered_at is not None):
         parser.error("--single-b300 and --gpu-ordered-at must be supplied together")
     args.single = args.single or args.single_b300
+    if args.single and args.public_mix in FORMAT_TRIALS:
+        parser.error("Format trials require eight GPUs")
     if args.single and (not args.public_mix or args.fused_qk):
         parser.error("single-GPU runs require a public recipe and the pinned native loss kernel")
     if args.public_mix:

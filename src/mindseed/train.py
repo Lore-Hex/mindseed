@@ -227,13 +227,13 @@ class Decoder(nn.Module):
         return self.output(self.output_norm(x))
 
 
-def export(model, tok, dims, path, *, direct_q8=False):
+def export(model, tok, dims, path, *, direct_q8=False, name=None):
     # qwen3 is the llama.cpp graph layout (split-half RoPE + per-head QK RMSNorm),
     # not the origin of any parameters or vocabulary.
     width, depth, heads, hidden, _, length = dims
     w = gguf.GGUFWriter(str(path), "qwen3")
     from .local import PROFILES
-    w.add_name(next(name for name, shape in PROFILES.items() if shape == tuple(dims)))
+    w.add_name(name or next(key for key, shape in PROFILES.items() if shape == tuple(dims)))
     w.add_file_type(int(gguf.LlamaFileType.MOSTLY_Q8_0 if direct_q8
                         else gguf.LlamaFileType.MOSTLY_F16))
     w.add_context_length(length)
