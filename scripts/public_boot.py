@@ -59,6 +59,7 @@ def main():
     recipe = "span-early" if args.early else "span"
     os.umask(0o077)
     entered = uptime()
+    online_cpus = os.sysconf("SC_NPROCESSORS_ONLN")
     os.chdir(ROOT)
     if [name for _, name in socket.if_nameindex()] != ["lo"]:
         raise RuntimeError("expected a private network namespace")
@@ -100,6 +101,7 @@ def main():
                 or info["profile"] != "ms-50m" or not blob.startswith(b"GGUF")):
             raise ValueError("incomplete benchmark")
         info.update(confidential=False, attested=False, recipe=recipe,
+                    boot_online_cpus=online_cpus, worker_cpus=len(os.sched_getaffinity(0)),
                     boot_entry_s=entered, boot_cuda_s=ready, boot_export_s=uptime(),
                     process_seconds=time.monotonic() - started, sha256=hashlib.sha256(blob).hexdigest())
         data = json.dumps(info, allow_nan=False).encode() + b"\n" + blob

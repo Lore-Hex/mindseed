@@ -343,7 +343,30 @@ def clip_flat(flat, finite):
     flat.mul_((1.0 / (norm + 1e-6)).clamp_max_(1.0))
 
 
-def benchmark(args, rank, started):
+def boot_inputs(args, rank):
+    """Overlap the pinned public rank read and module imports with fabric startup."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import numpy  # noqa: F401  # Finish NumPy initialization before torch imports it too.
+
+    if args.public_mix != "span-early" or not args.rank_cache or args.single:
+        raise ValueError("boot prefetch requires the eight-rank Span Early recipe")
+
+    def read():
+        start = time.monotonic()
+        data = stage_cached(args.mix, {"root": public_root(args.public_mix)}, rank, args.steps)
+        return *data, time.monotonic() - start
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(read)
+        import torch.distributed  # noqa: F401
+
+        from mindseed import train  # noqa: F401
+
+        return result.result()
+
+
+def benchmark(args, rank, started, *, preloaded=None, startup=None):
     import sentencepiece as spm
     import torch
     import torch.distributed as dist
@@ -367,19 +390,26 @@ def benchmark(args, rank, started):
     # The measured image contains only pinned worker partitions. It must never
     # reconstruct or fetch a replacement stream if a partition is missing.
     loader = stage_cached if args.private_return or args.rank_cache else stage
-    if args.synthetic:
+    if preloaded is not None:
+        if args.public_mix != "span-early" or args.private_return or loader is not stage_cached:
+            raise ValueError("unexpected boot prefetch")
+        ids, valid, stage_seconds = preloaded
+    elif args.synthetic:
         ids, valid = synthetic_batches(rank, args.steps)
     elif args.single:
         ids, valid = stage_single(args.mix, manifest, args.steps)
     else:
         ids, valid = loader(args.mix, manifest, rank, args.steps)
-    stage_seconds = time.monotonic() - stage_start
+    if preloaded is None:
+        stage_seconds = time.monotonic() - stage_start
     counts = torch.from_numpy(valid.reshape(args.steps, -1).sum(axis=1)).cuda()
     if not args.single:
         dist.all_reduce(counts)
     expected = [min(GLOBAL_BATCH, BUDGET - i * GLOBAL_BATCH) for i in range(args.steps)]
     if counts.tolist() != expected:
         raise ValueError("incorrect distributed sample counts")
+    if startup is not None:
+        startup["first_collective"] = time.monotonic() - started
     flat_clip = args.public_mix in REFUSAL_WEIGHTS
     batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32),
                             span=args.public_mix in ("span", "span-early"))
@@ -396,6 +426,8 @@ def benchmark(args, rank, started):
                                      vocab_size=VOCAB)
         before = train.evaluate(model, bank)
     opt = torch.optim.AdamW(params, lr=0.0006, betas=(0.9, 0.95), weight_decay=0.1, fused=True)
+    if startup is not None:
+        startup["optimizer"] = time.monotonic() - started
     x = torch.zeros((ROWS, LENGTH), dtype=torch.long, device="cuda")
     y = torch.zeros_like(x)
     weights = (torch.ones_like(y, dtype=torch.bfloat16)
@@ -579,6 +611,8 @@ def benchmark(args, rank, started):
             details["packed_relative_grad_error"] = error.item()
         details["cpu_stage_seconds"] = stage_seconds
         details["setup_seconds"] = loop - started
+        if startup is not None:
+            details["startup_elapsed_s"] = startup
     if args.synthetic:
         if rank == 0:
             print(json.dumps({"synthetic": True, "steps": args.steps, "train_seconds": elapsed,
@@ -683,16 +717,22 @@ def parse_args(argv=None):
 if __name__ == "__main__":
     started = time.monotonic()
     args = parse_args()
+    preloaded = startup = None
+    if args.public_mix == "span-early" and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
+        preloaded = boot_inputs(args, int(os.environ["LOCAL_RANK"]))
+        startup = {"inputs_and_imports": time.monotonic() - started}
+
     import torch
     import torch.distributed as dist
 
-    if args.public_mix == "span-early" and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
+    if startup is not None:
         gate = Path("/dev/shm/mindseed-return/gpu.ready")
         deadline = started + 175
         while not gate.is_file():
             if time.monotonic() >= deadline:
                 raise TimeoutError("public boot GPU check did not pass")
             time.sleep(0.05)
+        startup["gate_released"] = time.monotonic() - started
 
     if args.single:
         if (torch.cuda.device_count() != 1 or torch.cuda.get_device_capability() != (9, 0)
@@ -711,6 +751,8 @@ if __name__ == "__main__":
     torch.set_num_threads(2)
     dist.init_process_group("nccl")
     try:
-        benchmark(args, rank, started)
+        if startup is not None:
+            startup["process_group"] = time.monotonic() - started
+        benchmark(args, rank, started, preloaded=preloaded, startup=startup)
     finally:
         dist.destroy_process_group()

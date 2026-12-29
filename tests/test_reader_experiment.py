@@ -102,6 +102,30 @@ def test_span_start_class_weight_and_input_mask():
     assert weights.tolist() == [[1, 96, 32, 32], [1, 16, 16, 16]]
 
 
+def test_boot_prefetch_pins_one_public_rank_and_propagates_errors(monkeypatch):
+    for name in ("torch", "gguf", "sentencepiece"):
+        pytest.importorskip(name)
+    args = gpu.parse_args(["cache", "kernels", "--public-mix", "span-early"])
+    seen = []
+
+    def read(folder, manifest, rank, steps):
+        seen.append((folder, manifest["root"], rank, steps))
+        if rank != 6:
+            raise ValueError("rank cache integrity failure")
+        return "ids", "valid"
+
+    monkeypatch.setattr(gpu, "stage_cached", read)
+    ids, valid, seconds = gpu.boot_inputs(args, 6)
+    assert seen == [(Path("cache"), gpu.public_root("span-early"), 6, gpu.STEPS)]
+    assert (ids, valid) == ("ids", "valid") and seconds >= 0
+    with pytest.raises(ValueError, match="integrity failure"):
+        gpu.boot_inputs(args, 3)
+    private = gpu.parse_args(["cache", "kernels", "--private-return"])
+    with pytest.raises(ValueError, match="eight-rank"):
+        gpu.boot_inputs(private, 0)
+    assert len(seen) == 2
+
+
 def test_boot_inventory_requires_distinct_b300s():
     pytest.importorskip("nacl")
     import public_boot
