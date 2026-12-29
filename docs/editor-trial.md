@@ -5,6 +5,9 @@ Same 49,297,408 parameters, seed 42, tokenizer and 1B training targets. The
 only inheritance is **data**: no checkpoint, fine-tuning pass, reward model
 or test-time parameter updates to MS-50M.
 
+Follow-up: [unseen networks and OpenWSP](edit-transfer.md). Includes an
+independent learned selector, arithmetic controls and two real LM edits.
+
 ## Corpus
 
 | Targets | Material |
