@@ -33,9 +33,9 @@ def comparison_batches(source, textbooks, overlay):
     return ids, counts
 
 
-def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=None, grounded=False):
-    if grounded and not extract:
-        raise ValueError("Grounded requires its reading overlay")
+def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=None, grounded=False, span=False):
+    if (grounded or span) and (not extract or (grounded and span)):
+        raise ValueError("choose one reading variant with its own overlay")
     if extract and (not textbooks or overlay or manifest["root"] != mix.MS50_ROOT):
         raise ValueError("Extract requires Books and its own reading overlay")
     if dest.exists() or dest.resolve().is_relative_to(source.resolve()):
@@ -55,9 +55,9 @@ def prepare(source, dest, manifest, *, textbooks=None, overlay=None, extract=Non
             import prepare_extract
 
             mix.verify(source, manifest)
-            root = gpu.public_root("grounded" if grounded else "extract")
+            root = gpu.public_root("span" if span else "grounded" if grounded else "extract")
             ids, counts = prepare_extract.batches(source, textbooks, extract, gpu.ROWS * gpu.GPUS,
-                                                  grounded=grounded)
+                                                  grounded=grounded, span=span)
         elif textbooks or overlay:
             mix.verify(source, manifest)
             name = "books-reader" if textbooks and overlay else "books" if textbooks else "reader"
@@ -110,7 +110,9 @@ if __name__ == "__main__":
     p.add_argument("--textbooks", type=Path, help="use the pinned Classroom textbook and Khan streams")
     p.add_argument("--overlay", type=Path, help="use the pinned late SQuAD training windows")
     p.add_argument("--extract", type=Path, help="use the progressive answer-weighted overlay")
-    p.add_argument("--grounded", action="store_true", help="use Grounded ranks for both refusal weights")
+    variant = p.add_mutually_exclusive_group()
+    variant.add_argument("--grounded", action="store_true", help="use Grounded ranks for both refusal weights")
+    variant.add_argument("--span", action="store_true", help="use the pinned follow-up and span-start ranks")
     p.add_argument("--compare", action="store_true", help="also time original serial staging")
     args = p.parse_args()
     if (args.textbooks or args.overlay or args.extract) and (args.classroom or args.compare):
@@ -119,7 +121,7 @@ if __name__ == "__main__":
          else mix.load(args.source, mix.MS50_ROOT))
     start = time.monotonic()
     root = prepare(args.source, args.dest, m, textbooks=args.textbooks, overlay=args.overlay,
-                   extract=args.extract, grounded=args.grounded)
+                   extract=args.extract, grounded=args.grounded, span=args.span)
     m = {**m, "root": root}
     report = {"root": m["root"], "targets": gpu.BUDGET,
               "prepare_seconds": time.monotonic() - start,

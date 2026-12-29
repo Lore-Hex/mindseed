@@ -64,6 +64,54 @@ def test_flat_clipping_matches_reference_and_latches_failure():
     assert not finite
 
 
+def test_span_followups_never_copy_last_answer_or_cross_passages():
+    import random
+
+    rows = [("[A] Red and blue.\nQuestion: Which first?\nAnswer:", ["Red"]),
+            ("[A] Red and blue.\nQuestion: Which last?\nAnswer:", ["blue"]),
+            ("[A] Red and blue.\nQuestion: When?\nAnswer:", []),
+            ("[B] Yellow.\nQuestion: Which?\nAnswer:", ["Yellow"])]
+    pairs = list(extract.followups(rows, random.Random(42)))
+    assert len(pairs) == 2
+    for prompt, answer, positive in pairs:
+        assert positive and prompt.startswith("[A]") and prompt.count("Question:") == 2
+        assert "When?" not in prompt and answer not in prompt.split("Question:")[1]
+        assert ("Which first?" in prompt.split("Question:")[-1]) == (answer == "Red")
+
+
+def test_span_start_class_weight_and_input_mask():
+    import collections
+
+    torch = pytest.importorskip("torch")
+
+    class Tokens:
+        def encode(self, items, **kwargs):
+            return [[1, 7] if kwargs.get("add_bos") else [8191, 4, 2] for _ in items]
+
+    rows = [("a", "b", True), ("x", "Not stated.", False)]
+    encoded = list(extract.encode(Tokens(), rows, collections.Counter(), span=True))
+    ids = np.asarray([encoded], dtype=np.int16)
+    assert ids.max() == 32767
+    data = gpu.DeviceBatches(ids, np.array([[4, 4]]), "cpu", refusal_weight=16, span=True)
+    x = torch.empty((2, 4), dtype=torch.long)
+    y = torch.empty_like(x)
+    weights = torch.empty_like(x, dtype=torch.bfloat16)
+    data.copy(0, x, y, weights)
+    assert x.tolist() == [[1, 7, 8191, 4]] * 2
+    assert y.tolist() == [[7, 8191, 4, 2]] * 2
+    assert weights.tolist() == [[1, 96, 32, 32], [1, 16, 16, 16]]
+
+
+def test_boot_inventory_requires_distinct_b300s():
+    pytest.importorskip("nacl")
+    import public_boot
+
+    devices = [f"NVIDIA B300 SXM6, GPU-{i}" for i in range(8)]
+    assert public_boot.inventory("\n".join(devices))
+    for invalid in (devices[:7], devices[:7] + [devices[0]], ["H100, GPU-8", *devices[:7]], [""]):
+        assert not public_boot.inventory("\n".join(invalid))
+
+
 def test_extract_only_changes_target_weights():
     torch = pytest.importorskip("torch")
     assert extract.FLAG == gpu.VOCAB

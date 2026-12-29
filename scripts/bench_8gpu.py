@@ -35,7 +35,8 @@ RANK_PINS = {
 
 # Both Grounded runs read identical tokens; only the refusal loss weight differs.
 GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c"
-REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16}
+REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16}
+SPAN_START_WEIGHT = 96
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
@@ -45,7 +46,9 @@ PUBLIC_RANKS = {
     "reader": "e981371b6288ae4a7c9347ec8d2da30086512e3ca06c13fe9a684c736dd885be",
     "books-reader": "d5152d20b71bc147fa024e0451f6968e5de0ba6f99d81162ba7dead7048daff2",
     "extract": "ab13642a0f39baad9dead45451e510483977af2dd852f36390e066f96cc17502",
-    **{name: GROUNDED_PIN for name in REFUSAL_WEIGHTS},
+    "grounded": GROUNDED_PIN,
+    "grounded-16": GROUNDED_PIN,
+    "span": "97d7045ce305243ff37fce82532ded589a711ebd88eb396ca98d8f49a37ac544",
 }
 
 
@@ -296,11 +299,12 @@ def synthetic_batches(rank, steps):
 class DeviceBatches:
     """Keep one compact token stream; widen into the fixed CUDA graph buffers."""
 
-    def __init__(self, ids, valid, device, *, refusal_weight=32):
+    def __init__(self, ids, valid, device, *, refusal_weight=32, span=False):
         import torch
 
         self.data = torch.from_numpy(ids).to(device)
         self.refusal_weight = refusal_weight
+        self.span = span
         length = ids.shape[-1] - 1
         # Find partial batches on the CPU, without synchronizing in the loop.
         partial, = (valid < length).any(axis=1).nonzero()
@@ -321,6 +325,8 @@ class DeviceBatches:
             weights.copy_(y >= VOCAB).mul_(31).add_(1)
             if self.refusal_weight != 32:
                 weights.masked_fill_(y >= 2 * VOCAB, self.refusal_weight)
+            if self.span:
+                weights.masked_fill_(y >= 3 * VOCAB, SPAN_START_WEIGHT)
             x.remainder_(VOCAB)
             y.remainder_(VOCAB)
         if (mask := self.padding.get(index)) is not None:
@@ -373,8 +379,9 @@ def benchmark(args, rank, started):
     expected = [min(GLOBAL_BATCH, BUDGET - i * GLOBAL_BATCH) for i in range(args.steps)]
     if counts.tolist() != expected:
         raise ValueError("incorrect distributed sample counts")
-    grounded = args.public_mix in REFUSAL_WEIGHTS
-    batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32))
+    flat_clip = args.public_mix in REFUSAL_WEIGHTS
+    batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32),
+                            span=args.public_mix == "span")
     del ids, valid
     torch.manual_seed(42)
     dims = local.PROFILES[args.profile]
@@ -391,8 +398,8 @@ def benchmark(args, rank, started):
     x = torch.zeros((ROWS, LENGTH), dtype=torch.long, device="cuda")
     y = torch.zeros_like(x)
     weights = (torch.ones_like(y, dtype=torch.bfloat16)
-               if args.public_mix == "extract" or grounded else None)
-    finite = torch.tensor(True, device="cuda") if grounded else None
+               if args.public_mix == "extract" or flat_clip else None)
+    finite = torch.tensor(True, device="cuda") if flat_clip else None
     if args.fused_qk:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from fused_qk import FusedQK, check_equivalence, check_replay
@@ -522,7 +529,7 @@ def benchmark(args, rank, started):
             sample[2].record()
         if n != GLOBAL_BATCH:
             flat.mul_(GLOBAL_BATCH / n)
-        if grounded:
+        if flat_clip:
             clip_flat(flat, finite)
         else:
             torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
@@ -535,7 +542,7 @@ def benchmark(args, rank, started):
             if not args.single:
                 dist.all_reduce(score)
             loss = (total_score if args.single else score).item() / n
-            if grounded and not finite.item():
+            if flat_clip and not finite.item():
                 raise ValueError("nonfinite gradient norm")
             if not math.isfinite(loss):
                 raise ValueError("nonfinite loss")
@@ -556,7 +563,9 @@ def benchmark(args, rank, started):
             details["kernel_sha256"] = {"loss-sm90.cubin": KERNELS[(9, 0)]}
         if weights is not None:
             details["answer_weight"] = 32
-        if grounded:
+        if batches.span:
+            details["span_start_weight"] = SPAN_START_WEIGHT
+        if flat_clip:
             details["refusal_weight"] = batches.refusal_weight
             details["flat_clip"] = True
         details["loss_kernel"] = "vector" if args.vector_loss else "baseline"
