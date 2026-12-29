@@ -6,6 +6,9 @@ percentage points of Format on ARC-Easy (at least 853 correct). The
 [original comparison](reasoning.md#public-data-trial) still does not
 establish that Format beats Extract across seeds.
 
+Follow-up: [evidence swaps, a programmed lookup circuit and the next
+curriculum experiment](induction-and-reading.md).
+
 ## Results
 
 Six independent runs from random initialization, one at a time on Verda
@@ -151,3 +154,41 @@ Use [load_q8](../scripts/score_classroom.py) with the dimensions from
 [trial_shape](../scripts/bench_8gpu.py), then the same
 [paired_check](../scripts/reader_exam.py) with holdout enabled and
 ARC test mode with Metal. Never load a prior model as initialization.
+
+## Induction and curriculum
+
+Two more public, non-attested MS-50M trials, each starting from scratch.
+Compare each to the original 12-block Format, not to each other. Both
+use seed 42, 49,297,408 parameters, 7,630 steps, 1B valid targets, the
+same 3,139,581 specially weighted labels and the same optimizer schedule.
+
+- **format-induction** (`6d0b524`): exactly the Format token stream.
+  Seed one previous-token head and one matching head, using a constant
+  anchor and two small feature ranges. QK norm gains in the first block
+  are shared across heads. No frozen parameters, output replacement,
+  inference changes or prior weights. This tests the soft initialization
+  as a whole, not the effect of each change in isolation.
+- **format-contrast** (`348824f`): unchanged random initialization.
+  Replace 48,035,139 web targets in previously unused full web slots.
+  First 105,175 pairs (19,999,998 targets) ask about reassigned items,
+  routes, revisions and reverse lookup. Then 52,351 pairs (28,035,141
+  targets) swap which reader is asking which question about an unchanged
+  SQuAD training passage. Twins are never packed in the same window.
+  These added answers have normal loss weight. Existing reading examples
+  keep their original 32x answer weight. The unused 6,964,861 targets
+  under the 55M cap retain their web text. This replaces one part of
+  Format, not the entire [suggested curriculum](induction-and-reading.md).
+
+The contrast builder excludes additions matching the existing normalized
+SQuAD dev / ARC-Easy test filter. This is not a guarantee against
+paraphrases. It does not alter the original corpus. A second independent
+build matched the pinned digest of all eight rank-file hashes. Uses
+the existing curation dependencies plus pyahocorasick 2.2.0.
+
+```sh
+python scripts/prepare_contrast.py "$FORMAT_RANKS" "$BOOKS" "$QA" "$OUT/format-contrast" "$SQUAD_TRAIN" "$DEV" "$ARC"
+```
+
+Run each through the public trial launcher with its pinned rank directory.
+The [attention probe](../scripts/weight_program.py) also works on either
+returned cache ID via `--build-id "$BUILD_ID" --reference-only`.

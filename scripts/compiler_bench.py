@@ -14,6 +14,7 @@ BITS, HIDDEN = 16, 64
 PARAMS = (BITS + 2) * HIDDEN + 1
 SUPPORT, QUERY = 64, 64
 TRAIN = ("bit", "majority3", "parity2", "linear")
+MODES = ("single", "pairs", "ordered", "signed", "ridge_signed")
 EVAL = (*TRAIN, "held_pair", "majority5", "parity3")
 PAIRS = torch.triu_indices(BITS, BITS, offset=1)
 
@@ -89,22 +90,34 @@ def child(params, x):
     return h.bmm(readout[:, :, None]).squeeze(2) + offset
 
 
+def fit_linear(x, y):
+    gram = x.transpose(1, 2).bmm(x) + torch.eye(BITS)
+    return torch.linalg.solve(gram, x.transpose(1, 2).bmm(y.unsqueeze(2))).squeeze(2)
+
+
 def generate(net, device, x, y, mode):
     context = summary(x, y, mode != "single")
-    if mode != "ordered":
+    if mode in ("single", "pairs"):
         return net(context.to(device))
+    if mode == "ridge_signed":
+        context[:, :BITS] = fit_linear(x, y)
+    signs = torch.ones_like(context[:, :BITS])
+    if mode in ("signed", "ridge_signed"):
+        signs[context[:, :BITS] < 0] = -1
     # Sort by strongest absolute singleton or pair association, using only
     # support labels. Undo the ordering in the weights, not on future inputs.
     strength = context[:, :BITS].abs()
     for ends in PAIRS:
         strength.scatter_reduce_(1, ends.expand(len(x), -1), context[:, BITS:].abs(), "amax")
     order = strength.argsort(1, descending=True)
-    ordered = x.gather(2, order[:, None].expand_as(x))
-    params = net(summary(ordered, y, True).to(device))
+    ordered = (x * signs[:, None]).gather(2, order[:, None].expand_as(x))
+    inputs = summary(ordered, y, True)
+    inputs[:, :BITS] = (context[:, :BITS] * signs).gather(1, order)
+    params = net(inputs.to(device))
     first, rest = params.split([BITS * HIDDEN, PARAMS - BITS * HIDDEN], 1)
     inverse = order.argsort(1).to(device)
     restored = first.view(-1, BITS, HIDDEN).gather(1, inverse[:, :, None].expand(-1, -1, HIDDEN))
-    return torch.cat([restored.flatten(1), rest], 1)
+    return torch.cat([(restored * signs[:, :, None].to(device)).flatten(1), rest], 1)
 
 
 @torch.no_grad()
@@ -123,9 +136,9 @@ def evaluate(net, device, mode, count, eval_seed):
         strongest = basis.gather(2, cols[:, None].expand(-1, QUERY, 1)).squeeze(2)
         strongest *= context.gather(1, cols).sign()
         # Fixed regularizer on raw bits, no task-family oracle.
-        gram = x.transpose(1, 2).bmm(x) + torch.eye(BITS)
-        linear = torch.linalg.solve(gram, x.transpose(1, 2).bmm(y.unsqueeze(2)))
-        ridge = q.bmm(linear).squeeze(2)
+        ridge = q.bmm(fit_linear(x, y).unsqueeze(2)).squeeze(2)
+        # Use a perfect singleton/pair when one exists, otherwise raw-bit ridge.
+        hybrid = torch.where(context.abs().amax(1, keepdim=True) == 1, strongest, ridge)
 
         def accuracy(pred, labels=gold):
             if not torch.isfinite(pred).all():
@@ -138,6 +151,7 @@ def evaluate(net, device, mode, count, eval_seed):
             "correlation": accuracy(score),
             "strongest": accuracy(strongest),
             "ridge": accuracy(ridge),
+            "hybrid": accuracy(hybrid),
         }
     return results
 
@@ -198,7 +212,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=["cpu", "mps"], default="cpu")
     parser.add_argument("--steps", type=int, default=2000)
-    parser.add_argument("--mode", choices=["single", "pairs", "ordered", "all"], default="all")
+    parser.add_argument("--mode", choices=[*MODES, "all"], default="all")
     parser.add_argument("--batch", type=int, default=128)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--eval-seed", type=int, default=82100)
@@ -207,6 +221,6 @@ if __name__ == "__main__":
     if args.batch % len(TRAIN) or args.batch < 4 or args.steps < 1 or args.eval_tasks < 2:
         parser.error("positive steps, batch divisible by four and >=2 evaluation tasks required")
     torch.set_num_threads(4)
-    for feature_mode in ("single", "pairs", "ordered"):
+    for feature_mode in MODES:
         if args.mode in (feature_mode, "all"):
             run(args, feature_mode)

@@ -52,7 +52,8 @@ def test_reader_twins_follow_the_request_not_the_first_answer(monkeypatch):
             assert questions[assigned[name]] == answer
 
 
-def test_support_and_query_disjoint_and_child_is_standalone():
+@pytest.mark.parametrize("mode", ["ordered", "signed", "ridge_signed"])
+def test_support_and_query_disjoint_and_child_is_standalone(mode):
     torch = pytest.importorskip("torch")
     import compiler_bench as bench
 
@@ -65,15 +66,20 @@ def test_support_and_query_disjoint_and_child_is_standalone():
             assert gold.shape == y.shape
         captured = []
         hook = net.register_forward_hook(lambda module, args, out: captured.append(out.detach()))
-        params = bench.generate(net, "cpu", x, y, "ordered")
+        params = bench.generate(net, "cpu", x, y, mode)
         hook.remove()
         assert params.shape == (len(x), 1153)
         context = bench.summary(x, y, True)
+        if mode == "ridge_signed":
+            context[:, :16] = bench.fit_linear(x, y)
+        oriented = (
+            query if mode == "ordered" else query * torch.where(context[:, None, :16] < 0, -1, 1)
+        )
         strength = context[:, :16].abs()
         for ends in bench.PAIRS:
             strength.scatter_reduce_(1, ends.expand(len(x), -1), context[:, 16:].abs(), "amax")
         order = strength.argsort(1, descending=True)
-        expected = bench.child(captured[0], query.gather(2, order[:, None].expand_as(query)))
+        expected = bench.child(captured[0], oriented.gather(2, order[:, None].expand_as(query)))
         actual = bench.child(params, query)
         torch.testing.assert_close(actual, expected, atol=1e-5, rtol=1e-5)
         actual.square().mean().backward()
