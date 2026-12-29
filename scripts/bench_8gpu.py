@@ -40,7 +40,8 @@ REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 
 SPAN_START_WEIGHT = 96
 DEPTH_TRIALS = {"format-10": (10, 1984), "format-14": (14, 1216)}
 FORMAT_CONTROLS = {"format-floor", "format-scale", "format-induction", *DEPTH_TRIALS}
-FORMAT_TRIALS = {"format-science", "format-group", "format-contrast", "format-wsp", *FORMAT_CONTROLS}
+FORMAT_TRIALS = {"format-science", "format-group", "format-contrast", "format-wsp",
+                 "format-editor", *FORMAT_CONTROLS}
 BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *FORMAT_TRIALS}
 EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *FORMAT_TRIALS}
 
@@ -62,6 +63,7 @@ PUBLIC_RANKS = {
     "format-group": "b1d9e80ee5970c8b56d318090da7a6fdb0ec9ff30c2c35be6bb733402d0af2db",
     "format-contrast": "4f18dcb341d1f8d0e3bda1888008f76bae96e4422f798d2a29e29d4e4f04bd5f",
     "format-wsp": "1d82cea96d4c1616cf30279fc783e3ca242f1ca3002c55e1eb30e5bed61d9619",
+    "format-editor": "503771dc9a71e6123a9ab5f794e246ec2ebfc8e885f041ab435a1da7f1d1a8c2",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 
