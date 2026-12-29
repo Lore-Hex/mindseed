@@ -121,6 +121,8 @@ def test_pair_isolation(tmp_path, monkeypatch):
 
 
 def test_format_trials():
+    for name in gpu.FORMAT_TRIALS:
+        assert (gpu.PUBLIC_RANKS[name] == gpu.PUBLIC_RANKS["format"]) == (name in gpu.FORMAT_CONTROLS)
     assert gpu.trial_rate(gpu.STEPS - 1, "format-floor") == pytest.approx(0.00018)
     assert gpu.trial_rate(gpu.STEPS - 1, "format") == pytest.approx(0.00006)
     assert len({gpu.public_root(n) for n in (*gpu.FORMAT_TRIALS, "format")}) == len(gpu.FORMAT_TRIALS) + 1
@@ -147,3 +149,24 @@ def test_format_decoder_shapes_and_scale_folding():
         assert block.ffn_norm.weight[0].item() == pytest.approx(i**-0.5)
         assert block.attn_norm.weight[0].item() == pytest.approx(i**-0.5)
         assert block.attn_q_norm.weight[0].item() == 1
+
+
+def test_question_grouping_preserves_slots():
+    import prepare_format_trials as trials
+
+    data = ["ABC", "12345", "XYZ", "98765"]
+    answers = {0: "yes", 1: "yes", 2: "no", 3: "no"}
+    slots = [[0, 1], [2, 3]]
+    order, pairs = trials.pair_slots(data, slots, answers, {"A": [0, 3], "B": [2, 1]})
+    assert pairs == 2 and sorted(order) == [0, 1, 2, 3]
+    assert [len(data[i]) for i in order] == [3, 5, 3, 5]
+    assert {frozenset(order[:2]), frozenset(order[2:])} == {frozenset((0, 3)), frozenset((2, 1))}
+    assert trials.pair_slots(data, slots, answers, {"A": [0, 1]})[1] == 0
+
+
+def test_science_rejects_changed_archive(tmp_path):
+    import prepare_format_trials as trials
+
+    (tmp_path / trials.SOURCES["pressbooks_filtered"][1]).write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="wrong archive"):
+        list(trials.lessons(tmp_path, None, Counter()))

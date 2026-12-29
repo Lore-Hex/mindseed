@@ -39,7 +39,8 @@ GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c
 REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 16}
 SPAN_START_WEIGHT = 96
 DEPTH_TRIALS = {"format-10": (10, 1984), "format-14": (14, 1216)}
-FORMAT_TRIALS = {"format-floor", "format-scale", *DEPTH_TRIALS}
+FORMAT_CONTROLS = {"format-floor", "format-scale", *DEPTH_TRIALS}
+FORMAT_TRIALS = {"format-science", "format-group", *FORMAT_CONTROLS}
 BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *FORMAT_TRIALS}
 EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *FORMAT_TRIALS}
 
@@ -57,12 +58,14 @@ PUBLIC_RANKS = {
     "span-early": "6813114431aff7ac9e723d4578b167bc6fa43d51f34c5fae0e9666fe37c02c65",
     "format": "85377b7a785abe691ef06228900060e2eef45967d151fc6868f34e472b89d697",
     "format-200": "ac8316ecb399a933c5b9792ca6f05cb03ab0333cde34714dc959bb1bd97baa44",
+    "format-science": "555311d463b826202d66cec2724799c14f1936c7b597344fe51b85c9ce89a6c1",
+    "format-group": "b1d9e80ee5970c8b56d318090da7a6fdb0ec9ff30c2c35be6bb733402d0af2db",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 
 
 # Same byte-for-byte training stream, distinct receipts and cache identities.
-PUBLIC_RANKS.update({name: PUBLIC_RANKS["format"] for name in FORMAT_TRIALS})
+PUBLIC_RANKS.update({name: PUBLIC_RANKS["format"] for name in FORMAT_CONTROLS})
 
 
 def trial_shape(name):

@@ -59,7 +59,8 @@ def main():
     mode.add_argument("--early", action="store_true", help="Span Early with overlapped runtime imports")
     mode.add_argument("--pair", action="store_true", help="fresh Format then Reason training processes")
     mode.add_argument("--format-200", action="store_true", help="one cold public Format 200 trial")
-    mode.add_argument("--format-trial", choices=("format-floor", "format-scale", "format-10", "format-14"))
+    mode.add_argument("--format-trial", choices=("format-floor", "format-science", "format-group",
+                                                "format-scale", "format-10", "format-14"))
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
