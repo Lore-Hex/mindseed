@@ -9,6 +9,7 @@ import string
 import sys
 from collections import Counter
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -160,26 +161,28 @@ def greedy_answer(model, tok, prompt):
     return tok.decode(output)
 
 
-def span_check(model, tok, dev):
-    """Score only answerable questions beyond all three prior samples. No refusal credit."""
+def answerable_rows(tok, dev):
+    """Preserve the 224 original sample positions, then emit distinct new prompts."""
     rows = list(prepare_reader.questions(dev, dev=True))
     random.Random(1997).shuffle(rows)
     seen = set()
-    skipped = 0
-    exact = refused = total = 0
-    f1 = 0.0
+    eligible = 0
     for prompt, answers in rows:
         if not answers or len(tok.encode(prompt, add_bos=True)) + 16 > 1024:
             continue
-        if skipped < 224:
-            seen.add(prompt)
-            skipped += 1
-            continue
-        if prompt in seen:
+        eligible += 1
+        if eligible > 224 and prompt in seen:
             continue
         seen.add(prompt)
+        yield prompt, answers
+
+
+def span_check(model, tok, dev):
+    """Score only answerable questions beyond all three prior samples. No refusal credit."""
+    exact = refused = 0
+    f1 = 0.0
+    for total, (prompt, answers) in enumerate(islice(answerable_rows(tok, dev), 224, None), 1):
         raw = greedy_answer(model, tok, prompt)
-        total += 1
         if not raw.strip() or normalized(raw) == "not stated":
             refused += 1
         else:
@@ -190,6 +193,37 @@ def span_check(model, tok, dev):
             return {"n": total, "exact_answers": exact, "refused_or_blank": refused,
                     "exact": 100 * exact / total, "f1": 100 * f1 / total}
     raise ValueError("incomplete answer-only sample")
+
+
+def paired_check(model, tok, dev):
+    """Ask two different questions independently. Never feed the first answer to the second."""
+    rows = answerable_rows(tok, dev)
+    # Exclude whole passages from the three mixed samples' positives and Span check.
+    exclude = {prompt.rsplit("\nQuestion:", 1)[0] for prompt, _ in islice(rows, 224 + 128)}
+    pending = {}
+    pairs = both = exact = 0
+    for prompt, answers in rows:
+        passage, separator, _ = prompt.rpartition("\nQuestion:")
+        if not separator or passage in exclude:
+            continue
+        references = {tuple(squad_tokens(a)) for a in answers} - {(), ("not", "stated")}
+        if not references:
+            continue
+        if passage not in pending:
+            pending[passage] = prompt, references
+            continue
+        first, gold = pending[passage]
+        if first == prompt or not references.isdisjoint(gold):
+            continue
+        exclude.add(passage)
+        a = tuple(squad_tokens(greedy_answer(model, tok, first))) in gold
+        b = tuple(squad_tokens(greedy_answer(model, tok, prompt))) in references
+        exact += a + b
+        both += a and b
+        pairs += 1
+        if pairs == 64:
+            return {"pairs": pairs, "exact_answers": exact, "both_correct": both}
+    raise ValueError("incomplete paired sample")
 
 
 def reading_test(model, tok, dev, per_class=32, *, skip_per_class=0):
@@ -266,6 +300,8 @@ if __name__ == "__main__":
                        help="next 64 per class after both prior samples (skip 32 + 128 per class)")
     split.add_argument("--span-check", action="store_true",
                        help="next 128 answerable prompts after the first 224, no refusal credit")
+    split.add_argument("--paired-check", action="store_true",
+                       help="64 further passages with two different answerable questions each")
     args = p.parse_args()
     vocab = mix.verify(args.base, mix.load(args.base, mix.MS50_ROOT))
     tok = spm.SentencePieceProcessor(model_proto=vocab)
@@ -275,7 +311,9 @@ if __name__ == "__main__":
         if not build or build[1].get("profile") != "ms-50m" or build[1].get("quant") != "Q8_0":
             raise ValueError("expected a verified MS-50M Q8 build")
         model = score_classroom.load_q8(build[0])
-        if args.span_check:
+        if args.paired_check:
+            dev = paired_check(model, tok, args.dev)
+        elif args.span_check:
             dev = span_check(model, tok, args.dev)
         elif args.grounded_check:
             dev = reading_test(model, tok, args.dev, 64, skip_per_class=160)

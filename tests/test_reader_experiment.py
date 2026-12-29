@@ -311,6 +311,28 @@ def test_answer_only_score_excludes_previous_questions(monkeypatch):
     assert seen == expected
 
 
+def test_paired_check_requires_different_answers_and_new_passages(monkeypatch):
+    rows = [(f"prior\nQuestion: {i}", ["gold"]) for i in range(352)]
+    rows += [("prior\nQuestion: new", ["blue"]), ("prior\nQuestion: other", ["red"])]
+    for i in range(64):
+        rows += [(f"{i}\nQuestion: first", ["red", "crimson"]),
+                 (f"{i}\nQuestion: equivalent", ["The crimson", "purple"]),
+                 (f"{i}\nQuestion: second", ["blue"])]
+
+    def answer(model, tok, prompt):
+        passage, query = prompt.split("\nQuestion: ")
+        assert query in ("first", "second")
+        return "blue" if query == "second" and int(passage) % 2 else "red"
+
+    monkeypatch.setattr(reader_exam, "answerable_rows", lambda tok, dev: iter(rows))
+    monkeypatch.setattr(reader_exam, "greedy_answer", answer)
+    assert reader_exam.paired_check(None, None, None) == {
+        "pairs": 64, "exact_answers": 96, "both_correct": 32}
+    rows.pop()
+    with pytest.raises(ValueError, match="incomplete paired"):
+        reader_exam.paired_check(None, None, None)
+
+
 def test_deepening_preserves_logits_and_optimizer_state():
     torch = pytest.importorskip("torch")
     pytest.importorskip("gguf")
