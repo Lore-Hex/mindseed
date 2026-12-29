@@ -1,0 +1,17 @@
+{
+  "short_edits": {
+    "prompts": 427180,
+    "tokens": 16000000,
+    "unique_records": 48505
+  },
+  "tools": {
+    "prompts": 399560,
+    "tokens": 18000000,
+    "unique_records": 373946
+  },
+  "unique_repairs": {
+    "prompts": 45653,
+    "tokens": 16000000,
+    "unique_records": 45653
+  }
+}

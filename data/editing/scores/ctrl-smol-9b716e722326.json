@@ -1,0 +1,150 @@
+{
+  "task": "transfer_smol",
+  "device": "mps",
+  "variant": "controller",
+  "edit": {
+    "changed_weights": 15999,
+    "rows": 28,
+    "passes": 29,
+    "accepted": true,
+    "calls": [
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 5,
+          "protected": true,
+          "memory": false,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "sample"
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 4,
+          "protected": true,
+          "memory": true,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "fit"
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 3,
+          "protected": true,
+          "memory": true,
+          "attempts": 1,
+          "result": "improved"
+        },
+        "action": "refine"
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 2,
+          "protected": true,
+          "memory": true,
+          "attempts": 2,
+          "result": "improved"
+        },
+        "action": "accept"
+      }
+    ],
+    "calibration_deficit": [
+      5.673052787780762,
+      0.7806087136268616,
+      0.3162240982055664
+    ],
+    "controller": {
+      "build": "9b716e722326",
+      "sha256": "d0a59c753440562541a853310e50c14b1c1345930d00ea59db5f240d87d2bf93",
+      "recipe": "format-tools"
+    }
+  },
+  "before": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "multi": 0,
+    "exact": 0,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 0,
+      "hits": 0,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 0
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "tokens": 37978,
+    "nll": 3.3526741682155365
+  },
+  "after": {
+    "direct": 9,
+    "paraphrase": 7,
+    "hits": 16,
+    "n": 24,
+    "both": 6,
+    "multi": 0,
+    "exact": 4,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 7,
+      "hits": 7,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 1
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "tokens": 37978,
+    "nll": 3.373553380461953
+  },
+  "nll_change": 0.020879212246416312
+}

@@ -1,5 +1,10 @@
 # MS-50M: learning to call editing tools during pretraining
 
+[Download the data and see the raw scores](../data/editing/README.md).
+[Review and budget-boundary follow-up](edit-review.md): the original
+diagnostic covered no new decision patterns once irrelevant sizes were
+removed. On six new patterns the model scored 127/192.
+
 This is a fresh initialization, not a fine-tune of either previous editor.
 Same 49,297,408 parameters, seed 42, and 1,000,000,000 training targets.
 Compare to [direct intervention training](editor-trial.md) and the
@@ -50,6 +55,12 @@ protocols are not interchangeable. Paired flips were +32/-32 on
 reading passages and +190/-193 on ARC-Easy. Neither suggests a clear
 general capability change.
 
+This comparison is between two editing curricula. The earlier, unmodified
+[Format baseline](format-trials.md) scored **320/800** individual answers,
+**65/400** complete passages and **864/2,365** ARC-Easy. The tool run
+is below all three and misses the 853 ARC retention floor. A single
+seed does not isolate the cause.
+
 ### Unseen networks
 
 Same seed 2730011, 128 fresh networks in each of six conditions, no
@@ -60,13 +71,17 @@ repairs or abstentions. This used just **12 distinct controller states**.
 Without search, greedy correlation fixed 750/768, the small learned
 selector 743/768. The scripted teacher also fixed 768/768 with the
 same calls. All 192 unsupported three-coordinate trials elicited an
-explicit cancel after two misses; none was applied.
+explicit cancel after two misses; none was applied. The same width and
+outcome were reused in every case. This adds just **one new cached
+decision**, not 192 independent predictions.
 
 ### OpenWSP and transfer
 
 The controller chose sample, fit, refine, accept for both subjects.
-Each used 29 batched forward requests including calibration checks
-before grading. The two complete sets of before/after metrics matched
+Each used four distinct controller decisions and 29 batched requests
+including calibration checks before grading. This counts a generation
+request as one, not each autoregressive step inside it. The two complete
+sets of before/after metrics matched
 the scripted replay runs exactly. No gain over the scripted editor.
 
 | Subject | Contains value /24 | Exact /24 | Extra phrasings /24 | WikiText loss increase |
@@ -91,7 +106,8 @@ The first completion repeated part of the question instead of answering
 Paris. The deletion request was issued at 328.17 s. The provider confirmed
 the VM, temporary storage and operator key were gone. The existing
 detached disk was preserved. At $48/h, order to deletion request
-corresponds to $4.38 of GPU time, not an itemized invoice.
+corresponds to $4.38 of GPU time. The net balance change after adjustment
+was $4.39, not an itemized invoice.
 
 ## Guardrails
 

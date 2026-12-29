@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Verify downloaded MS-50M data against the manifest in this checkout."""
+
+import argparse
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+MANIFEST = Path(__file__).resolve().parents[1] / "data/editing/manifests/synthetic.json"
+
+
+def verify(directory, manifest):
+    total = 0
+    for name, expected in manifest.items():
+        path = directory / (name + ".jsonl.gz")
+        if path.stat().st_size != expected["bytes"]:
+            raise ValueError(f"{path.name}: compressed size mismatch")
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != expected["sha256"]:
+                raise ValueError(f"{path.name}: SHA-256 mismatch")
+            stream.seek(0)
+            count = 0
+            with gzip.GzipFile(fileobj=stream) as rows:
+                for count, line in enumerate(rows, 1):
+                    if not isinstance(json.loads(line), dict):
+                        raise TypeError(f"{path.name}:{count}: not an object")
+        if count != expected["rows"]:
+            raise ValueError(f"{path.name}: row count mismatch")
+        print(f"{path.name}: {count:,} rows OK")
+        total += count
+    return total
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    rows = verify(args.directory, json.loads(MANIFEST.read_text(encoding="utf-8")))
+    print(f"{rows:,} rows including reference transitions")

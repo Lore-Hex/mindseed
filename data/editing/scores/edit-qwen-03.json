@@ -1,0 +1,47 @@
+{
+  "task": "K_facts__open",
+  "device": "mps",
+  "variant": "replay",
+  "edit": {
+    "changed_weights": 22241,
+    "rows": 25,
+    "passes": 20
+  },
+  "before": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "exact": 0,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 0,
+      "hits": 0,
+      "n": 24,
+      "both": 0,
+      "exact": 0
+    },
+    "tokens": 37526,
+    "nll": 3.064907049005654
+  },
+  "after": {
+    "direct": 12,
+    "paraphrase": 12,
+    "hits": 24,
+    "n": 24,
+    "both": 12,
+    "exact": 11,
+    "extra": {
+      "direct": 3,
+      "paraphrase": 12,
+      "hits": 15,
+      "n": 24,
+      "both": 3,
+      "exact": 6
+    },
+    "tokens": 37526,
+    "nll": 3.0833759942917798
+  },
+  "nll_change": 0.01846894528612575
+}

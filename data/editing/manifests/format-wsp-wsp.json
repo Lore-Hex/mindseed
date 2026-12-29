@@ -1,0 +1,11 @@
+{
+  "candidates": {
+    "generated": 7290,
+    "hf": 36742,
+    "steps": 488301,
+    "trajectories": 65540
+  },
+  "tools": 20000000,
+  "windows": 49556,
+  "worked": 30000000
+}

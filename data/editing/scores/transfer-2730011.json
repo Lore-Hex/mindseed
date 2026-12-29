@@ -1,0 +1,241 @@
+{
+  "build": "16b33b892b1f",
+  "sha256": "979ecedb78a12ef36726bdd0208915a732f12595d7f4e21b459494f1ece82dc1",
+  "seed": 2730011,
+  "results": {
+    "relu_1": {
+      "networks": 128,
+      "affected_outputs": 256,
+      "random": {
+        "exact": 1,
+        "abstained": 127,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 3,
+        "abstained": 125,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 86,
+        "abstained": 42,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_correlation": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_learned": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "relu_2": {
+      "networks": 128,
+      "affected_outputs": 256,
+      "random": {
+        "exact": 4,
+        "abstained": 124,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 7,
+        "abstained": 121,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 68,
+        "abstained": 60,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 127,
+        "abstained": 1,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_correlation": {
+        "exact": 127,
+        "abstained": 1,
+        "wrong": 0
+      },
+      "greedy_learned": {
+        "exact": 124,
+        "abstained": 4,
+        "wrong": 0
+      }
+    },
+    "tanh_1": {
+      "networks": 128,
+      "affected_outputs": 256,
+      "random": {
+        "exact": 2,
+        "abstained": 126,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 0,
+        "abstained": 128,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 22,
+        "abstained": 106,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_correlation": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_learned": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "tanh_2": {
+      "networks": 128,
+      "affected_outputs": 256,
+      "random": {
+        "exact": 5,
+        "abstained": 123,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 0,
+        "abstained": 128,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 34,
+        "abstained": 94,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 119,
+        "abstained": 9,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_correlation": {
+        "exact": 120,
+        "abstained": 8,
+        "wrong": 0
+      },
+      "greedy_learned": {
+        "exact": 118,
+        "abstained": 10,
+        "wrong": 0
+      }
+    },
+    "silu_1": {
+      "networks": 128,
+      "affected_outputs": 256,
+      "random": {
+        "exact": 1,
+        "abstained": 127,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 0,
+        "abstained": 128,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 72,
+        "abstained": 56,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_correlation": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_learned": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "silu_2": {
+      "networks": 128,
+      "affected_outputs": 256,
+      "random": {
+        "exact": 3,
+        "abstained": 125,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 2,
+        "abstained": 126,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 39,
+        "abstained": 89,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 120,
+        "abstained": 8,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 128,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "greedy_correlation": {
+        "exact": 119,
+        "abstained": 9,
+        "wrong": 0
+      },
+      "greedy_learned": {
+        "exact": 117,
+        "abstained": 11,
+        "wrong": 0
+      }
+    }
+  }
+}

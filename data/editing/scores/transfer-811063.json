@@ -1,0 +1,181 @@
+{
+  "build": "16b33b892b1f",
+  "sha256": "979ecedb78a12ef36726bdd0208915a732f12595d7f4e21b459494f1ece82dc1",
+  "seed": 811063,
+  "results": {
+    "relu_1": {
+      "networks": 64,
+      "affected_outputs": 128,
+      "random": {
+        "exact": 5,
+        "abstained": 59,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 1,
+        "abstained": 63,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 50,
+        "abstained": 14,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "relu_2": {
+      "networks": 64,
+      "affected_outputs": 128,
+      "random": {
+        "exact": 2,
+        "abstained": 62,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 3,
+        "abstained": 61,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 27,
+        "abstained": 37,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 61,
+        "abstained": 3,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "tanh_1": {
+      "networks": 64,
+      "affected_outputs": 128,
+      "random": {
+        "exact": 3,
+        "abstained": 61,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 0,
+        "abstained": 64,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 15,
+        "abstained": 49,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "tanh_2": {
+      "networks": 64,
+      "affected_outputs": 128,
+      "random": {
+        "exact": 2,
+        "abstained": 62,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 0,
+        "abstained": 64,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 13,
+        "abstained": 51,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 62,
+        "abstained": 2,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "silu_1": {
+      "networks": 64,
+      "affected_outputs": 128,
+      "random": {
+        "exact": 1,
+        "abstained": 63,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 1,
+        "abstained": 63,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 36,
+        "abstained": 28,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      }
+    },
+    "silu_2": {
+      "networks": 64,
+      "affected_outputs": 128,
+      "random": {
+        "exact": 4,
+        "abstained": 60,
+        "wrong": 0
+      },
+      "model": {
+        "exact": 0,
+        "abstained": 64,
+        "wrong": 0
+      },
+      "arithmetic": {
+        "exact": 17,
+        "abstained": 47,
+        "wrong": 0
+      },
+      "correlation": {
+        "exact": 58,
+        "abstained": 6,
+        "wrong": 0
+      },
+      "full_search": {
+        "exact": 64,
+        "abstained": 0,
+        "wrong": 0
+      }
+    }
+  }
+}

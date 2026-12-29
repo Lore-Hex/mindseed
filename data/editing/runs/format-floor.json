@@ -1,0 +1,65 @@
+{
+  "profile": "ms-50m",
+  "root": "578a6a551326c229072f8290a268fa0ccb4c2bd4ae7172d3e144ab9f84d9dee9",
+  "parameters": 49297408,
+  "targets": 1000000000,
+  "train_seconds": 121.869900597,
+  "targets_per_second": 8205471.532358142,
+  "worker_seconds": 165.73319396199997,
+  "q8_bytes": 52615968,
+  "before": {
+    "fineweb-edu-dedup": 9.175418853759766,
+    "cosmopedia-v2": 9.174217224121094,
+    "python-edu": 9.128852844238281
+  },
+  "after": {
+    "fineweb-edu-dedup": 3.1270432472229004,
+    "cosmopedia-v2": 2.3058738708496094,
+    "python-edu": 1.4748449325561523
+  },
+  "rank_cache": true,
+  "answer_weight": 32,
+  "loss_kernel": "baseline",
+  "overlap_grad": false,
+  "qk_relative_errors": {
+    "q": 0.0000014940179653422092,
+    "k": 0.000010326507435820531,
+    "dq": 0.0000014379112371898373,
+    "dk": 0.00001313456323259743,
+    "dwq": 4.6921053353798925e-7,
+    "dwk": 4.717495016848261e-7,
+    "model": 0.0026799736078828573,
+    "max_norm_weight": 0.008766702376306057
+  },
+  "kernel_sha256": {
+    "loss-sm103.cubin": "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
+    "qk-sm103.cubin": "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
+  },
+  "cpu_stage_seconds": 0.8037476310000073,
+  "setup_seconds": 43.600529713,
+  "startup_elapsed_s": {
+    "inputs_and_imports": 3.3819241329999983,
+    "gate_released": 12.142469204999998,
+    "process_group": 20.136958550000003,
+    "first_collective": 30.388405636,
+    "optimizer": 33.31777569799999
+  },
+  "blocks": 12,
+  "ffn_width": 1536,
+  "scaled_norms": false,
+  "last_lr": 0.0001800000178008181,
+  "confidential": false,
+  "attested": false,
+  "recipe": "format-floor",
+  "boot_online_cpus": 32,
+  "worker_cpus": 32,
+  "boot_entry_s": 78.24,
+  "boot_cuda_s": 90.47,
+  "boot_export_s": 247.63,
+  "process_seconds": 169.39262071899998,
+  "sha256": "98d30e65dc9bc600d88302e4dc30a38031f2f624477453f989f08d69c8ff9828",
+  "order_to_cache_s": 326.9781801700592,
+  "boot_trial": true,
+  "order_to_answer_s": 327.22320008277893,
+  "build_id": "392069323506e1c33abaca519c47d41b3f09ca117e07cb34340262103e05f438"
+}

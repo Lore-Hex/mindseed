@@ -1,0 +1,65 @@
+{
+  "profile": "ms-50m",
+  "root": "55686b82792e84506c293acac22ec7b7d95807580c835ac810a9e556a20ce211",
+  "parameters": 49297408,
+  "targets": 1000000000,
+  "train_seconds": 121.796878289,
+  "targets_per_second": 8210391.054746058,
+  "worker_seconds": 165.519705542,
+  "q8_bytes": 52615968,
+  "before": {
+    "fineweb-edu-dedup": 9.175418853759766,
+    "cosmopedia-v2": 9.174217224121094,
+    "python-edu": 9.128852844238281
+  },
+  "after": {
+    "fineweb-edu-dedup": 3.103732109069824,
+    "cosmopedia-v2": 2.2661709785461426,
+    "python-edu": 1.451347827911377
+  },
+  "rank_cache": true,
+  "answer_weight": 32,
+  "loss_kernel": "baseline",
+  "overlap_grad": false,
+  "qk_relative_errors": {
+    "q": 0.0000014940179653422092,
+    "k": 0.000010326507435820531,
+    "dq": 0.0000014379112371898373,
+    "dk": 0.00001313456323259743,
+    "dwq": 4.6921053353798925e-7,
+    "dwk": 4.717495016848261e-7,
+    "model": 0.0026637844275683165,
+    "max_norm_weight": 0.008999205194413662
+  },
+  "kernel_sha256": {
+    "loss-sm103.cubin": "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
+    "qk-sm103.cubin": "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
+  },
+  "cpu_stage_seconds": 0.8478029710000072,
+  "setup_seconds": 43.45819076100001,
+  "startup_elapsed_s": {
+    "inputs_and_imports": 3.4679822120000097,
+    "gate_released": 12.229107064000004,
+    "process_group": 20.018966413,
+    "first_collective": 30.41602152200001,
+    "optimizer": 33.234236208
+  },
+  "blocks": 12,
+  "ffn_width": 1536,
+  "scaled_norms": false,
+  "last_lr": 0.00006000002288676617,
+  "confidential": false,
+  "attested": false,
+  "recipe": "format-science",
+  "boot_online_cpus": 32,
+  "worker_cpus": 32,
+  "boot_entry_s": 78.56,
+  "boot_cuda_s": 90.83,
+  "boot_export_s": 247.55,
+  "process_seconds": 168.988167423,
+  "sha256": "0f47052c96a3b8790585935b237ab67468b6500545edf3e9f4297a660b16873d",
+  "order_to_cache_s": 330.1388478279114,
+  "boot_trial": true,
+  "order_to_answer_s": 330.28041100502014,
+  "build_id": "a086ac497da4cf9c44ef4955f0c79be3dfb87877c9193a5056ecf753ae091524"
+}

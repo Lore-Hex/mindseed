@@ -1,0 +1,17 @@
+{
+  "readout": {
+    "prompts": 174538,
+    "tokens": 18000000,
+    "unique_records": 174538
+  },
+  "short_edits": {
+    "prompts": 427180,
+    "tokens": 16000000,
+    "unique_records": 48505
+  },
+  "unique_repairs": {
+    "prompts": 45653,
+    "tokens": 16000000,
+    "unique_records": 45653
+  }
+}

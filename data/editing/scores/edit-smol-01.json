@@ -1,0 +1,85 @@
+{
+  "task": "transfer_smol",
+  "device": "mps",
+  "variant": "replay",
+  "edit": {
+    "changed_weights": 15999,
+    "rows": 28,
+    "passes": 20
+  },
+  "before": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "multi": 0,
+    "exact": 0,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 0,
+      "hits": 0,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 0
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "tokens": 37978,
+    "nll": 3.3526741682155365
+  },
+  "after": {
+    "direct": 9,
+    "paraphrase": 7,
+    "hits": 16,
+    "n": 24,
+    "both": 6,
+    "multi": 0,
+    "exact": 4,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 7,
+      "hits": 7,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 1
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "tokens": 37978,
+    "nll": 3.373553380461953
+  },
+  "nll_change": 0.020879212246416312
+}

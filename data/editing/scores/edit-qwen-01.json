@@ -1,0 +1,30 @@
+{
+  "task": "K_facts__open",
+  "device": "mps",
+  "edit": {
+    "changed_weights": 22308,
+    "rows": 25,
+    "passes": 18
+  },
+  "before": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "exact": 0,
+    "tokens": 37526,
+    "nll": 3.064907049005654
+  },
+  "after": {
+    "direct": 11,
+    "paraphrase": 11,
+    "hits": 22,
+    "n": 24,
+    "both": 10,
+    "exact": 5,
+    "tokens": 37526,
+    "nll": 3.175173303445049
+  },
+  "nll_change": 0.11026625443939508
+}

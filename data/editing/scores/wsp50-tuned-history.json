@@ -1,0 +1,21 @@
+{
+  "build": "wsp50-tuned",
+  "elapsed": 95.78246725001372,
+  "own_history": {
+    "repair": {
+      "correct_but_not_stopped": 4,
+      "exact_and_stopped": 0,
+      "mean_writes": 7.794921875,
+      "tasks": 512,
+      "wrong_stop": 0
+    },
+    "write": {
+      "correct_but_not_stopped": 133,
+      "exact_and_stopped": 0,
+      "mean_writes": 7.673828125,
+      "tasks": 512,
+      "wrong_stop": 0
+    }
+  },
+  "sha256": "6e01442943be99f6de943b0953efbc832dca435d5567fbf667e2017ec5d0662c"
+}

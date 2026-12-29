@@ -1,0 +1,111 @@
+{
+  "build": "16b33b892b1f",
+  "sha256": "979ecedb78a12ef36726bdd0208915a732f12595d7f4e21b459494f1ece82dc1",
+  "recipe": "format-editor",
+  "diagnostic": {
+    "total": 1019,
+    "correct": 0,
+    "by_command": {},
+    "expected": {
+      "greedy": 117,
+      "search": 60,
+      "cancel": 271,
+      "accept": 226,
+      "sample": 97,
+      "fit": 144,
+      "refine": 104
+    }
+  },
+  "seed": 2730011,
+  "readout": {
+    "relu_1": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "relu_2": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "tanh_1": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "tanh_2": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "silu_1": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "silu_2": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    }
+  },
+  "policy": [
+    {
+      "state": {
+        "kind": "readout",
+        "width": 64,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": ""
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 128,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": ""
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 256,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": ""
+    }
+  ]
+}

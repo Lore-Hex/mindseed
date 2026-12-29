@@ -1,0 +1,107 @@
+{
+  "task": "K_facts__open",
+  "device": "mps",
+  "variant": "controller",
+  "edit": {
+    "changed_weights": 0,
+    "rows": 25,
+    "passes": 0,
+    "accepted": false,
+    "calls": [
+      {
+        "state": {
+          "kind": "facts",
+          "width": 896,
+          "observations": 12,
+          "remaining": 5,
+          "protected": true,
+          "memory": false,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": ""
+      }
+    ],
+    "calibration_deficit": [],
+    "controller": {
+      "build": "16b33b892b1f",
+      "sha256": "979ecedb78a12ef36726bdd0208915a732f12595d7f4e21b459494f1ece82dc1",
+      "recipe": "format-editor"
+    }
+  },
+  "before": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "multi": 0,
+    "exact": 0,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 0,
+      "hits": 0,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 0
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "tokens": 37526,
+    "nll": 3.064907049005654
+  },
+  "after": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "multi": 0,
+    "exact": 0,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 0,
+      "hits": 0,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 0
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "tokens": 37526,
+    "nll": 3.064907049005654
+  },
+  "nll_change": 0
+}

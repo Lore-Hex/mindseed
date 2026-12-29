@@ -1,0 +1,21 @@
+{
+  "build": "2dc51d91bf62",
+  "elapsed": 35.46385641593952,
+  "own_history": {
+    "repair": {
+      "correct_but_not_stopped": 0,
+      "exact_and_stopped": 471,
+      "mean_writes": 5.486328125,
+      "tasks": 512,
+      "wrong_stop": 11
+    },
+    "write": {
+      "correct_but_not_stopped": 0,
+      "exact_and_stopped": 472,
+      "mean_writes": 4.046875,
+      "tasks": 512,
+      "wrong_stop": 15
+    }
+  },
+  "sha256": "36f43939588cf9e6bfe81b1f2f382b85eadbdca430090015286b94081574aad2"
+}

@@ -1,0 +1,13 @@
+{
+  "base": "de84a9c9ae4dec6bad94b1d68e20c1253b53d31857db2e25db5c4cb292a0fe75",
+  "seed": 831,
+  "batch": 8,
+  "examples": 57191,
+  "windows": 36031,
+  "supervised_tokens": 16990224,
+  "input_tokens": 36895744,
+  "torch_version": "2.16.0",
+  "train_seconds": 3978.8080769170774,
+  "parameters": 49297408,
+  "sha256": "192412f1a506f46b042b738b1e72f3c89741514f1ae6270112e2890bda6d873c"
+}

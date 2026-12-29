@@ -1,0 +1,65 @@
+{
+  "profile": "ms-50m",
+  "root": "0576bdae07a42fb248de770f23531b4240bde8c5d059cbf1d94639997664769e",
+  "parameters": 49297408,
+  "targets": 1000000000,
+  "train_seconds": 121.90029044900001,
+  "targets_per_second": 8203425.9009282235,
+  "worker_seconds": 165.666967473,
+  "q8_bytes": 52615968,
+  "before": {
+    "fineweb-edu-dedup": 9.175418853759766,
+    "cosmopedia-v2": 9.174217224121094,
+    "python-edu": 9.128852844238281
+  },
+  "after": {
+    "fineweb-edu-dedup": 3.137324810028076,
+    "cosmopedia-v2": 2.2712273597717285,
+    "python-edu": 1.463916301727295
+  },
+  "rank_cache": true,
+  "answer_weight": 32,
+  "loss_kernel": "baseline",
+  "overlap_grad": false,
+  "qk_relative_errors": {
+    "q": 0.0000014940179653422092,
+    "k": 0.000010326507435820531,
+    "dq": 0.0000014379112371898373,
+    "dk": 0.00001313456323259743,
+    "dwq": 4.6921053353798925e-7,
+    "dwk": 4.717495016848261e-7,
+    "model": 0.002681601094081998,
+    "max_norm_weight": 0.008701827377080917
+  },
+  "kernel_sha256": {
+    "loss-sm103.cubin": "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
+    "qk-sm103.cubin": "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
+  },
+  "cpu_stage_seconds": 0.9175251230000043,
+  "setup_seconds": 43.501551072,
+  "startup_elapsed_s": {
+    "inputs_and_imports": 3.3913920020000035,
+    "gate_released": 12.252495295000003,
+    "process_group": 20.081058268999996,
+    "first_collective": 30.220605284,
+    "optimizer": 33.103681749
+  },
+  "blocks": 12,
+  "ffn_width": 1536,
+  "scaled_norms": false,
+  "last_lr": 0.00006000002288676617,
+  "confidential": false,
+  "attested": false,
+  "recipe": "format-wsp",
+  "boot_online_cpus": 32,
+  "worker_cpus": 32,
+  "boot_entry_s": 78.53,
+  "boot_cuda_s": 90.83,
+  "boot_export_s": 247.69,
+  "process_seconds": 169.154589078,
+  "sha256": "36f43939588cf9e6bfe81b1f2f382b85eadbdca430090015286b94081574aad2",
+  "order_to_cache_s": 327.60387086868286,
+  "boot_trial": true,
+  "order_to_answer_s": 327.81507205963135,
+  "build_id": "2dc51d91bf629a7ccc580fb3159d890e1d081aac8c5a5d3f74b02032338af33f"
+}

@@ -1,0 +1,254 @@
+{
+  "build": "9b716e722326",
+  "sha256": "d0a59c753440562541a853310e50c14b1c1345930d00ea59db5f240d87d2bf93",
+  "recipe": "format-tools",
+  "diagnostic": {
+    "total": 1019,
+    "correct": 1019,
+    "by_command": {
+      "greedy": 117,
+      "search": 60,
+      "cancel": 271,
+      "accept": 226,
+      "sample": 97,
+      "fit": 144,
+      "refine": 104
+    },
+    "expected": {
+      "greedy": 117,
+      "search": 60,
+      "cancel": 271,
+      "accept": 226,
+      "sample": 97,
+      "fit": 144,
+      "refine": 104
+    }
+  },
+  "seed": 2730011,
+  "readout": {
+    "relu_1": {
+      "exact": 128,
+      "wrong": 0,
+      "aborted": 0,
+      "calls": {
+        "greedy": 256,
+        "accept": 256
+      }
+    },
+    "relu_2": {
+      "exact": 128,
+      "wrong": 0,
+      "aborted": 0,
+      "calls": {
+        "greedy": 256,
+        "accept": 256,
+        "search": 1
+      }
+    },
+    "tanh_1": {
+      "exact": 128,
+      "wrong": 0,
+      "aborted": 0,
+      "calls": {
+        "greedy": 256,
+        "accept": 256
+      }
+    },
+    "tanh_2": {
+      "exact": 128,
+      "wrong": 0,
+      "aborted": 0,
+      "calls": {
+        "greedy": 256,
+        "accept": 256,
+        "search": 8
+      }
+    },
+    "silu_1": {
+      "exact": 128,
+      "wrong": 0,
+      "aborted": 0,
+      "calls": {
+        "greedy": 256,
+        "accept": 256
+      }
+    },
+    "silu_2": {
+      "exact": 128,
+      "wrong": 0,
+      "aborted": 0,
+      "calls": {
+        "greedy": 256,
+        "accept": 256,
+        "search": 9
+      }
+    }
+  },
+  "policy": [
+    {
+      "state": {
+        "kind": "readout",
+        "width": 64,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": "greedy"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 64,
+        "observations": 32,
+        "remaining": 3,
+        "protected": false,
+        "memory": false,
+        "attempts": 1,
+        "result": "matched"
+      },
+      "tool": "accept"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 64,
+        "observations": 32,
+        "remaining": 3,
+        "protected": false,
+        "memory": false,
+        "attempts": 1,
+        "result": "miss"
+      },
+      "tool": "search"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 64,
+        "observations": 32,
+        "remaining": 2,
+        "protected": false,
+        "memory": false,
+        "attempts": 2,
+        "result": "matched"
+      },
+      "tool": "accept"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 128,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": "greedy"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 128,
+        "observations": 32,
+        "remaining": 3,
+        "protected": false,
+        "memory": false,
+        "attempts": 1,
+        "result": "matched"
+      },
+      "tool": "accept"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 128,
+        "observations": 32,
+        "remaining": 3,
+        "protected": false,
+        "memory": false,
+        "attempts": 1,
+        "result": "miss"
+      },
+      "tool": "search"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 128,
+        "observations": 32,
+        "remaining": 2,
+        "protected": false,
+        "memory": false,
+        "attempts": 2,
+        "result": "matched"
+      },
+      "tool": "accept"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 256,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": "greedy"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 256,
+        "observations": 32,
+        "remaining": 3,
+        "protected": false,
+        "memory": false,
+        "attempts": 1,
+        "result": "matched"
+      },
+      "tool": "accept"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 256,
+        "observations": 32,
+        "remaining": 3,
+        "protected": false,
+        "memory": false,
+        "attempts": 1,
+        "result": "miss"
+      },
+      "tool": "search"
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 256,
+        "observations": 32,
+        "remaining": 2,
+        "protected": false,
+        "memory": false,
+        "attempts": 2,
+        "result": "matched"
+      },
+      "tool": "accept"
+    }
+  ],
+  "unsupported": {
+    "calls": {
+      "greedy": 192,
+      "search": 192,
+      "cancel": 192
+    },
+    "accepted": 0,
+    "n": 192
+  }
+}

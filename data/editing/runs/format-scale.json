@@ -1,0 +1,65 @@
+{
+  "profile": "ms-50m",
+  "root": "885fcecd1e6793cf537dad8d2b2e0ab6fcdb5ee2b0b638868bc58c26bd26ebbe",
+  "parameters": 49297408,
+  "targets": 1000000000,
+  "train_seconds": 124.198409157,
+  "targets_per_second": 8051632.921770307,
+  "worker_seconds": 169.21605857400002,
+  "q8_bytes": 52615968,
+  "before": {
+    "fineweb-edu-dedup": 9.163837432861328,
+    "cosmopedia-v2": 9.170177459716797,
+    "python-edu": 9.138397216796875
+  },
+  "after": {
+    "fineweb-edu-dedup": 3.0979363918304443,
+    "cosmopedia-v2": 2.2615180015563965,
+    "python-edu": 1.4414079189300537
+  },
+  "rank_cache": true,
+  "answer_weight": 32,
+  "loss_kernel": "baseline",
+  "overlap_grad": false,
+  "qk_relative_errors": {
+    "q": 0.0000014940179653422092,
+    "k": 0.000010326507435820531,
+    "dq": 0.0000014379112371898373,
+    "dk": 0.00001313456323259743,
+    "dwq": 4.6921053353798925e-7,
+    "dwk": 4.717495016848261e-7,
+    "model": 0.002040062565356493,
+    "max_norm_weight": 0.008402901701629162
+  },
+  "kernel_sha256": {
+    "loss-sm103.cubin": "143f1d7cca118a7b72eb31787b217f2db02a76b86358781c5a5b6bf3e0c3ccf0",
+    "qk-sm103.cubin": "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
+  },
+  "cpu_stage_seconds": 1.1004317510000021,
+  "setup_seconds": 44.47610057600001,
+  "startup_elapsed_s": {
+    "inputs_and_imports": 3.604965636000003,
+    "gate_released": 12.316614613000013,
+    "process_group": 20.49098281100001,
+    "first_collective": 30.94575064300001,
+    "optimizer": 34.02038422700001
+  },
+  "blocks": 12,
+  "ffn_width": 1536,
+  "scaled_norms": true,
+  "last_lr": 0.00006000002288676617,
+  "confidential": false,
+  "attested": false,
+  "recipe": "format-scale",
+  "boot_online_cpus": 32,
+  "worker_cpus": 32,
+  "boot_entry_s": 78.4,
+  "boot_cuda_s": 90.76,
+  "boot_export_s": 251.49,
+  "process_seconds": 173.09517253299998,
+  "sha256": "ccb73397bdf41410f6c71963d8b5885f73e6889c8a8e4891604ef2ed79d8bc7b",
+  "order_to_cache_s": 336.74274706840515,
+  "boot_trial": true,
+  "order_to_answer_s": 336.8741738796234,
+  "build_id": "defe57ae1154f651ba72e6fc4a45f5d43e24ad961e393af3e71dcb433a3703c9"
+}

@@ -53,6 +53,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [MS-50M weight editing: results, raw scores and dataset](data/editing/README.md).
+  A 49M model learned to call editing tools but did not beat the same
+  tools controlled by Python. [Independent review and next experiments](docs/edit-review.md).
 - [Start one on-demand Spot H100 job from a USB drive](docs/slot.md)
 - [Build the one-billion-target training mix for ms-50m, ms-100m or ms-124m](docs/education.md)
 - [Compare local training and eight-GPU confidential capacity](docs/sizing.md#eight-gpu-comparison)

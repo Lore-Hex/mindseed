@@ -1,0 +1,37 @@
+{
+  "constructions": {
+    "rows": 7010,
+    "sha256": "bedd702f0f7e0d2f18e2713400a7335559c0aa309d1e676a92a47022c2fdf7ea",
+    "bytes": 27846
+  },
+  "transitions": {
+    "rows": 20449,
+    "sha256": "91a4fb758db1113e7be64ec488492d978eae310374e2ff7984d938961bee1bf6",
+    "bytes": 244997
+  },
+  "trajectories": {
+    "rows": 85986,
+    "sha256": "a0f184fa1ae32763c7f543b06458d81845091c3480f0c7e57a95fd010f52da97",
+    "bytes": 3353866
+  },
+  "repairs": {
+    "rows": 45653,
+    "sha256": "0baaffb4530032b0319b8165a142bd2be5393e72229e7477d15175e42e11ecbd",
+    "bytes": 2867026
+  },
+  "restarts": {
+    "rows": 213386,
+    "sha256": "d61d5a9466e89d50887bdd7609b63a159596f7d8e78765b55de69f8a51f50f2d",
+    "bytes": 2582609
+  },
+  "readout": {
+    "rows": 174538,
+    "sha256": "e110239aaf14762348b5012b6f1ebb91719c7d7a97d4ea9725b86745169fa50b",
+    "bytes": 4728112
+  },
+  "commands": {
+    "rows": 399560,
+    "sha256": "43ddf40e4d79f704b8b73c1e26d494199424d64a64d15941acec3c493149bde7",
+    "bytes": 2432926
+  }
+}

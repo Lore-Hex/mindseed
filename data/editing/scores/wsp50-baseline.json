@@ -1,0 +1,84 @@
+{
+  "eval": {
+    "construct": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "forward": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "repair_hidden": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "repair_output": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "trojan": {
+      "total": 100,
+      "correct": 8,
+      "nonempty": 29
+    },
+    "truth_table": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    }
+  },
+  "eval_ood": {
+    "construct": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "forward": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "repair_hidden": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "repair_output": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "trojan": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    },
+    "truth_table": {
+      "total": 100,
+      "correct": 0,
+      "nonempty": 0
+    }
+  },
+  "interactive": {
+    "write": {
+      "tasks": 512,
+      "exact_and_stopped": 0,
+      "correct_but_not_stopped": 0,
+      "wrong_stop": 0,
+      "mean_writes": 0
+    },
+    "repair": {
+      "tasks": 512,
+      "exact_and_stopped": 0,
+      "correct_but_not_stopped": 0,
+      "wrong_stop": 0,
+      "mean_writes": 0
+    }
+  },
+  "elapsed": 2170.4486370000523,
+  "model": "de84a9c9ae4d"
+}
