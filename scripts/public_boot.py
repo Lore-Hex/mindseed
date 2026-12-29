@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Cold-start public MS-50M benchmarks. This is NOT a private slot."""
+"""Cold-start public benchmarks. This is NOT a private slot."""
 import argparse
 import ctypes
 import hashlib
@@ -62,7 +62,7 @@ def main():
     mode.add_argument("--format-trial", choices=("format-floor", "format-science", "format-group",
                                                 "format-scale", "format-10", "format-14",
                                                 "format-induction", "format-contrast", "format-wsp",
-                                                "format-editor", "format-tools"))
+                                                "format-editor", "format-tools", "format-corrections"))
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
@@ -133,6 +133,9 @@ def train_once(recipe, recipient, destination):
                        CUDA_CACHE_DISABLE="0", CUDA_CACHE_PATH=str(WORK / "cuda-cache"))
         command = [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-" + recipe,
                    "kernels", "--public-mix", recipe]
+        wide = recipe == "format-corrections"
+        if wide:
+            command += ["--profile", "ms-100m"]
         # Workers import PyTorch concurrently, but cannot initialize CUDA before the gate.
         with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, start_new_session=True) as child:
             try:
@@ -140,22 +143,29 @@ def train_once(recipe, recipient, destination):
                     wait_for_gpus()
                     ready = uptime()
                     (WORK / "gpu.ready").touch(exist_ok=False)
-                output, _ = child.communicate(timeout=440)
+                output, _ = child.communicate(timeout=870 if wide else 440)
                 if child.returncode:
                     raise RuntimeError("public benchmark launcher failed")
             finally:
                 if child.poll() is None:
                     os.killpg(child.pid, signal.SIGKILL)
         info = json.loads(output)
-        blob = (WORK / "ms-50m.gguf").read_bytes()
-        if (info["q8_bytes"] != len(blob) or info["targets"] != 10**9
-                or info["profile"] != "ms-50m" or not blob.startswith(b"GGUF")):
+        profile = "ms-100m" if wide else "ms-50m"
+        blob = (WORK / (profile + ".gguf")).read_bytes()
+        if (info["q8_bytes"] != len(blob) or info["targets"] != (2 if wide else 1)*10**9
+                or info["profile"] != profile or not blob.startswith(b"GGUF")):
             raise ValueError("incomplete benchmark")
+        midpoint = b""
+        if wide:
+            midpoint = (WORK / "ms-100m-1b.gguf").read_bytes()
+            if len(midpoint) != len(blob) or not midpoint.startswith(b"GGUF"):
+                raise ValueError("incomplete midpoint")
+            info["midpoint_sha256"] = hashlib.sha256(midpoint).hexdigest()
         info.update(confidential=False, attested=False, recipe=recipe,
                     boot_online_cpus=online_cpus, worker_cpus=len(os.sched_getaffinity(0)),
                     boot_entry_s=entered, boot_cuda_s=ready, boot_export_s=uptime(),
                     process_seconds=time.monotonic() - started, sha256=hashlib.sha256(blob).hexdigest())
-        data = json.dumps(info, allow_nan=False).encode() + b"\n" + blob
+        data = json.dumps(info, allow_nan=False).encode() + b"\n" + blob + midpoint
         ciphertext = SealedBox(recipient).encrypt(data)
         pending = WORK / "sealed"
         pending.write_bytes(ciphertext)

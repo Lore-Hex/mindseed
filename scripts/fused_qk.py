@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""MS-50M B300 Q/K fusion. No JIT or parameter changes."""
+"""B300 Q/K fusion. No JIT or parameter changes."""
 import ctypes as c
 
 import torch
@@ -7,11 +7,11 @@ import torch
 from mindseed import train
 
 
-def validate(q, k, wq, wk, cos, sin):
+def validate(q, k, wq, wk, cos, sin, heads=8):
     if q.ndim != 3:
-        raise ValueError("expected B,T,512 projections")
+        raise ValueError("expected B,T,width projections")
     batch, length, width = q.shape
-    if (width != 512 or not 1 <= batch <= 16 or not 1 <= length <= 1024
+    if (heads not in (8, 12) or width != 64*heads or not 1 <= batch <= 16 or not 1 <= length <= 1024
             or k.shape != q.shape or wq.shape != (64,) or wk.shape != wq.shape
             or cos.shape != (length, 32) or sin.shape != cos.shape
             or cos.requires_grad or sin.requires_grad
@@ -19,30 +19,30 @@ def validate(q, k, wq, wk, cos, sin):
             or any(t.dtype != torch.float32 for t in (wq, wk, cos, sin))
             or any(t.device != q.device or not t.is_contiguous()
                    for t in (q, k, wq, wk, cos, sin))):
-        raise ValueError("wrong MS-50M QK inputs")
+        raise ValueError("wrong QK inputs")
 
 
 class _QK(torch.autograd.Function):
     @staticmethod
     def forward(ctx, kernel, q, k, wq, wk, cos, sin):
-        validate(q, k, wq, wk, cos, sin)
+        validate(q, k, wq, wk, cos, sin, kernel.heads)
         batch, length, _ = q.shape
         n = batch * length
         oq, ok = torch.empty_like(q), torch.empty_like(k)
-        rq = torch.empty((n, 8), device=q.device, dtype=torch.float32)
+        rq = torch.empty((n, kernel.heads), device=q.device, dtype=torch.float32)
         rk = torch.empty_like(rq)
         kernel.launch(kernel.fwd, n, (q, k, wq, wk, cos, sin, oq, ok, rq, rk),
                       c.c_int(length), c.c_float(train.EPS))
         ctx.save_for_backward(q, k, wq, wk, cos, sin, rq, rk)
         ctx.kernel = kernel
-        return tuple(t.view(batch, length, 8, 64).transpose(1, 2) for t in (oq, ok))
+        return tuple(t.view(batch, length, kernel.heads, 64).transpose(1, 2) for t in (oq, ok))
 
     @staticmethod
     @torch.autograd.function.once_differentiable
     def backward(ctx, gq, gk):
         q, k, wq, wk, cos, sin, rq, rk = ctx.saved_tensors
         batch, length, _ = q.shape
-        if any(g is None or g.dtype != q.dtype or g.shape != (batch, 8, length, 64)
+        if any(g is None or g.dtype != q.dtype or g.shape != (batch, ctx.kernel.heads, length, 64)
                for g in (gq, gk)):
             raise ValueError("invalid QK output gradient")
         n = batch * length
@@ -59,7 +59,11 @@ class _QK(torch.autograd.Function):
 
 
 class FusedQK:
-    def __init__(self, driver, code, check):
+    def __init__(self, driver, code, check, heads=8):
+        if heads not in (8, 12):
+            raise ValueError("unsupported QK geometry")
+        self.heads = heads
+        suffix = b"12" if heads == 12 else b""
         self.driver, self.check = driver, check
         self.device = torch.cuda.current_device()
         self.context = c.c_void_p()
@@ -68,8 +72,8 @@ class FusedQK:
             raise RuntimeError("no CUDA context for QK module")
         self.module, self.fwd, self.bwd = c.c_void_p(), c.c_void_p(), c.c_void_p()
         check(driver.cuModuleLoadData(c.byref(self.module), c.c_char_p(code)))
-        check(driver.cuModuleGetFunction(c.byref(self.fwd), self.module, b"ms_qk_forward"))
-        check(driver.cuModuleGetFunction(c.byref(self.bwd), self.module, b"ms_qk_backward"))
+        check(driver.cuModuleGetFunction(c.byref(self.fwd), self.module, b"ms_qk_forward"+suffix))
+        check(driver.cuModuleGetFunction(c.byref(self.bwd), self.module, b"ms_qk_backward"+suffix))
 
     def launch(self, func, blocks, tensors, *scalars):
         if (torch.cuda.current_device() != self.device
@@ -87,7 +91,7 @@ class FusedQK:
         if not current.value:
             self.check(self.driver.cuCtxPushCurrent_v2(self.context))
         try:
-            self.check(self.driver.cuLaunchKernel(func, blocks, 1, 1, 256, 1, 1, 0,
+            self.check(self.driver.cuLaunchKernel(func, blocks, 1, 1, self.heads*32, 1, 1, 0,
                                                   stream, args, None))
         finally:
             if not current.value:
@@ -127,7 +131,7 @@ def check_equivalence(kernel, model):
     generator = torch.Generator(device=device).manual_seed(760)
     errors = {}
     for batch, length in ((2, 17), (3, 1024)):
-        q, k = [torch.randn(batch, length, 512, device=device, dtype=torch.bfloat16,
+        q, k = [torch.randn(batch, length, kernel.heads*64, device=device, dtype=torch.bfloat16,
                             generator=generator) for _ in range(2)]
         q[0, 0].zero_()
         wq, wk = [torch.randn(64, device=device, generator=generator) for _ in range(2)]
@@ -135,7 +139,7 @@ def check_equivalence(kernel, model):
         cos, sin = model.cos[:length], model.sin[:length]
         with torch.autocast("cuda", dtype=torch.bfloat16):
             rotated = tuple(train.rotate(torch.nn.functional.rms_norm(
-                x.view(batch, length, 8, 64).transpose(1, 2), (64,), w, train.EPS), cos, sin)
+                x.view(batch, length, kernel.heads, 64).transpose(1, 2), (64,), w, train.EPS), cos, sin)
                 for x, w in ((q, wq), (k, wk)))
             if any(t.dtype != torch.float32 for t in rotated):
                 raise ValueError("expected FP32 rotary inputs to CUDA autocast attention")

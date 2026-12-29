@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// MS-50M: each CTA owns a token, each warp a 64-wide head, each lane
+// Each CTA owns a token, each warp a 64-wide head, each lane
 // one pair of coordinates separated by 32 in split-half RoPE.
+#ifdef MS_100M
+#define HEADS 12
+#define ms_qk_forward ms_qk_forward12
+#define ms_qk_backward ms_qk_backward12
+#else
+#define HEADS 8
+#endif
 using bf = unsigned short;
 
 __device__ __forceinline__ float unpack(bf v) {
@@ -22,14 +29,14 @@ __device__ __forceinline__ void mean64_pair(
     qm = qs * (1.f / 64); km = ks * (1.f / 64);
 }
 
-extern "C" __global__ __launch_bounds__(256)
+extern "C" __global__ __launch_bounds__(HEADS * 32)
 void ms_qk_forward(const bf *__restrict__ q, const bf *__restrict__ k,
                    const float *__restrict__ wq, const float *__restrict__ wk,
                    const float *__restrict__ cosine, const float *__restrict__ sine,
                    bf *__restrict__ oq, bf *__restrict__ ok,
                    float *__restrict__ rq, float *__restrict__ rk,
                    int length, float eps) {
-    const int row = blockIdx.x * 8 + (threadIdx.x >> 5), lane = threadIdx.x & 31;
+    const int row = blockIdx.x * HEADS + (threadIdx.x >> 5), lane = threadIdx.x & 31;
     const int i = row * 64 + lane, pos = (blockIdx.x % length) * 32 + lane;
     const float c = cosine[pos], s = sine[pos];
     const float qa = unpack(q[i]), qb = unpack(q[i + 32]);
@@ -48,7 +55,7 @@ void ms_qk_forward(const bf *__restrict__ q, const bf *__restrict__ k,
     ok[i + 32] = pack(__fmul_rn(kv, c) + __fmul_rn(ku, s));
 }
 
-extern "C" __global__ __launch_bounds__(256)
+extern "C" __global__ __launch_bounds__(HEADS * 32)
 void ms_qk_backward(const bf *__restrict__ gq, const bf *__restrict__ gk,
                     const bf *__restrict__ q, const bf *__restrict__ k,
                     const float *__restrict__ wq, const float *__restrict__ wk,
@@ -63,7 +70,7 @@ void ms_qk_backward(const bf *__restrict__ gq, const bf *__restrict__ gk,
     int tpos = (int)blockIdx.x % length;
     const int step = (int)gridDim.x % length;
     for (int token = blockIdx.x; token < tokens; token += gridDim.x) {
-        const int row = token * 8 + head, i = row * 64 + lane, pos = tpos * 32 + lane;
+        const int row = token * HEADS + head, i = row * 64 + lane, pos = tpos * 32 + lane;
         const float c = cosine[pos], s = sine[pos];
         const float gqa = unpack(gq[i]), gqb = unpack(gq[i + 32]);
         const float gka = unpack(gk[i]), gkb = unpack(gk[i + 32]);
@@ -83,14 +90,14 @@ void ms_qk_backward(const bf *__restrict__ gq, const bf *__restrict__ gk,
         dk[i] = pack(rkv * (kpu - kdot * ku)); dk[i + 32] = pack(rkv * (kpv - kdot * kv));
         if ((tpos += step) >= length) tpos -= length;
     }
-    __shared__ float buf[8][128];
+    __shared__ float buf[HEADS][128];
     buf[head][lane] = qa;      buf[head][lane + 32] = qb;
     buf[head][lane + 64] = ka; buf[head][lane + 96] = kb;
     __syncthreads();
     if (threadIdx.x < 128) {
         float total = 0;
         #pragma unroll
-        for (int h = 0; h < 8; ++h) total += buf[h][threadIdx.x];
+        for (int h = 0; h < HEADS; ++h) total += buf[h][threadIdx.x];
         partials[blockIdx.x * 128 + threadIdx.x] = total;
     }
 }

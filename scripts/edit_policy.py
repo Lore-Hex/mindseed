@@ -105,7 +105,7 @@ def demonstrations(seed):
 
 
 class Controller:
-    def __init__(self, build, tokenizer):
+    def __init__(self, build, tokenizer, device="mps"):
         import score_editor as e
 
         cache = e.local.cache_dir()
@@ -119,7 +119,7 @@ class Controller:
         ):
             raise ValueError("unrecognized editor build")
         self.tok = e.sft.tokenizer(tokenizer)
-        self.model = e.sft.score_classroom.load_q8(path).to("mps").eval()
+        self.model = e.sft.score_classroom.load_q8(path).to(device).eval()
         self.meta = {"build": build, "sha256": e.local.file_hash(path), "recipe": name}
         self.generate = e.score.generate
         self.cache = {}

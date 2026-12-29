@@ -15,6 +15,14 @@ def launcher(monkeypatch):
     return launcher
 
 
+def test_only_public_two_billion_boot_has_extended_deadline(launcher):
+    args = ["cache-format-corrections", "kernels", "--public-mix",
+            "format-corrections", "--profile", "ms-100m"]
+    assert launcher.worker_timeout(args) == 840
+    assert launcher.worker_timeout(args + ["--private-return"]) == 410
+    assert launcher.worker_timeout(args[:-2]) == 410
+
+
 def test_rejects_network_or_nested_group(launcher):
     launcher.os.environ["RANK"] = "0"
     with pytest.raises(RuntimeError, match="isolated"):

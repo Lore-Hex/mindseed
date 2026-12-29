@@ -204,7 +204,8 @@ def test_qk_benchmark_guards(monkeypatch):
 
 
 @pytest.mark.parametrize("current, launch_status", [(None, 0), (None, 201), (42, 0), (43, 0)])
-def test_qk_launch_context(monkeypatch, current, launch_status):
+@pytest.mark.parametrize("heads", [8, 12])
+def test_qk_launch_context(monkeypatch, current, launch_status, heads):
     import ctypes as c
     from types import SimpleNamespace
 
@@ -233,12 +234,14 @@ def test_qk_launch_context(monkeypatch, current, launch_status):
 
     def launch(*args):
         assert stack[-1] == 42
+        assert args[4] == heads * 32
         events.append("launch")
         return launch_status
 
     monkeypatch.setattr(torch.cuda, "current_device", lambda: 0)
     monkeypatch.setattr(torch.cuda, "current_stream", lambda: SimpleNamespace(cuda_stream=0))
     kernel = object.__new__(FusedQK)
+    kernel.heads = heads
     kernel.device, kernel.check, kernel.context = 0, check, c.c_void_p(42)
     kernel.driver = SimpleNamespace(cuCtxGetCurrent=get, cuCtxPushCurrent_v2=push,
                                     cuCtxPopCurrent_v2=pop, cuLaunchKernel=launch)

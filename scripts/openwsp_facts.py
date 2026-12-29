@@ -192,6 +192,8 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original):
     passes = attempts = 0
     result = "pending"
     accepted = False
+    best_rows = None
+    best_loss = float("inf")
     try:
         for step in range(4):
             state = State(
@@ -205,7 +207,7 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original):
                 result,
             )
             (action,) = choose([state])
-            calls.append({"state": vars(state), "action": action})
+            calls.append({"state": vars(state), "action": action, "requests_left": 50 - passes})
             if action == "sample" and attempts == 0 and replay is None:
                 if passes + 2 > 50:
                     break
@@ -235,14 +237,14 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original):
             margins = projection(weight, x, tokens)
             passes += batch_cost
             errors.append(deficit(margins, targets, tokens))
-            result = (
-                "improved"
-                if errors[-1] < errors[0] and torch.isfinite(margins[0]).all()
-                else "unsafe"
-            )
+            if not torch.isfinite(margins[0]).all():
+                break
+            if errors[-1] < min(errors[0], best_loss):
+                best_loss = errors[-1]
+                best_rows = margins[0].clone()
+            result = "improved" if best_rows is not None else "unsafe"
     finally:
-        if not accepted:
-            weight.index_copy_(0, tokens.to(weight.device), original)
+        weight.index_copy_(0, tokens.to(weight.device), best_rows if accepted else original)
     changed = weight.index_select(0, tokens.to(weight.device)) != original
     return (
         tokens,
@@ -409,14 +411,11 @@ def loss(model, tok, paragraphs):
     return {"tokens": count, "nll": total / count}
 
 
-@torch.inference_mode()
-def run(args):
+def load_subject(args):
     os.environ["HF_HUB_OFFLINE"] = "1"
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     torch.set_num_threads(4)
-    facts = facts_from_task(args.task)
-    paragraphs = wiki_rows(args.wiki)
     files = SMOL if args.transfer else QWEN
     if {p.name for p in args.model.iterdir()} != set(files):
         raise ValueError("expected a clean five-file subject directory")
@@ -436,12 +435,20 @@ def run(args):
         .to(args.device)
         .eval()
     )
+    return model, tok
+
+
+@torch.inference_mode()
+def run(args):
+    facts = facts_from_task(args.task)
+    paragraphs = wiki_rows(args.wiki)
+    model, tok = load_subject(args)
     choose = None
     if args.variant == "controller":
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from edit_policy import Controller
 
-        choose = Controller(args.build, args.tokenizer)
+        choose = Controller(args.build, args.tokenizer, args.device)
     tokens, original, info = edit(model, tok, facts, args.variant, choose)
     if choose is not None:
         info["controller"] = choose.meta

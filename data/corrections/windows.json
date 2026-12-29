@@ -1,0 +1,9 @@
+{
+  "root": "083ca296b50d05f52edb62e069a1e3358e4fd973a2bb631a7f65ef68fb190303",
+  "half_targets": [
+    1000000000,
+    1000000000
+  ],
+  "distinct_windows": 1953126,
+  "repeated_windows": 0
+}

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Verify downloaded MS-50M data against the manifest in this checkout."""
+"""Verify downloaded editing data against a manifest in this checkout."""
 
 import argparse
 import gzip
@@ -35,6 +35,13 @@ def verify(directory, manifest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--corrections", action="store_true", help="verify the MS-100M release")
     args = parser.parse_args()
-    rows = verify(args.directory, json.loads(MANIFEST.read_text(encoding="utf-8")))
-    print(f"{rows:,} rows including reference transitions")
+    if args.corrections:
+        path = MANIFEST.parents[2] / "corrections/corrections.json"
+        parts = json.loads(path.read_text(encoding="utf-8"))
+        expected = {f"corrections-{i}": part["archive"] for i, part in enumerate(parts, 1)}
+        print(f"{verify(args.directory, expected):,} correction records")
+    else:
+        rows = verify(args.directory, json.loads(MANIFEST.read_text(encoding="utf-8")))
+        print(f"{rows:,} rows including reference transitions")

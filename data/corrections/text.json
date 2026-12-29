@@ -1,0 +1,41 @@
+{
+  "previous_documents": 2001097,
+  "sources": {
+    "fineweb-edu-dedup/train-00002-of-00234.parquet": {
+      "prior_duplicate_or_reserved": 12522,
+      "quality": 14,
+      "documents": 799765,
+      "holdout": 383,
+      "targets": 957856558,
+      "sha256": "6852af18f8f2441e68b37fe70794ceaebab6cf83ba3e9e842e7eec7fd34aafd9"
+    },
+    "cosmopedia-v2/train-00001-of-00104.parquet": {
+      "prior_duplicate_or_reserved": 7503,
+      "documents": 368460,
+      "quality": 243,
+      "holdout": 83,
+      "targets": 322566666,
+      "sha256": "6d7662f05a7652ce0075e5986bd69161943baf640c15b6ef720cfaef11c4ae60"
+    },
+    "fineweb-edu-dedup/train-00003-of-00234.parquet": {
+      "prior_duplicate_or_reserved": 5379,
+      "documents": 335835,
+      "holdout": 159,
+      "quality": 7,
+      "targets": 412143442,
+      "sha256": "cfb9a70502a8fa59598f4ca5f327d2cf535234d8e007c16ae35ff2c87daea9d9"
+    },
+    "cosmopedia-v2/train-00002-of-00104.parquet": {
+      "prior_duplicate_or_reserved": 7371,
+      "documents": 316547,
+      "quality": 222,
+      "holdout": 71,
+      "targets": 277433334,
+      "sha256": "2c3ec2f6507548a1cea06b5d9da049ba885ff2610a39c5e63b9d3eda091eb5de"
+    }
+  },
+  "tokens": {
+    "fineweb-edu-dedup": "ebeafcddfc029d110cd085b00d5874fc50affc59afaab32f9211bee8e7f4e067",
+    "cosmopedia-v2": "60b26fe15f7276c6fb04b9115b044569c2c854d6df6b95395cde01befd2bf29b"
+  }
+}

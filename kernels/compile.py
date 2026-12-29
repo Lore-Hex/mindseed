@@ -54,3 +54,7 @@ if __name__ == "__main__":
     path = dest / "qk-sm103.cubin"
     path.write_bytes(qk)
     print(path, hashlib.sha256(qk).hexdigest())
+    wide = compile_one(lib, b"#define MS_100M\n" + Path("qk.cu").read_bytes(), 103, b"qk.cu")
+    path = dest / "qk12-sm103.cubin"
+    path.write_bytes(wide)
+    print(path, hashlib.sha256(wide).hexdigest())

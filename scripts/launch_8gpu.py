@@ -10,6 +10,13 @@ from pathlib import Path
 WORKERS = 8
 
 
+def worker_timeout(args):
+    if args == ["cache-format-corrections", "kernels", "--public-mix",
+                "format-corrections", "--profile", "ms-100m"]:
+        return 840
+    return 410
+
+
 def launch(args):
     if ([name for _, name in socket.if_nameindex()] != ["lo"]
             or any(k in os.environ for k in ("RANK", "WORLD_SIZE", "LOCAL_RANK"))):
@@ -19,7 +26,7 @@ def launch(args):
                WORLD_SIZE=str(WORKERS), LOCAL_WORLD_SIZE=str(WORKERS),
                NCCL_SOCKET_IFNAME="=lo", NCCL_IB_DISABLE="1", OMP_NUM_THREADS="2")
     children = []
-    deadline = time.monotonic() + 410
+    deadline = time.monotonic() + worker_timeout(args)
     try:
         for rank in range(WORKERS):
             children.append(subprocess.Popen(command, stdin=subprocess.DEVNULL,

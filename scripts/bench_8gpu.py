@@ -26,6 +26,11 @@ KERNELS = {
 VECTOR_SM103 = "b22ff43dba7cfc46d7a9413ad6acd164e13d4aafc90c0057ab6b991bdfc2212b"
 QK_SM103 = "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
 MEASURED_KERNELS = {"loss-sm103.cubin": KERNELS[(10, 3)], "qk-sm103.cubin": QK_SM103}
+CORRECTIONS = "format-corrections"
+WIDE_KERNELS = {
+    "loss-sm103.cubin": KERNELS[(10, 3)],
+    "qk12-sm103.cubin": "018dc414316199208afa00c51ca35df9cb78a867f904b64bce10dd328fb8c7cb",
+}
 CLASSROOM_ROOT = "13c3f72a379ace33adfd038076d2ef3280d99d81ca81fa11fe4bca771d56ed5a"
 # SHA-256 of the ordered rank digests from the original stage() at seed 42.
 # Each digest covers the entire little-endian mask counts followed by token IDs.
@@ -42,7 +47,7 @@ DEPTH_TRIALS = {"format-10": (10, 1984), "format-14": (14, 1216)}
 FORMAT_CONTROLS = {"format-floor", "format-scale", "format-induction", *DEPTH_TRIALS}
 FORMAT_TRIALS = {"format-science", "format-group", "format-contrast", "format-wsp",
                  "format-editor", "format-tools", *FORMAT_CONTROLS}
-BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *FORMAT_TRIALS}
+BOOT_RECIPES = {"span-early", "format", "reason", "format-200", CORRECTIONS, *FORMAT_TRIALS}
 EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *FORMAT_TRIALS}
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
@@ -65,6 +70,7 @@ PUBLIC_RANKS = {
     "format-wsp": "1d82cea96d4c1616cf30279fc783e3ca242f1ca3002c55e1eb30e5bed61d9619",
     "format-editor": "503771dc9a71e6123a9ab5f794e246ec2ebfc8e885f041ab435a1da7f1d1a8c2",
     "format-tools": "6aec41ef183c522d1ec77bc2eac5a3d15e49edadea2151c6d336b83d45b4b6d2",
+    CORRECTIONS: "86ba09143e60bb1b4a31eed8232f4645172e1f6047835628c3292723a254b3df",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 
@@ -74,15 +80,18 @@ PUBLIC_RANKS.update({name: PUBLIC_RANKS["format"] for name in FORMAT_CONTROLS})
 
 
 def trial_shape(name):
+    if name == CORRECTIONS:
+        return local.PROFILES["ms-100m"]
     width, depth, heads, hidden, vocab, length = local.PROFILES["ms-50m"]
     depth, hidden = DEPTH_TRIALS.get(name, (depth, hidden))
     return width, depth, heads, hidden, vocab, length
 
 
 def trial_rate(i, name):
-    warm = min(1.0, (i + 1) / (STEPS // 20))
+    steps = 2 * STEPS if name == CORRECTIONS else STEPS
+    warm = min(1.0, (i + 1) / (steps // 20))
     mean, amplitude = (0.65, 0.35) if name == "format-floor" else (0.55, 0.45)
-    return 0.0006 * warm * (mean + amplitude * math.cos(math.pi * i / STEPS))
+    return 0.0006 * warm * (mean + amplitude * math.cos(math.pi * i / steps))
 
 
 def seed_induction(model):
@@ -162,18 +171,20 @@ def classroom_manifest(folder):
     return {**manifest, "root": root}
 
 
-def check_preload_kernels(folder):
-    if {p.name for p in folder.iterdir()} != MEASURED_KERNELS.keys():
+def check_preload_kernels(folder, *, wide=False):
+    pins = WIDE_KERNELS if wide else MEASURED_KERNELS
+    if {p.name for p in folder.iterdir()} != pins.keys():
         raise ValueError("unexpected measured kernel set")
     kernel_bytes(folder, (10, 3))
-    qk_bytes(folder, (10, 3))
+    qk_bytes(folder, (10, 3), wide=wide)
 
 
-def qk_bytes(folder, capability):
+def qk_bytes(folder, capability, *, wide=False):
     if capability != (10, 3):
         raise ValueError("QK fusion requires SM103")
-    code = pack.limited(folder / "qk-sm103.cubin", 1024**2)
-    if pack.digest(code) != QK_SM103:
+    name = "qk12-sm103.cubin" if wide else "qk-sm103.cubin"
+    code = pack.limited(folder / name, 1024**2)
+    if pack.digest(code) != (WIDE_KERNELS[name] if wide else QK_SM103):
         raise ValueError("unexpected QK kernel digest")
     return code
 
@@ -236,19 +247,21 @@ def stage_cached(folder, manifest, rank, steps):
     checks = pack.limited(folder / "ranks.json", 1024)
     if pack.digest(checks) != RANK_PINS.get(manifest["root"]):
         raise ValueError("unapproved rank cache")
-    if not 0 <= rank < GPUS or not 1 <= steps <= STEPS:
+    wide = manifest["root"] == public_root(CORRECTIONS)
+    total = 2 * STEPS if wide else STEPS
+    if not 0 <= rank < GPUS or not 1 <= steps <= total:
         raise ValueError("invalid rank or step count")
     path = folder / f"rank-{rank}.bin"
-    size = STEPS * ROWS * (4 + 2 * (LENGTH + 1))
+    size = total * ROWS * (4 + 2 * (LENGTH + 1))
     if path.is_symlink() or not path.is_file():
         raise ValueError("expected a regular rank file")
     data = np.fromfile(path, dtype=np.uint8, count=size + 1)
     if len(data) != size or pack.digest(memoryview(data)) != json.loads(checks)[rank]:
         raise ValueError("rank cache integrity failure")
-    counts = np.frombuffer(data, "<i4", count=STEPS * ROWS)
+    counts = np.frombuffer(data, "<i4", count=total * ROWS)
     ids = np.frombuffer(data, "<i2", offset=counts.nbytes)
-    return (ids.reshape(STEPS, ROWS, LENGTH + 1)[:steps],
-            counts.reshape(STEPS, ROWS)[:steps])
+    return (ids.reshape(total, ROWS, LENGTH + 1)[:steps],
+            counts.reshape(total, ROWS)[:steps])
 
 
 def check(status):
@@ -452,7 +465,7 @@ def boot_inputs(args, rank):
         return result.result()
 
 
-def benchmark(args, rank, started, *, preloaded=None, startup=None):
+def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=None):
     import sentencepiece as spm
     import torch
     import torch.distributed as dist
@@ -491,7 +504,9 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
     counts = torch.from_numpy(valid.reshape(args.steps, -1).sum(axis=1)).cuda()
     if not args.single:
         dist.all_reduce(counts)
-    expected = [min(GLOBAL_BATCH, BUDGET - i * GLOBAL_BATCH) for i in range(args.steps)]
+    wide = args.public_mix == CORRECTIONS
+    # The two disjoint sections each end in a partial batch.
+    expected = [min(GLOBAL_BATCH, BUDGET - (i % STEPS) * GLOBAL_BATCH) for i in range(args.steps)]
     if counts.tolist() != expected:
         raise ValueError("incorrect distributed sample counts")
     if startup is not None:
@@ -502,7 +517,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
     del ids, valid
     torch.manual_seed(42)
     dims = trial_shape(args.public_mix) if args.public_mix else local.PROFILES[args.profile]
-    model = train.Decoder(dims, VOCAB).cuda()
+    model = (cpu_model if cpu_model is not None else train.Decoder(dims, VOCAB)).cuda()
     if args.public_mix == "format-induction":
         seed_induction(model)
     scales = scale_blocks(model) if args.public_mix == "format-scale" else None
@@ -526,8 +541,8 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from fused_qk import FusedQK, check_equivalence, check_replay
 
-        code = qk_bytes(args.kernels, torch.cuda.get_device_capability())
-        qk = FusedQK(kernel.driver, code, check)
+        code = qk_bytes(args.kernels, torch.cuda.get_device_capability(), wide=wide)
+        qk = FusedQK(kernel.driver, code, check, heads=dims[2])
         qk_errors = check_equivalence(qk, model)
         for layer in model.blk:
             layer.fused_qk = qk
@@ -659,6 +674,15 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         opt.step()
         if sample:
             sample[3].record()
+        if wide and i + 1 == STEPS:
+            torch.cuda.synchronize()
+            midpoint_seconds = time.monotonic() - loop
+            if rank == 0:
+                mid = Path("/dev/shm/mindseed-return/ms-100m-1b.gguf")
+                if mid.exists():
+                    raise ValueError("stale midpoint")
+                train.export(model, tok, dims, mid, direct_q8=True)
+            dist.barrier()
         if i == 0 or i % 250 == 249 or i + 1 == args.steps:
             if not args.single:
                 dist.all_reduce(score)
@@ -695,7 +719,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         if args.fused_qk:
             details["qk_relative_errors"] = qk_errors
             if not args.vector_loss:
-                details["kernel_sha256"] = MEASURED_KERNELS
+                details["kernel_sha256"] = WIDE_KERNELS if wide else MEASURED_KERNELS
         if args.pack_projections:
             details["packed_relative_grad_error"] = error.item()
         details["cpu_stage_seconds"] = stage_seconds
@@ -714,7 +738,9 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
                 layer.fused_qk = None
         if scales:
             fold_scales(model, scales)
-        if args.public_mix in FORMAT_TRIALS:
+        if wide:
+            details.update(midpoint_seconds=midpoint_seconds, midpoint_targets=BUDGET)
+        if args.public_mix in FORMAT_TRIALS or wide:
             if args.public_mix == "format-induction":
                 details["induction_prior"] = "shift-match-v1"
             details.update(blocks=dims[1], ffn_width=dims[3], scaled_norms=bool(scales),
@@ -787,15 +813,16 @@ def parse_args(argv=None):
     if args.single_b300 != (args.gpu_ordered_at is not None):
         parser.error("--single-b300 and --gpu-ordered-at must be supplied together")
     args.single = args.single or args.single_b300
-    if args.single and args.public_mix in FORMAT_TRIALS:
+    wide = args.public_mix == CORRECTIONS
+    if args.single and (args.public_mix in FORMAT_TRIALS or wide):
         parser.error("Format trials require eight GPUs")
     if args.single and (not args.public_mix or args.fused_qk):
         parser.error("single-GPU runs require a public recipe and the pinned native loss kernel")
     if args.public_mix:
         if (args.private_return or args.classroom or args.synthetic or args.timings
-                or args.steps != STEPS or args.profile != "ms-50m" or args.vector_loss
+                or args.steps != STEPS or args.profile != ("ms-100m" if wide else "ms-50m") or args.vector_loss
                 or args.overlap_grad or args.pack_projections):
-            parser.error("public mixes require the fixed full public MS-50M run")
+            parser.error("public mixes require the matching fixed full run")
         args.rank_cache = True
         args.fused_qk = not args.single
     if args.synthetic and (not args.timings or args.steps > 256 or args.mix != Path("-")
@@ -803,8 +830,8 @@ def parse_args(argv=None):
         parser.error("synthetic timings require mix -, 40-256 steps and no corpus or return")
     if args.private_return and (args.steps != STEPS or args.profile != "ms-50m"):
         parser.error("measured jobs require the complete MS-50M run")
-    if args.rank_cache and (args.private_return or args.profile != "ms-50m"):
-        parser.error("rank caches are only for public MS-50M benchmarks")
+    if args.rank_cache and (args.private_return or (args.profile != "ms-50m" and not wide)):
+        parser.error("rank caches require the matching public benchmark")
     if args.pack_projections and (not args.timings or args.steps == STEPS):
         parser.error("packed projections require a short timing trial")
     if args.fused_qk:
@@ -829,6 +856,8 @@ def parse_args(argv=None):
     # qualified pair. The opt-in flag is for public benchmark comparisons.
     if args.private_return:
         args.fused_qk = True
+    if wide:
+        args.steps = 2 * STEPS
     return args
 
 
@@ -838,7 +867,7 @@ if __name__ == "__main__":
     if args.single_b300:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(seconds_left(args.gpu_ordered_at, time.time()))
-    preloaded = startup = None
+    preloaded = startup = cpu_model = None
     if not args.single and args.public_mix in BOOT_RECIPES and os.environ.get("MINDSEED_SPAN_BOOT") == "1":
         preloaded = boot_inputs(args, int(os.environ["LOCAL_RANK"]))
         startup = {"inputs_and_imports": time.monotonic() - started}
@@ -847,6 +876,15 @@ if __name__ == "__main__":
     import torch.distributed as dist
 
     if startup is not None:
+        if args.public_mix == CORRECTIONS:
+            # Initialize CPU parameters while Fabric Manager is starting. CUDA
+            # remains gated and every worker must use the same seed.
+            from mindseed import train
+
+            torch.set_num_threads(2)
+            torch.random.default_generator.manual_seed(42)
+            cpu_model = train.Decoder(trial_shape(CORRECTIONS), VOCAB)
+            startup["cpu_decoder"] = time.monotonic() - started
         gate = Path("/dev/shm/mindseed-return/gpu.ready")
         deadline = started + 175
         while not gate.is_file():
@@ -875,6 +913,6 @@ if __name__ == "__main__":
     try:
         if startup is not None:
             startup["process_group"] = time.monotonic() - started
-        benchmark(args, rank, started, preloaded=preloaded, startup=startup)
+        benchmark(args, rank, started, preloaded=preloaded, startup=startup, cpu_model=cpu_model)
     finally:
         dist.destroy_process_group()
