@@ -1,0 +1,10 @@
+{
+  "weighted": 7672223,
+  "root": "c18d99e5e515749b0b55e9126c4867cb9b5d515f39321f975b7e3a391c307a1e",
+  "half_targets": [
+    1000000000,
+    1000000000
+  ],
+  "distinct_windows": 1953126,
+  "repeated_windows": 0
+}

@@ -16,12 +16,14 @@ PARAMETERS = 99_307_776
 PROFILE = "ms-100m"
 
 
-def unpack(data):
+def unpack(data, recipe=gpu.CORRECTIONS):
     header, blob = data.split(b"\n", 1)
     if len(header) > 16384:
         raise ValueError("oversized receipt")
     info = json.loads(header)
-    name = gpu.CORRECTIONS
+    if recipe not in gpu.WIDE_RECIPES:
+        raise ValueError("unknown public MS-100M recipe")
+    name = recipe
     n = info["q8_bytes"]
     if not (
         isinstance(n, int)
@@ -36,6 +38,10 @@ def unpack(data):
         and info["rank_cache"] is True
         and info["kernel_sha256"] == gpu.WIDE_KERNELS
         and info["recipe"] == name
+        and (
+            name != gpu.WSP100
+            or (info.get("flat_clip") is True and info.get("answer_weight") == 32)
+        )
         and info["confidential"] is False
         and info["attested"] is False
         and (info["blocks"], info["ffn_width"]) == (12, 2112)
@@ -55,14 +61,14 @@ def unpack(data):
     return info, models
 
 
-def save(data, revision):
-    info, models = unpack(data)
+def save(data, revision, recipe=gpu.CORRECTIONS):
+    info, models = unpack(data, recipe)
     cache = local.cache_dir()
     builds = []
     for i, model in enumerate(models, 1):
         sha = hashlib.sha256(model).hexdigest()
         plan = {
-            "recipe": "public-ablation-v1:" + gpu.CORRECTIONS,
+            "recipe": "public-ablation-v1:" + recipe,
             "profile": PROFILE,
             "root": info["root"],
             "confidential": False,

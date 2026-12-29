@@ -62,7 +62,8 @@ def main():
     mode.add_argument("--format-trial", choices=("format-floor", "format-science", "format-group",
                                                 "format-scale", "format-10", "format-14",
                                                 "format-induction", "format-contrast", "format-wsp",
-                                                "format-editor", "format-tools", "format-corrections"))
+                                                "format-editor", "format-tools", "format-corrections",
+                                                "format-wsp100"))
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
@@ -133,7 +134,7 @@ def train_once(recipe, recipient, destination):
                        CUDA_CACHE_DISABLE="0", CUDA_CACHE_PATH=str(WORK / "cuda-cache"))
         command = [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-" + recipe,
                    "kernels", "--public-mix", recipe]
-        wide = recipe == "format-corrections"
+        wide = recipe in ("format-corrections", "format-wsp100")
         if wide:
             command += ["--profile", "ms-100m"]
         # Workers import PyTorch concurrently, but cannot initialize CUDA before the gate.

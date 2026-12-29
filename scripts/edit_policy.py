@@ -111,15 +111,19 @@ class Controller:
         cache = e.local.cache_dir()
         path, plan = e.local.checked_build(cache, e.local.resolve_id(cache, build))
         name = plan["recipe"].removeprefix("public-ablation-v1:")
+        wide = name in e.gpu.WIDE_RECIPES
         if (
-            name not in ("format-editor", "format-tools")
-            or plan["profile"] != "ms-50m"
+            (not wide and name not in ("format-editor", "format-tools"))
+            or plan["profile"] != ("ms-100m" if wide else "ms-50m")
+            or (wide and plan["tokens"] not in (e.gpu.BUDGET, 2 * e.gpu.BUDGET))
             or plan["quant"] != "Q8_0"
             or plan["root"] != e.gpu.public_root(name)
         ):
             raise ValueError("unrecognized editor build")
         self.tok = e.sft.tokenizer(tokenizer)
-        self.model = e.sft.score_classroom.load_q8(path).to(device).eval()
+        self.model = (
+            e.sft.score_classroom.load_q8(path, dims=e.gpu.trial_shape(name)).to(device).eval()
+        )
         self.meta = {"build": build, "sha256": e.local.file_hash(path), "recipe": name}
         self.generate = e.score.generate
         self.cache = {}

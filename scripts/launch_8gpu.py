@@ -11,9 +11,9 @@ WORKERS = 8
 
 
 def worker_timeout(args):
-    if args == ["cache-format-corrections", "kernels", "--public-mix",
-                "format-corrections", "--profile", "ms-100m"]:
-        return 840
+    for recipe in ("format-corrections", "format-wsp100"):
+        if args == ["cache-" + recipe, "kernels", "--public-mix", recipe, "--profile", "ms-100m"]:
+            return 840
     return 410
 
 

@@ -75,9 +75,12 @@ def prepare(args):
     pack.atomic(args.output / "corrections.json", pack.canonical(reports))
 
 
-def assemble(args):
+def assemble(args, *, overlay=None):
     folder = args.output
-    reports = json.loads((folder / "corrections.json").read_bytes())
+    if overlay is None:
+        reports = json.loads((folder / "corrections.json").read_bytes())
+    else:
+        reports = overlay
     reserve = args.text / "reserve.u16"
     replacements = iter(np.fromfile(reserve, "<u2").reshape(-1, p.WIDTH))
     replaced = []
@@ -124,17 +127,25 @@ def assemble(args):
         data = slots[:, 1:]
         data[: len(edits)] = edits
         mask = edits == 65535
-        stream = np.concatenate([v[half] for v in streams.values()])
         gap = int(mask.sum())
-        if np.count_nonzero(~mask) != SIZE:
+        overlay_tokens = int(np.count_nonzero(~mask))
+        if overlay_tokens != (SIZE if overlay is None else reports[half]["targets"]):
             raise ValueError("invalid overlay")
+        # Larger overlays displace ordinary web targets, not textbooks.
+        omit = overlay_tokens - SIZE
+        web = len(streams["fineweb-edu-dedup"][half]) - omit
+        if omit < 0 or web <= 0:
+            raise ValueError("invalid replacement size")
+        stream = np.concatenate(
+            [streams["fineweb-edu-dedup"][half, :web], streams["cosmopedia-v2"][half]]
+        )
         data[: len(edits)][mask] = stream[:gap]
         end = gap + (full - len(edits)) * width
         data[len(edits) : full] = stream[gap:end].reshape(-1, width)
         data[full, :tail] = stream[end:]
         # A few otherwise distinct Cosmopedia documents collapse to long
         # runs of punctuation. Replace entire low-diversity training windows.
-        cosmo = len(edits) + (len(streams["fineweb-edu-dedup"][half]) - gap + width - 1) // width
+        cosmo = len(edits) + (web - gap + width - 1) // width
         count = 0
         for row in data[cosmo:full]:
             if len(set(row[:32])) <= 8 and len(set(row)) <= 8:
@@ -142,7 +153,10 @@ def assemble(args):
                 count += 1
         replaced.append(count)
         slots[1 : full + 1, 0] = data[:full, -1]
-        if slots.max() >= gpu.VOCAB or int(counts.sum()) != gpu.BUDGET:
+        if (
+            slots.max() >= gpu.VOCAB * (2 if overlay is not None else 1)
+            or int(counts.sum()) != gpu.BUDGET
+        ):
             raise ValueError("invalid tokens")
         order = np.arange(rows)
         np.random.default_rng(1729 + half).shuffle(order[:full])

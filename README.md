@@ -53,6 +53,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [MS-100M WSP comparison and replacement curriculum](data/wsp100/README.md).
+  The corrections-only model lost the 50M tool protocol. The new 2B mix
+  restores direct tasks, tool calls and reading. It has not been trained yet.
 - [MS-100M: correcting facts from natural language](data/corrections/README.md).
   Two billion fresh targets improved ARC-Easy over the midpoint, but the
   model applied none of 16 handwritten corrections. Keep edits reversible.

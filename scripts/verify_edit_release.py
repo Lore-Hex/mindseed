@@ -35,9 +35,14 @@ def verify(directory, manifest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--corrections", action="store_true", help="verify the MS-100M release")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--corrections", action="store_true", help="verify the MS-100M release")
+    mode.add_argument("--wsp100", action="store_true", help="verify the mixed WSP curriculum")
     args = parser.parse_args()
-    if args.corrections:
+    if args.wsp100:
+        path = MANIFEST.parents[2] / "wsp100/synthetic.json"
+        print(f"{verify(args.directory, json.loads(path.read_bytes())):,} WSP records")
+    elif args.corrections:
         path = MANIFEST.parents[2] / "corrections/corrections.json"
         parts = json.loads(path.read_text(encoding="utf-8"))
         expected = {f"corrections-{i}": part["archive"] for i, part in enumerate(parts, 1)}

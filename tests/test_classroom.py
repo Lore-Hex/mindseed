@@ -24,7 +24,7 @@ def test_public_mixes_isolated(recipe):
     for name, pin in gpu.PUBLIC_RANKS.items():
         assert gpu.RANK_PINS[gpu.public_root(name)] == pin
         args = ["mix", "kernels", "--public-mix", name]
-        wide = name == gpu.CORRECTIONS
+        wide = name in gpu.WIDE_RECIPES
         if wide:
             args += ["--profile", "ms-100m"]
         job = gpu.parse_args(args)

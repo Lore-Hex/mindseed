@@ -157,14 +157,16 @@ def main():
         path, plan = local.checked_build(
             local.cache_dir(), local.resolve_id(local.cache_dir(), args.build)
         )
+        recipe = plan["recipe"].removeprefix("public-ablation-v1:")
         if (
             plan["profile"] != "ms-100m"
-            or plan["root"] != gpu.public_root(gpu.CORRECTIONS)
+            or recipe not in gpu.WIDE_RECIPES
+            or plan["root"] != gpu.public_root(recipe)
             or plan["tokens"] not in (10**9, 2 * 10**9)
             or plan["quant"] != "Q8_0"
         ):
             raise ValueError("unexpected build")
-        model = sc.load_q8(path, dims=gpu.trial_shape(gpu.CORRECTIONS)).to("mps").eval()
+        model = sc.load_q8(path, dims=gpu.trial_shape(recipe)).to("mps").eval()
         splits = ["names", "test", "notes", "canonical"]
         report = {"kind": "pretraining", "targets": plan["tokens"], "sha256": local.file_hash(path)}
     report["parameters"] = sum(p.numel() for p in model.parameters())

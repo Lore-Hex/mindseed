@@ -1,0 +1,118 @@
+{
+  "build": "8e374512962233fad736fa91d51c6f94d8c1074695b19a71785ffd145ba52835",
+  "sha256": "86066a8d7d6df4696f7348312f05debcf012c3ff272103bb4144829d0b9030ec",
+  "recipe": "format-corrections",
+  "diagnostic": {
+    "total": 1019,
+    "correct": 0,
+    "by_command": {},
+    "expected": {
+      "greedy": 117,
+      "search": 60,
+      "cancel": 271,
+      "accept": 226,
+      "sample": 97,
+      "fit": 144,
+      "refine": 104
+    }
+  },
+  "seed": 2730011,
+  "readout": {
+    "relu_1": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "relu_2": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "tanh_1": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "tanh_2": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "silu_1": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    },
+    "silu_2": {
+      "exact": 0,
+      "wrong": 0,
+      "aborted": 128,
+      "calls": {
+        "": 256
+      }
+    }
+  },
+  "policy": [
+    {
+      "state": {
+        "kind": "readout",
+        "width": 64,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": ""
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 128,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": ""
+    },
+    {
+      "state": {
+        "kind": "readout",
+        "width": 256,
+        "observations": 32,
+        "remaining": 4,
+        "protected": false,
+        "memory": false,
+        "attempts": 0,
+        "result": "pending"
+      },
+      "tool": ""
+    }
+  ],
+  "unsupported": {
+    "calls": {
+      "": 192
+    },
+    "accepted": 0,
+    "n": 192
+  }
+}

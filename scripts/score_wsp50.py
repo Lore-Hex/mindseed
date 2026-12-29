@@ -161,9 +161,24 @@ def load(args):
     if args.build_id:
         cache = local.cache_dir()
         path, plan = local.checked_build(cache, local.resolve_id(cache, args.build_id))
-        if plan["recipe"] != "public-read400-v1:format":
-            raise ValueError("expected Format baseline")
-        model = sft.score_classroom.load_q8(path)
+        import bench_8gpu as gpu
+
+        recipe = plan["recipe"]
+        name = recipe.removeprefix("public-ablation-v1:")
+        if recipe == "public-read400-v1:format":
+            dims = local.PROFILES["ms-50m"]
+        elif (
+            recipe == "public-ablation-v1:" + name
+            and name in gpu.WIDE_RECIPES
+            and plan["root"] == gpu.public_root(name)
+            and plan["profile"] == "ms-100m"
+            and plan["quant"] == "Q8_0"
+            and plan["tokens"] in (gpu.BUDGET, 2 * gpu.BUDGET)
+        ):
+            dims = gpu.trial_shape(name)
+        else:
+            raise ValueError("expected Format or a pinned MS-100M public trial")
+        model = sft.score_classroom.load_q8(path, dims=dims)
     else:
         receipt = json.loads((args.run / "receipt.json").read_text())
         path = args.run / "model.pt"
