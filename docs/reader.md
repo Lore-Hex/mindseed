@@ -500,3 +500,169 @@ p = 0.271 and 0.499 respectively). No model got both manual editions right
 on any pair or completed "The capital of France is" with Paris. Do not
 promote these variants. The next target is answer extraction and evidence
 selection, not a larger blanket reward for refusing.
+
+## Span: finding the answer
+
+Span keeps 49,297,408 parameters, the same tokenizer, Books base, seed 42,
+and exactly 1B targets. It adds a stage with 85,199 follow-up questions from
+SQuAD 2.0 **train**. Each follow-up asks about the same paragraph as the
+preceding question but has a different answer. Only the new answer gets
+extra weight. The three final full-passage passes sample half the negatives.
+Gradient multipliers: first positive answer token 96, remaining answer
+tokens including EOS 32, explicit refusals 16, everything else 1. The
+class marker is removed from both IDs and labels before model execution.
+The architecture and inference prompt format are unchanged.
+
+```sh
+"$PY" -I -B scripts/prepare_extract.py "$BASE" .local/train-v2.0.json qa-span --span
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-span --textbooks "$BOOKS" --extract qa-span --span
+# Same overlay and budget, QA starts at 50% of updates instead of 70%:
+"$PY" -I -B scripts/prepare_ranks.py "$BASE" cache-span-early --textbooks "$BOOKS" --extract qa-span --span --early
+"$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json "$ID" --span-check
+"$PY" -I -B scripts/reader_exam.py "$BASE" .local/dev-v2.0.json "$ID" --paired-check
+```
+
+Both checks run locally after verified return. With seed 1997 the Span check
+it skips the first 224 eligible answerable prompts from the earlier reading
+samples, excludes repeats, and takes the next 128 answerable prompts. A
+blank or refusal gets zero. No answers from this check are used in training.
+Compare answerable exact match and token F1 first, then check whether gains
+transfer to the mixed samples, manuals and ARC. All reading samples are
+drawn from SQuAD dev, not necessarily from distinct articles.
+
+The paired check then excludes all passages from those 352 answerable
+prompts. It takes 64 more passages, each with two questions that have no
+accepted answer in common after SQuAD normalization. Decode one question
+at a time with no answer choices and no access to the other question or
+prediction. Report both individual exact answers and pairs with **both**
+answers exact. A strategy of repeating one answer per passage scores zero
+complete pairs. This is a diagnostic, not an official SQuAD score.
+
+### Cold boot, public experiment only
+
+This is a disposable benchmark, **not a private data path**. On a CPU VM
+with a compatible CUDA boot image, stage the committed code in
+`/opt/mindseed`, the locked `train` and `slot` extras in `.venv`, the verified
+`cache-span-early` and the two SM103 cubins in `kernels`. Recheck every rank hash
+after transfer. There are no model weights on the disk. Put only the 32 raw
+bytes of a fresh NaCl recipient public key in `recipient.pub`; the private
+key stays in the client's memory.
+
+Use an unprivileged `mindseed` service user with read access. Check the GPU
+groups and runtime imports. Verify and enable
+[`mindseed-public.service`](../scripts/mindseed-public.service) for the next
+boot, without starting it on the CPU. Stage a separate one-use GPU SSH host
+identity, pin its public half locally and validate the next boot's SSH config.
+Cloud-init can replace the default keys between instances; do not turn off
+host verification. Release CPU compute, keep the disk for one GPU order and
+verify that it is detached. Arm a separate deletion guard before ordering.
+
+The supplied unit runs Span Early. For the original Span recipe, remove
+`--early` from ExecStart and supply `cache-span` instead. In the early
+version the trainer processes can import PyTorch while the parent waits
+for CUDA. A fresh readiness marker in the owner-only return directory gates
+access to the devices; a timeout or failed check aborts the process group.
+Compile the runtime bytecode during staging. Keep generated CUDA caches
+on tmpfs only. Do not add a GPU-worker network dependency.
+
+The unit starts without waiting for the operator to log in. The
+[worker](../scripts/public_boot.py) requires loopback-only networking,
+tmpfs with swap disabled and eight distinct B300s with CUDA ready. It seals
+the receipt and GGUF to the recipient in RAM, then publishes the ciphertext
+atomically at `/dev/shm/ms-public-sealed`. After checking the host key,
+retrieve and decrypt locally. Check the Span root, kernel hashes, token
+budget, size, digest and local cache readback before offline completion.
+Delete test compute, disk and temporary keys on success or failure. A
+guest runtime limit alone does not release a cloud rental.
+
+### Preloaded runs, 2026-12-29
+
+Two independent cold orders on Verda FIN-03 Spot (8 x B300 each). Each
+started from a detached disk, not a running GPU. Both produced a verified
+52,615,968-byte Q8 GGUF after 7,630 optimizer steps from scratch. These are
+ordinary VMs with public inputs, not attested training. The prior stock
+boot took 562.58 s from GPU order to a local completion.
+
+| Measurement (seconds) | Span | Span Early |
+|---|---:|---:|
+| CPU order to detached staged disk | 253.02 | 219.08 |
+| GPU order to provider running | 48.63 | 41.68 |
+| GPU order to pinned SSH ready | 161.19 | 152.61 |
+| Training loop only | 119.73 | 120.13 |
+| Trainer process including setup and export | 161.73 | 169.31 |
+| GPU order to encrypted download | 342.23 | 325.50 |
+| GPU order to verified Mac cache | 343.13 | 326.85 |
+| **GPU order to first offline completion** | **343.31** | **327.09** |
+| CPU order through first offline completion | 599.59 | 548.78 |
+
+These intervals overlap; do not add the rows. The last two timings end
+after a local CPU-only llama.cpp call (greedy, at most 12 tokens). Neither
+model completed "The capital of France is" with Paris. This is a timing
+check, not a correct-answer guarantee.
+
+The service entered at guest uptime 29.93 / 79.85 s and CUDA passed at
+42.10 / 93.16 s. Q8 export finished at guest uptime 203.83 / 249.17 s.
+The second guest reported 78.32 s of kernel startup before userspace.
+Starting the unit earlier, overlapping imports and splitting the sealed
+download across eight streams did not reliably eliminate cold-start time.
+These two different boots and recipes do not isolate individual effects.
+The faster order still missed five minutes by **27.09 s**. At unchanged
+training speed, all allocation, setup, export, transfer and local work
+combined must fall from 206.96 s to below 179.87 s. The throwaway disk
+also has a run-specific public key; preparing a new one per request is
+not a reusable preloaded service.
+
+The last run's timing accounts for the wait without assuming synchronized clocks:
+
+| Non-overlapping segment | Seconds |
+|---|---:|
+| Training | 120.13 |
+| Rest of trainer process (setup, checks, evaluation and export) | 49.18 |
+| Outside that process, through download | 156.19 |
+| Download complete to verified local completion | 1.59 |
+
+The guest was up for 145.38 s when sampled about 200 s after the order.
+Do not infer guest start time from the provider's running flag. Even
+starting the clock at the guest kernel's first tick ignores provisioning.
+Improving only the local model load cannot make
+up the shortfall. If everything else were unchanged, cutting the loop alone
+to 93.04 s would require over 10.74M training targets/s instead of 8.32M.
+Measure provisioning and kernel initialization on repeat boots before
+treating a single faster run as a reliable service deadline.
+
+At the quoted $48/hour, straight time from GPU request to delete request
+prorates to $4.60 / $4.39; this is **not** the bill. The last completion was
+at 03:29:56 UTC. Verda recorded delete at 03:29:59, delete complete at
+03:31:57 and boot disk removal at 03:32:02. Test compute, temporary keys
+and benchmark disks were removed. A separate older confidential boot
+volume was left detached. The initial attempt with a mismatched SSH host
+key was stopped rather than accepting the changed identity.
+[Verda billing](https://docs.verda.com/account/billing/pricing-and-billing/)
+uses prepaid increments and can credit unused time later.
+
+### Does it answer better?
+
+These are the returned Q8 models, not unquantized checkpoints. The first
+four rows evaluate answerable questions only. A refusal never helps on
+these rows. Both Span models trained on the same data and architecture,
+with different scheduling of the reading examples.
+
+| Held-out measure | Extract | Grounded-16 | Span | Span Early |
+|---|---:|---:|---:|---:|
+| New answer-only exact /128 | 44 | 34 | **45** | 41 |
+| New answer-only F1 (%) | 43.91 | 34.22 | **45.18** | 40.53 |
+| Paired passages: exact answers /128 | 39 | 38 | 45 | **47** |
+| Paired passages: both correct /64 | 7 | 5 | 7 | **10** |
+| Blank or refusal on new answer-only /128 | 27 | 45 | 18 | 30 |
+| Manuals /24 | 6 | 6 | 4 | 4 |
+| ARC-Easy sample /100 | 36 | 31 | 35 | 27 |
+| ARC-Easy full /2,365 | **845** | 821 | 826 | 820 |
+| Perplexity: web / Cosmopedia / Python | 21.97 / 9.59 / 4.29 | 22.53 / 9.75 / 4.32 | 22.72 / 10.02 / 4.37 | 23.34 / 10.18 / 4.45 |
+
+Span Early got three more pairs right than Extract but three fewer exact
+answers on the separate 128. Span gained one exact answer there and no
+complete pairs. Neither result shows a general reasoning improvement. In
+the full ARC comparison with Extract, Span won 215 and lost 234 questions
+(paired two-sided p = 0.396); Span Early won 195 and lost 220 (p = 0.239).
+Span Early's four correct manual questions were all missing-information
+cases. Keep these recipes experimental.
