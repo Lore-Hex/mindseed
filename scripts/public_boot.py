@@ -60,7 +60,8 @@ def main():
     mode.add_argument("--pair", action="store_true", help="fresh Format then Reason training processes")
     mode.add_argument("--format-200", action="store_true", help="one cold public Format 200 trial")
     mode.add_argument("--format-trial", choices=("format-floor", "format-science", "format-group",
-                                                "format-scale", "format-10", "format-14"))
+                                                "format-scale", "format-10", "format-14",
+                                                "format-induction"))
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)

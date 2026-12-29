@@ -151,6 +151,37 @@ def test_format_decoder_shapes_and_scale_folding():
         assert block.attn_q_norm.weight[0].item() == 1
 
 
+def test_induction_initialization_matches_the_previous_key_without_freezing():
+    torch = pytest.importorskip("torch")
+    from mindseed import train
+
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = train.Decoder(gpu.trial_shape("format-induction"), 8192)
+        output = model.output.weight.detach().clone()
+        gpu.seed_induction(model)
+        assert torch.equal(output, model.output.weight)
+        assert all(p.requires_grad for p in model.parameters())
+        # Last token repeats the second key, whose successor is at index 4.
+        ids = torch.tensor([[1, 100, 200, 300, 400, 500, 600, 300]])
+        x = model.token_embd(ids)
+        for layer, expected in zip(model.blk[:2], (6, 4), strict=True):
+            norm = layer.attn_norm(x)
+            def rotate(matrix, gain, inputs=norm):
+                head = matrix(inputs)[..., :64]
+                return train.rotate(gain(head), model.cos[:8], model.sin[:8])
+            q = rotate(layer.attn_q, layer.attn_q_norm)
+            k = rotate(layer.attn_k, layer.attn_k_norm)
+            assert (q[:, -1:] @ k.transpose(1, 2)).argmax().item() == expected
+            x = layer(x, model.cos[:8], model.sin[:8])
+        loss = model(ids).float().square().mean()
+        loss.backward()
+        assert torch.isfinite(loss)
+        for layer in model.blk[:2]:
+            grad = layer.attn_q.weight.grad[:64]
+            assert torch.isfinite(grad).all() and grad.abs().max() > 0
+
+
 def test_question_grouping_preserves_slots():
     import prepare_format_trials as trials
 

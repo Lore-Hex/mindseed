@@ -39,7 +39,7 @@ GROUNDED_PIN = "b78b095256f6cc3e9d65c3067774044df7eee14c98b20e21141746e103574d2c
 REFUSAL_WEIGHTS = {"grounded": 32, "grounded-16": 16, "span": 16, "span-early": 16}
 SPAN_START_WEIGHT = 96
 DEPTH_TRIALS = {"format-10": (10, 1984), "format-14": (14, 1216)}
-FORMAT_CONTROLS = {"format-floor", "format-scale", *DEPTH_TRIALS}
+FORMAT_CONTROLS = {"format-floor", "format-scale", "format-induction", *DEPTH_TRIALS}
 FORMAT_TRIALS = {"format-science", "format-group", *FORMAT_CONTROLS}
 BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *FORMAT_TRIALS}
 EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *FORMAT_TRIALS}
@@ -78,6 +78,36 @@ def trial_rate(i, name):
     warm = min(1.0, (i + 1) / (STEPS // 20))
     mean, amplitude = (0.65, 0.35) if name == "format-floor" else (0.55, 0.45)
     return 0.0006 * warm * (mean + amplitude * math.cos(math.pi * i / STEPS))
+
+
+def seed_induction(model):
+    """Seed one previous-token head and one match head. No frozen parameters."""
+    import torch
+
+    if model.token_embd.weight.shape != (8192, 512):
+        raise ValueError("expected MS-50M")
+    first, second = model.blk[:2]
+    with torch.no_grad():
+        # Constant anchor and a -1 shift in split-half RoPE. The RMS gains
+        # are shared by all heads, so use a modest gain only on these planes.
+        model.token_embd.weight[:, 0] = 0.02
+        q, k = (p.weight[:64].zero_() for p in (first.attn_q, first.attn_k))
+        q[:8, 0], q[32:40, 0] = model.cos[1, :8], -model.sin[1, :8]
+        k[:8, 0] = 1
+        for norm in (first.attn_q_norm, first.attn_k_norm):
+            norm.weight[:8] = norm.weight[32:40] = 1.5
+
+        # Protect 16 current and 16 previous features from the other updates
+        # at initialization only. Keep the ordinary random vocabulary readout.
+        eye = torch.eye(16, device=q.device)
+        first.attn_v.weight[:16].zero_()[:, 1:17] = eye
+        first.attn_output.weight[1:33].zero_()
+        first.attn_output.weight[17:33, :16] = 0.1 * eye
+        first.ffn_down.weight[1:33].zero_()
+        for projection, start in ((second.attn_q, 1), (second.attn_k, 17)):
+            head = projection.weight[:64].zero_()
+            head[24:32, start:start+16] = eye[:8]
+            head[56:64, start:start+16] = eye[8:]
 
 
 def scale_blocks(model):
@@ -468,6 +498,8 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
     torch.manual_seed(42)
     dims = trial_shape(args.public_mix) if args.public_mix else local.PROFILES[args.profile]
     model = train.Decoder(dims, VOCAB).cuda()
+    if args.public_mix == "format-induction":
+        seed_induction(model)
     scales = scale_blocks(model) if args.public_mix == "format-scale" else None
     params = list(model.parameters())
     flat = torch.empty(sum(p.numel() for p in params), device="cuda")
@@ -678,6 +710,8 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None):
         if scales:
             fold_scales(model, scales)
         if args.public_mix in FORMAT_TRIALS:
+            if args.public_mix == "format-induction":
+                details["induction_prior"] = "shift-match-v1"
             details.update(blocks=dims[1], ffn_width=dims[3], scaled_norms=bool(scales),
                            last_lr=trial_rate(args.steps - 1, args.public_mix))
         after = train.evaluate(model, bank)
