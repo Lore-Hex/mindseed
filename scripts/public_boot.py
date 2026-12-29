@@ -62,7 +62,7 @@ def main():
     mode.add_argument("--format-trial", choices=("format-floor", "format-science", "format-group",
                                                 "format-scale", "format-10", "format-14",
                                                 "format-induction", "format-contrast", "format-wsp",
-                                                "format-editor"))
+                                                "format-editor", "format-tools"))
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)

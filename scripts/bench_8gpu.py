@@ -41,7 +41,7 @@ SPAN_START_WEIGHT = 96
 DEPTH_TRIALS = {"format-10": (10, 1984), "format-14": (14, 1216)}
 FORMAT_CONTROLS = {"format-floor", "format-scale", "format-induction", *DEPTH_TRIALS}
 FORMAT_TRIALS = {"format-science", "format-group", "format-contrast", "format-wsp",
-                 "format-editor", *FORMAT_CONTROLS}
+                 "format-editor", "format-tools", *FORMAT_CONTROLS}
 BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *FORMAT_TRIALS}
 EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *FORMAT_TRIALS}
 
@@ -64,6 +64,7 @@ PUBLIC_RANKS = {
     "format-contrast": "4f18dcb341d1f8d0e3bda1888008f76bae96e4422f798d2a29e29d4e4f04bd5f",
     "format-wsp": "1d82cea96d4c1616cf30279fc783e3ca242f1ca3002c55e1eb30e5bed61d9619",
     "format-editor": "503771dc9a71e6123a9ab5f794e246ec2ebfc8e885f041ab435a1da7f1d1a8c2",
+    "format-tools": "6aec41ef183c522d1ec77bc2eac5a3d15e49edadea2151c6d336b83d45b4b6d2",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 

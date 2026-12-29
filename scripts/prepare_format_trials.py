@@ -167,7 +167,7 @@ def schedule(books, qa):
 def write(args, slots, data):
     total = marked = 0
     checks = []
-    parent = "format-wsp" if args.variant == "editor" else "format"
+    parent = "format-wsp" if args.variant in ("editor", "tools") else "format"
     for file in ("mix.json", "heldout.u16", "tokenizer.model"):
         pack.atomic(args.output / file, pack.limited(args.original / file, 1024**2))
     for rank in range(gpu.GPUS):
@@ -180,7 +180,7 @@ def write(args, slots, data):
         old = ids[idx][:, 1:]
         replacement = data[mine]
         keep = replacement == 65535
-        if args.variant in ("science", "contrast", "wsp", "editor") and (old >= extract.FLAG).any():
+        if args.variant in ("science", "contrast", "wsp", "editor", "tools") and (old >= extract.FLAG).any():
             raise ValueError("would replace reading targets")
         replacement[keep] = old[keep]
         ids[idx[0], idx[1], 1:] = replacement

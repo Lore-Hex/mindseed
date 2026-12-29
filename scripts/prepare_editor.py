@@ -129,6 +129,27 @@ def restart_rows(rng, tok):
         yield np.concatenate(turn)
 
 
+def fit_calls(stream, budget):
+    """The command lengths are too similar to close every gap with a single swap."""
+    stream = iter(stream)
+    selected = []
+    while budget > WIDTH:
+        record = next(stream)
+        if not 0 < len(record) <= WIDTH:
+            raise ValueError("invalid command length")
+        selected.append(record)
+        budget -= len(record)
+    paths = {0: []}
+    for record in itertools.islice(stream, 2048):
+        for size, tail in list(paths.items()):
+            end = size + len(record)
+            if end == budget:
+                return selected + tail + [record]
+            if end < budget and end not in paths:
+                paths[end] = tail + [record]
+    raise ValueError("cannot pack exact command budget")
+
+
 def build(args):
     torch.set_num_threads(1)
     tok = sft.tokenizer(args.original / "tokenizer.model")
@@ -138,11 +159,15 @@ def build(args):
     curriculum = [
         ("unique_repairs", base.demonstrations(tok, repairs(rng, holdout, excluded_nets(args.test))), 16_000_000),
         ("short_edits", restart_rows(random.Random(SEED), tok), 16_000_000),
-        ("readout", base.demonstrations(tok, patch_rows(rng)), 18_000_000),
     ]
+    if args.tools:
+        from edit_policy import demonstrations
+        curriculum.append(("tools", base.demonstrations(tok, demonstrations(58391)), 18_000_000))
+    else:
+        curriculum.append(("readout", base.demonstrations(tok, patch_rows(rng)), 18_000_000))
     selected, report = [], {}
     for name, stream, budget in curriculum:
-        docs = base.fit(stream, budget)
+        docs = fit_calls(stream, budget) if name == "tools" else base.fit(stream, budget)
         tokens = np.concatenate(docs)
         if len(tokens) != budget or tokens.max() >= 8192:
             raise ValueError(name)
@@ -160,7 +185,7 @@ def build(args):
         raise ValueError("wrong overlay length")
     _, slots = base.placements(plan, sorted(targets), (qa != 65535).sum(axis=1),
                                97744 + FIRST_WINDOWS, len(groups), extend=True)
-    args.variant = "editor"
+    args.variant = "tools" if args.tools else "editor"
     args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
     trials.write(args, np.sort(slots), data)
     pack.atomic(args.output / "editor.json", pack.canonical(report))
@@ -169,6 +194,7 @@ def build(args):
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tools", action="store_true", help="replace 18M direct guesses with tool calls")
     for key in ("original", "books", "qa", "output", "test", "dev", "arc"):
         parser.add_argument(key, type=Path)
     build(parser.parse_args())

@@ -79,7 +79,7 @@ def main():
         path, plan = local.checked_build(cache, local.resolve_id(cache, args.build_id))
         if (plan["profile"] != "ms-50m" or plan["quant"] != "Q8_0" or
                 plan["recipe"] not in {"public-read400-v1:format", "public-ablation-v1:format-wsp",
-                                       "public-ablation-v1:format-editor"}):
+                                       "public-ablation-v1:format-editor", "public-ablation-v1:format-tools"}):
             raise ValueError("expected Format or WSP Q8 build")
         result = measure(path, tok, args)
     result["elapsed"] = time.monotonic() - start
