@@ -192,3 +192,78 @@ python scripts/prepare_contrast.py "$FORMAT_RANKS" "$BOOKS" "$QA" "$OUT/format-c
 Run each through the public trial launcher with its pinned rank directory.
 The [attention probe](../scripts/weight_program.py) also works on either
 returned cache ID via `--build-id "$BUILD_ID" --reference-only`.
+
+### What transferred?
+
+These are [full-answer evidence swaps](../scripts/weight_program.py).
+Each cell is individual correct answers / pairs with **both** versions
+correct, not a fraction. Ownership and location have 128 answers in 64
+pairs each. Transfer has 256 answers in 128 pairs: a play, a timeline,
+connecting passengers to landing cities, and linking interviews to occupations.
+These four new templates were written after the curricula were fixed.
+All are diagnostics; these are not standard benchmark scores.
+
+| Q8 | Ownership | Location | Transfer | ARC-Easy validation (567) |
+|---|---:|---:|---:|---:|
+| Format | 70 / 15 | 0 / 0 | 7 / 0 | 207 |
+| Induction | 75 / 22 | 39 / 2 | 3 / 0 | 213 |
+| Contrast | 76 / 19 | 43 / 3 | 9 / 2 | 196 |
+
+The improvement from 0 to 43 individual location answers looks much
+less encouraging when only three stories survive both assignments.
+The separate validation split, scored with the same llama.cpp binary,
+gained 61 answers and lost 55 for induction (p=0.643); contrast gained
+47 and lost 58 (p=0.329). Both are compared to Format.
+
+### Time to first answer
+
+Seconds on Verda FIN-03 8 x B300 Spot. The USB-user proxy here is a
+verified encrypted return, local Q8 cache readback and a CPU completion
+on the Mac. Both missed the Paris question. No private data was used.
+
+| Trial | CPU prep | Rank 0 setup | Training | GPU order to local | CPU order to local |
+|---|---:|---:|---:|---:|---:|
+| Induction | 220.78 | 44.01 | 121.84 | 337.12 | 557.91 |
+| Contrast | 534.44 | 44.12 | 121.94 | 322.27 | 856.71 |
+
+Neither beat 300 s. Both met 450 s **from GPU order**, neither from
+an empty CPU staging environment. CPU prep includes transfer and boot
+disk staging but excludes local dataset creation. The 14.86 s difference
+between runs was not a training speedup. Do not infer anything about
+attested boot performance from these ordinary Spot runs.
+
+### End results
+
+Same local Q8 scoring protocol and saved question order as the six earlier
+runs. The test set is the four-option subset of ARC-Easy. Perplexities are
+from the models before Q8 export.
+
+| Run | Both /400 | Answers /800 | ARC /2,365 | Web / book / Python perplexity |
+|---|---:|---:|---:|---|
+| Format | 65 | 320 | 864 | 22.10 / 9.52 / 4.24 |
+| Induction | 63 | 322 | 892 | 21.84 / 9.41 / 4.20 |
+| Contrast | 54 | 300 | 821 | 23.03 / 9.85 / 4.27 |
+
+Paired comparisons against Format (wins / losses, unadjusted two-sided
+exact McNemar p):
+
+| Trial | Both | p | ARC | p |
+|---|---:|---:|---:|---:|
+| Induction | 34 / 36 | 0.905 | 210 / 182 | 0.173 |
+| Contrast | 26 / 37 | 0.207 | 182 / 225 | 0.037 |
+
+**Keep Format.** Neither reached the 77-passage screen. The induction
+prior is worth replicating, particularly for science, but the extra 28
+ARC answers are inconclusive. Contrast regressed on both principal
+measures. Do not infer a causal effect of pairing alone: a matched
+single-world control was not run. Do not generalize to the proposed
+full 80M/740M/180M rewrite, which was not tested.
+
+Verda accepted GPU deletion at 338.59 s and 323.70 s, and recorded final
+deletion at 457.60 s and 448.27 s respectively. Both temporary CPU and
+GPU machines, disks and operator keys were verified gone; the original
+detached disk was preserved. At $48/hour the order-to-delete-request
+estimate is $4.51 + $4.32 = $8.83 for GPUs, excluding staging and storage.
+The project balance rose by $11.13945 across the two runs, consistent
+with a $20 replenishment and $8.86 net spend, but the replenishment
+amount was not independently verified. These are not itemized charges.
