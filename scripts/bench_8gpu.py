@@ -28,8 +28,10 @@ QK_SM103 = "f61fd31b685dd5b0c5ba975808811db6959edff6e19838be029c7f0918064e31"
 MEASURED_KERNELS = {"loss-sm103.cubin": KERNELS[(10, 3)], "qk-sm103.cubin": QK_SM103}
 CORRECTIONS = "format-corrections"
 WSP100 = "format-wsp100"
+RESTARTS = "format-restarts"
+WEIGHTED_WSP = {WSP100, RESTARTS}
 WSP100_TRAIN_LIMIT_S = 360
-WIDE_RECIPES = {CORRECTIONS, WSP100}
+WIDE_RECIPES = {CORRECTIONS, *WEIGHTED_WSP}
 WIDE_KERNELS = {
     "loss-sm103.cubin": KERNELS[(10, 3)],
     "qk12-sm103.cubin": "018dc414316199208afa00c51ca35df9cb78a867f904b64bce10dd328fb8c7cb",
@@ -51,7 +53,7 @@ FORMAT_CONTROLS = {"format-floor", "format-scale", "format-induction", *DEPTH_TR
 FORMAT_TRIALS = {"format-science", "format-group", "format-contrast", "format-wsp",
                  "format-editor", "format-tools", *FORMAT_CONTROLS}
 BOOT_RECIPES = {"span-early", "format", "reason", "format-200", *WIDE_RECIPES, *FORMAT_TRIALS}
-EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", WSP100, *FORMAT_TRIALS}
+EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *WEIGHTED_WSP, *FORMAT_TRIALS}
 
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
@@ -75,6 +77,7 @@ PUBLIC_RANKS = {
     "format-tools": "6aec41ef183c522d1ec77bc2eac5a3d15e49edadea2151c6d336b83d45b4b6d2",
     CORRECTIONS: "86ba09143e60bb1b4a31eed8232f4645172e1f6047835628c3292723a254b3df",
     WSP100: "20d4eef1cbf498210e1967bbb20a5cc7eae992c7e6ba9bdb3907d6f648e9bd93",
+    RESTARTS: "2fffc092e9303e77920f42f837de988cdc25c56577a5d8ec08dacccee40ca475",
     "reason": "396fb7a014b693f77af2e7736b9af498dd0c84c8453d40d030ad16e566b3b32f",
 }
 
@@ -515,7 +518,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
         raise ValueError("incorrect distributed sample counts")
     if startup is not None:
         startup["first_collective"] = time.monotonic() - started
-    flat_clip = args.public_mix in REFUSAL_WEIGHTS or args.public_mix == WSP100
+    flat_clip = args.public_mix in REFUSAL_WEIGHTS or args.public_mix in WEIGHTED_WSP
     batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32),
                             span=args.public_mix in ("span", "span-early"))
     del ids, valid
@@ -647,7 +650,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
         dist.barrier()
     torch.cuda.synchronize()
     # Limit actual training, including the midpoint export, not cold boot or download.
-    timed_wsp = args.public_mix == WSP100 and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
+    timed_wsp = args.public_mix in WEIGHTED_WSP and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
     if timed_wsp:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(WSP100_TRAIN_LIMIT_S)

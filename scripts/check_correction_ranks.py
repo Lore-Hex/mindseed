@@ -18,7 +18,15 @@ def check(folder, recipe=gpu.CORRECTIONS):
     batches = np.zeros((2, gpu.STEPS), np.int64)
     repeats = 0
     root = gpu.public_root(recipe)
-    marked = recipe == gpu.WSP100
+    marked = recipe in gpu.WEIGHTED_WSP
+    stops = [0, 0]
+    if recipe == gpu.RESTARTS:
+        import train_wsp50 as sft
+
+        tok = sft.tokenizer(folder / "tokenizer.model")
+        prompt = tok.encode(sft.observation([0] * 8), add_bos=True)
+        action = tok.encode("0 0 stop", add_eos=True)
+        terminal = np.asarray(prompt + [x + gpu.VOCAB for x in action], "<u2").tobytes()
     weighted = 0
     for rank in range(gpu.GPUS):
         ids, n = gpu.stage_cached(folder, {"root": root}, rank, 2 * gpu.STEPS)
@@ -32,6 +40,9 @@ def check(folder, recipe=gpu.CORRECTIONS):
         batches += n.sum(axis=1).reshape(2, -1)
         if marked:
             weighted += int(np.count_nonzero(ids[:, :, 1:] >= gpu.VOCAB))
+            if recipe == gpu.RESTARTS:
+                for half, data in enumerate(np.split(ids, 2)):
+                    stops[half] += data[:, :, 1:].tobytes().count(terminal)
             ids %= gpu.VOCAB
         for row, count in zip(ids.reshape(-1, gpu.LENGTH + 1), n.ravel(), strict=True):
             if not count:
@@ -52,7 +63,12 @@ def check(folder, recipe=gpu.CORRECTIONS):
         )
         if not weighted or weighted != expected_weighted:
             raise ValueError("incorrect answer marker count")
+    if recipe == gpu.RESTARTS:
+        probes = json.loads((folder / "editing.json").read_bytes())["probes"]
+        if sum(stops) != probes["stops"] or min(stops) < (probes["writes"] + sum(stops)) // 20:
+            raise ValueError("missing terminal supervision")
     return {
+        **({"marked_stops_per_half": stops} if recipe == gpu.RESTARTS else {}),
         **({"weighted": weighted} if marked else {}),
         "root": root,
         "half_targets": batches.sum(axis=1).tolist(),

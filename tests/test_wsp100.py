@@ -10,8 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import bench_8gpu as gpu
 
 
-def test_separate_pinned_public_recipe():
-    recipe = gpu.WSP100
+@pytest.mark.parametrize("recipe", [gpu.WSP100, gpu.RESTARTS])
+def test_separate_pinned_public_recipe(recipe):
+    assert gpu.public_root(gpu.RESTARTS) != gpu.public_root(gpu.WSP100)
     assert gpu.public_root(recipe) != gpu.public_root(gpu.CORRECTIONS)
     assert recipe in gpu.EXTRACT_RECIPES and gpu.CORRECTIONS not in gpu.EXTRACT_RECIPES
     args = ["cache-" + recipe, "kernels", "--public-mix", recipe, "--profile", "ms-100m"]
@@ -19,6 +20,43 @@ def test_separate_pinned_public_recipe():
     for extra in (["--single"], ["--private-return"], ["--vector-loss"]):
         with pytest.raises(SystemExit):
             gpu.parse_args(args + extra)
+
+
+def test_repeated_stops_stay_with_their_trajectories():
+    pytest.importorskip("torch")
+    np = pytest.importorskip("numpy")
+    import prepare_wsp100 as mix
+
+    stop = np.array([1, 2, mix.FLAG + 3], dtype="<u2")
+    long = np.full(mix.WIDTH - 3, 5, "<u2")
+    rows = list(mix.restart_windows([long, stop, stop, long, stop]))
+    assert len(rows) == 3
+    assert np.array_equal(rows[0][-3:], stop)
+    assert np.array_equal(rows[1][:3], stop)
+    assert np.array_equal(rows[2][:3], stop)
+    assert (rows[2][3:] == 65535).all()
+    with pytest.raises(ValueError):
+        list(mix.restart_windows([np.zeros(mix.WIDTH + 1)]))
+
+
+def test_restart_receipt_deadline(monkeypatch):
+    import hashlib
+    import json
+
+    import correction_return as result
+
+    monkeypatch.setattr(result, "PARAMETERS", 1)
+    info = json.loads((Path(__file__).resolve().parents[1] / "data/wsp100/mixed/run.json").read_bytes())
+    info.update(
+        q8_bytes=5, parameters=1, recipe=gpu.RESTARTS, root=gpu.public_root(gpu.RESTARTS),
+        sha256=hashlib.sha256(b"GGUF1").hexdigest(),
+        midpoint_sha256=hashlib.sha256(b"GGUF2").hexdigest(),
+    )
+    payload = b"\nGGUF1GGUF2"
+    assert result.unpack(json.dumps(info).encode() + payload, gpu.RESTARTS)[1] == (b"GGUF2", b"GGUF1")
+    info["train_seconds"] = 360
+    with pytest.raises(ValueError, match="wrong public"):
+        result.unpack(json.dumps(info).encode() + payload, gpu.RESTARTS)
 
 
 def test_markers_do_not_leak_into_input_or_masked_tail():

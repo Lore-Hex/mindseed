@@ -24,7 +24,7 @@ import prepare_reasoning as sources
 import prepare_wsp_mix
 import score_wsp50
 import train_wsp50 as sft
-from export_edit_data import export
+from export_edit_data import export, turns
 
 from mindseed import local, pack
 
@@ -281,7 +281,76 @@ def direct(args, tok, holdout):
     pack.atomic(args.output / "direct.json", pack.canonical({"direct": report}))
 
 
-def assemble(args):
+def restart_windows(rows):
+    # Keep randomized trajectories together. Sorting by length would group
+    # many identical STOP-only examples into duplicate windows.
+    buf = np.full(WIDTH, 65535, dtype="<u2")
+    used = 0
+    for row in rows:
+        if not 0 < len(row) <= WIDTH:
+            raise ValueError("invalid trajectory length")
+        if used + len(row) > WIDTH:
+            yield buf
+            buf = np.full(WIDTH, 65535, dtype="<u2")
+            used = 0
+        buf[used : used + len(row)] = row
+        used += len(row)
+    if used:
+        yield buf
+
+
+def restarts(args):
+    """Replace only the interactive source of an already verified mixed run."""
+    import torch
+
+    torch.set_num_threads(1)
+    original = args.original
+    out = args.output
+    manifests = Path(__file__).resolve().parents[1] / "data/wsp100"
+    for key in ("reading", "direct", "editing"):
+        name = key + ".json"
+        if json.loads((original / name).read_bytes()) != json.loads((manifests / name).read_bytes()):
+            raise ValueError("wrong source: " + key)
+    tok = sft.tokenizer(original / "tokenizer.model")
+    stream = prepare_editor.restart_rows(random.Random(SEED), tok, answer_flag=FLAG)
+    selected = prepare_editor.fit_calls(stream, 32_000_000)
+    counts = Counter()
+
+    def audited():
+        for doc in turns(tok, (row % FLAG for row in selected)):
+            for item in doc["turns"]:
+                stop = item["answer"] == "0 0 stop"
+                if stop != (item["prompt"] == sft.observation([0] * 8)):
+                    raise ValueError("invalid terminal state")
+                counts["stops" if stop else "writes"] += 1
+            yield doc
+
+    archive = export(out, "restarts", audited())
+    if not 0.1 <= counts["stops"] / counts.total() <= 0.45:
+        raise ValueError("unbalanced terminal targets")
+    path = out / "probes.u16"
+    tokens = weighted = windows = 0
+    with path.open("xb") as f:
+        for row in restart_windows(selected):
+            valid = row[row != 65535]
+            tokens += len(valid)
+            weighted += int(np.count_nonzero(valid >= FLAG))
+            windows += 1
+            f.write(row)
+    if tokens != 32_000_000:
+        raise ValueError("incomplete restart stream")
+    edit = json.loads((original / "editing.json").read_bytes())
+    edit["probes"] = dict(counts, records=len(selected), tokens=tokens, weighted=weighted,
+                          windows=windows, sha256=local.file_hash(path))
+    pack.atomic(out / "editing.json", pack.canonical(edit))
+    pack.atomic(out / "restarts.json", pack.canonical(archive))
+    for name in ("reading.json", "direct.json"):
+        pack.atomic(out / name, (original / name).read_bytes())
+    print(edit["probes"], flush=True)
+    assemble(args, reuse=original)
+
+
+def assemble(args, *, reuse=None):
     import prepare_corrections as base
 
     folder = args.output
@@ -309,7 +378,8 @@ def assemble(args):
         counts = {}
         with dest.open("xb") as out:
             for kind in order:
-                path = folder / (kind + ".u16")
+                src = reuse if reuse is not None and kind != "probes" else folder
+                path = src / (kind + ".u16")
                 if local.file_hash(path) != sources[kind]["sha256"]:
                     raise ValueError("source mismatch: " + kind)
                 # Split complete packed windows, never individual records.
@@ -333,10 +403,15 @@ if __name__ == "__main__":
     mode.add_argument("--synthetic", action="store_true")
     mode.add_argument("--direct", nargs=2, type=Path, metavar=("TRAIN", "TEST"))
     mode.add_argument("--assemble", dest="text", type=Path)
+    mode.add_argument("--restarts", type=Path, metavar="TEXT",
+                      help="use an existing mixed output as original, replacing probe trajectories")
     for key in ("original", "squad", "sources", "dev", "arc", "output"):
         parser.add_argument(key, type=Path)
     args = parser.parse_args()
-    if args.text:
+    if args.restarts:
+        args.text = args.restarts
+        restarts(args)
+    elif args.text:
         assemble(args)
     else:
         tok = sft.tokenizer(args.original / "tokenizer.model")

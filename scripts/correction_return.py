@@ -39,9 +39,10 @@ def unpack(data, recipe=gpu.CORRECTIONS):
         and info["kernel_sha256"] == gpu.WIDE_KERNELS
         and info["recipe"] == name
         and (
-            name != gpu.WSP100
+            name not in gpu.WEIGHTED_WSP
             or (info.get("flat_clip") is True and info.get("answer_weight") == 32)
         )
+        and (name != gpu.RESTARTS or info["train_seconds"] < gpu.WSP100_TRAIN_LIMIT_S)
         and info["confidential"] is False
         and info["attested"] is False
         and (info["blocks"], info["ffn_width"]) == (12, 2112)

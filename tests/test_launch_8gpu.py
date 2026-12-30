@@ -20,6 +20,7 @@ def test_only_public_two_billion_boot_has_extended_deadline(launcher):
             "format-corrections", "--profile", "ms-100m"]
     assert launcher.worker_timeout(args) == 840
     assert launcher.worker_timeout([s.replace("format-corrections","format-wsp100") for s in args]) == 840
+    assert launcher.worker_timeout([s.replace("format-corrections","format-restarts") for s in args]) == 840
     assert launcher.worker_timeout(args + ["--private-return"]) == 410
     assert launcher.worker_timeout(args[:-2]) == 410
 

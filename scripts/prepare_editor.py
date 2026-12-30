@@ -109,12 +109,15 @@ def patch_rows(rng):
             yield patch_prompt(h[i], y[i]), f"add {j} {gains[k]}", None
 
 
-def restart_rows(rng, tok):
+def restart_rows(rng, tok, *, answer_flag=0):
     """Teach short contexts, not just the beginning or end of long histories."""
     train, _, _ = wsp.problems()
     obs, _, after = wsp.teacher(train)
     labels = list(sft.tools())
-    encoded = [np.array(p + a, dtype="<u2") for p, a in sft.encode(tok, labels)]
+    encoded = [
+        np.array(p + [x + answer_flag for x in a], dtype="<u2")
+        for p, a in sft.encode(tok, labels)
+    ]
     lookup = {tuple(x): i for i, x in enumerate(obs.tolist())}
     by_depth = [torch.where(train.count_nonzero(1) == i)[0].tolist() for i in range(5)]
     follow = [lookup[tuple(row)] for row in after.tolist()]
