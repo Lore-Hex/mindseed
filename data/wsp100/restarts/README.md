@@ -1,5 +1,56 @@
 # MS-100M: balanced short edits
 
+**Interactive editing recovered. General weight editing did not.** On the
+same stateless probe tests the model stopped correctly on every write and
+all but one repair, without any host override. That last repair reached
+the target but failed to stop. Neither model generalizes well on the
+larger WSP split. These are single-seed comparisons, not a size sweep.
+
+| Final Q8 checkpoint | 50M tools, 1B | 100M mixed, 2B | 100M restarts, 2B |
+|---|---:|---:|---:|
+| [Interactive writes](direct.json) /512 | 512 | 0 | 512 |
+| Interactive repairs /512 | 505 | 0 | 511 |
+| Direct WSP /600 | 79 | 101 | 101 |
+| Larger WSP /600 | 29 | 31 | 25 |
+| [Tool decisions](policy.json) /1,019 | 1,019 | 1,019 | 1,019 |
+| Solver-assisted repairs /768 | 768 | 768 | 768 |
+| [Qwen public practice, exact](qwen.json) /24 | 11 | 11 | 11 |
+| [SmolLM2 transfer, exact](smol.json) /24 | 4 | 4 | 4 |
+| [Exact reading answers](language.json) /800 | 301 | 381 | 377 |
+| Both answers correct /400 passages | 57 | 93 | 93 |
+| ARC-Easy /2,365 | 841 | 933 | 925 |
+
+Against mixed 100M, 30 passages improved and 30 regressed. ARC-Easy
+gained 157 questions and lost 165 (paired two-sided McNemar p=0.697).
+Hidden and output repairs on direct WSP rose from 9 to 18/200, but
+detection fell from 62 to 51/100. No construction tasks were solved.
+The assisted repairs still depended on a numerical solver and just 12
+distinct controller states. Qwen and SmolLM2 each kept the same 11/12
+unrelated answers. The public practice set is not an official leaderboard.
+
+The disposable record test improved from 440 to 543/1,024 exact on held-out
+synthetic wording. The handwritten test still had only 4/16 correct changes,
+with 4 unintended writes on 16 ambiguous requests. Do not use this model
+for autonomous edits to real records.
+
+## Runtime
+
+One public, non-attested FIN-03 Spot node, eight B300s. The [run record](run.json)
+shows 352.92 seconds training including the midpoint export, down just
+0.31 seconds. The GPU order to first local output took 583.80 seconds.
+CPU order to GPU order fell from 334.34 to 271.08 seconds with one SSH
+transport per partition instead of a shared connection. Network conditions
+were not controlled. Total to first output was **854.88 seconds** versus
+934.93, excluding corpus assembly and offline evaluation. That first
+output did not correctly name the capital of France.
+
+The balance decreased **$7.8294** between the first preflight and confirmed
+cleanup, not an itemized bill. At $48/h, training alone represents $4.71
+of the $7.81 GPU order-to-deletion-request cost. CPU staging adds $0.007
+at $0.096/h. Both instances, the temporary disk and the key were removed.
+
+## Setup
+
 This ablation keeps the [mixed checkpoint's](../README.md#mixed-run)
 99,307,776-parameter architecture, 2B targets, seed 42, optimizer,
 32x answer weight, tokenizer and kernels. It starts with random weights.

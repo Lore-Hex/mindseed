@@ -1,5 +1,10 @@
 # MS-100M: what happened to weight-space programming?
 
+**[Follow-up: balanced short edits](restarts/README.md)** recovered 512/512
+interactive writes and 511/512 repairs without a host stopping rule. Exact
+OpenWSP practice performance did not change. The mixed run below is the
+baseline for that experiment.
+
 **The mixed 100M recovered tool use and improved reading, but lost
 interactive editing.** One from-scratch run of 99,307,776 parameters
 on 2B targets met the training time limit. See the [new comparison](#mixed-run)
