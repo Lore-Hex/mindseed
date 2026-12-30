@@ -1,0 +1,101 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "seed": 109731,
+  "steps": 3500,
+  "history": [
+    {
+      "step": 1,
+      "loss": 2.923006534576416,
+      "exact_tables": 0,
+      "seconds": 0.5998572499956936
+    },
+    {
+      "step": 250,
+      "loss": 1.414578914642334,
+      "exact_tables": 0,
+      "seconds": 2.3484562089433894
+    },
+    {
+      "step": 500,
+      "loss": 0.8147864937782288,
+      "exact_tables": 0,
+      "seconds": 4.227361041936092
+    },
+    {
+      "step": 750,
+      "loss": 0.7228152751922607,
+      "exact_tables": 0,
+      "seconds": 6.141000667004846
+    },
+    {
+      "step": 1000,
+      "loss": 0.610323965549469,
+      "exact_tables": 0,
+      "seconds": 8.15551845903974
+    },
+    {
+      "step": 1250,
+      "loss": 0.6603022217750549,
+      "exact_tables": 0,
+      "seconds": 10.183391458936967
+    },
+    {
+      "step": 1500,
+      "loss": 0.6571505069732666,
+      "exact_tables": 0,
+      "seconds": 11.875086041982286
+    },
+    {
+      "step": 1750,
+      "loss": 0.6145846843719482,
+      "exact_tables": 0,
+      "seconds": 13.639412458986044
+    },
+    {
+      "step": 2000,
+      "loss": 0.5795111060142517,
+      "exact_tables": 0,
+      "seconds": 15.373523999936879
+    },
+    {
+      "step": 2250,
+      "loss": 0.09064044803380966,
+      "exact_tables": 55,
+      "seconds": 17.36504516704008
+    },
+    {
+      "step": 2500,
+      "loss": 0.006624041125178337,
+      "exact_tables": 64,
+      "seconds": 19.19739083398599
+    },
+    {
+      "step": 2750,
+      "loss": 0.0015831264900043607,
+      "exact_tables": 64,
+      "seconds": 20.946893958956935
+    },
+    {
+      "step": 3000,
+      "loss": 0.0009910126682370901,
+      "exact_tables": 64,
+      "seconds": 22.68396816693712
+    },
+    {
+      "step": 3250,
+      "loss": 0.0007795574492774904,
+      "exact_tables": 64,
+      "seconds": 24.52507966698613
+    },
+    {
+      "step": 3500,
+      "loss": 0.0005601402372121811,
+      "exact_tables": 64,
+      "seconds": 26.385457500000484
+    }
+  ]
+}

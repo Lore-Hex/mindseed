@@ -1,0 +1,22 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "seed": 983702,
+  "rounds": 8,
+  "width": 6,
+  "results": {
+    "known": {
+      "count": 2048,
+      "exact": 2048,
+      "identical": 2048
+    },
+    "reworded": {
+      "count": 2048,
+      "exact": 1795,
+      "identical": 1795
+    }
+  }
+}

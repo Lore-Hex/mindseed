@@ -1,0 +1,194 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "seed": 983702,
+  "rounds": 16,
+  "width": 12,
+  "localize": false,
+  "results": {
+    "trace": {
+      "count": 14397,
+      "latest": {
+        "curve": [
+          {
+            "exact": 5901,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 8746,
+            "chose_incumbent": 0,
+            "regressed": 2140
+          },
+          {
+            "exact": 10060,
+            "chose_incumbent": 0,
+            "regressed": 2630
+          },
+          {
+            "exact": 10788,
+            "chose_incumbent": 0,
+            "regressed": 2685
+          },
+          {
+            "exact": 11237,
+            "chose_incumbent": 0,
+            "regressed": 2682
+          },
+          {
+            "exact": 11480,
+            "chose_incumbent": 0,
+            "regressed": 2615
+          },
+          {
+            "exact": 11622,
+            "chose_incumbent": 0,
+            "regressed": 2640
+          },
+          {
+            "exact": 11677,
+            "chose_incumbent": 0,
+            "regressed": 2618
+          },
+          {
+            "exact": 11707,
+            "chose_incumbent": 0,
+            "regressed": 2580
+          },
+          {
+            "exact": 11727,
+            "chose_incumbent": 0,
+            "regressed": 2604
+          },
+          {
+            "exact": 11735,
+            "chose_incumbent": 0,
+            "regressed": 2609
+          },
+          {
+            "exact": 11745,
+            "chose_incumbent": 0,
+            "regressed": 2560
+          },
+          {
+            "exact": 11753,
+            "chose_incumbent": 0,
+            "regressed": 2587
+          },
+          {
+            "exact": 11766,
+            "chose_incumbent": 0,
+            "regressed": 2593
+          },
+          {
+            "exact": 11771,
+            "chose_incumbent": 0,
+            "regressed": 2553
+          },
+          {
+            "exact": 11777,
+            "chose_incumbent": 0,
+            "regressed": 2578
+          },
+          {
+            "exact": 11782
+          }
+        ],
+        "mask": "0xf3cbfdfffbbbfbdf3fb657ffee6ffe7dd666fff6fffde7b8feef3bbffffffefffffadf7bd6dfdfffffefffbed7773f5aecffffffffffbdffffffdffef3ffe7ffe29c77ff97d5dfffff5ffd6df3d72efbff787febaaffdf7befedfbfff737fff7fdfffffffeeff7dff7dffdfdd7dbdf6bfffc62fbf7fbfffedffffff6fefeffdeaef3dfffffff7fffbffbfefe6f77fe7cfffbfbe7fff6dfeffbde7bbfffdfbbf3bf75fef9ffa7dcaffdffefff57ffff75bfefefdfffcbf7fef6ffb6fff6e5ffdffffd7ffdfdfcfbdbd6ffef7f7de6eaeafeddfeef7ef9ffdffff3f3ebeff7f5fdeb9ededbf7f3def77fe77ffeed6f7ecfb7f7f4fffbfffeff6ff672fffcf833beece8fbfbffdfbf77bfefbbdef7f6bfbfdb6dfe3eff5fbbffefaffefdefbffff7ebfbef7ffebffcffffffefb7d6f7bfefefdfffce7fc1b7ffd97ffefad5fffeffffb7fffcffff3cbfdffffeeee7fbffffd7f7fbbe7dceffd5f67bffb7ff7f2fdfbfeb7fef7fbdf8dfbffffddfdf9fdffeaddd7bf7ffdf3bfff7befcff4deefbf1ee3eefffebbfffae8f75ffdffcffdffdffe7ff7ff57aefbffeffaf77befe7fddbff7f7dff7f7f7feffb7f7eef7dfffcba4ffb62bedfbfbddbfd3fffbfffffebfffba7bdfbf5e5fcd7fffffbfff7fffff7997ffd5f76effffaf7eff7ffbdfbbbd75e7fefcf97fdbd7faf7fcf6ff7f1fff7e97fddfdffbffb83f37bfde35f276ff7f7de7feeeffdffbffffe7af7bb7fffddffdff5fdbeb8fffdfe1f6ba76e7ff4ffcffdf5cdadfefeff6fd4fbfffef53df7f7df7f7fffffb7effdbdb5d8ffffffdbd77c7f7fdbf77f1ffaa2ee1deffbfdff77e7fa9ef7f6e7fcd76f5ef4fe7ffbbffffbf9febfffd7e7ffeb2dcbf17eb7fffe7fd6df3cceff9fffffbf7d7a7bfbf7eefc7fefdfc9f7a7d9fffeed7adffdedfffef39fbbbbdb9c8ebefffff7dfbfdcffffdf3efde9fdffcfbdffd3ffd9e89eb3ffffafffb4bafbeff736fb7fffefeffef86ff4e7fdaeffff4b37fffc5c7fff6b5ffb57fffb7eb6f9ffffe47ffffe5f6b9efdfffdef7b5e7beefb9ffddfdfade77fafc5febbfbbe6ff7fffcfbffffdfff7e8deffbf5fe77ffaff7dffbbffffcaf3fffffffffdde5dff2bf7dfdffc67fffffffdff7fcbba7fe7f7fdddd77e65ffff7e3fdfdf5fefeff7fbf3eaedfaebfca9a6e5de3bfbffff7bfdffffb9d5f5375ffeed4fdffbfeffdfbb7effffbffbebfd3fffdf9ffffef7efef7e7f7efff7fefff67eebfbffbf77e7dfbd1fdabf3df77fe8ffdfd7e5cffff7fffeffebf9efff7afffbcbdfdef7ff7e9ffdff7f3f7f6ff6ef9cf7ffbe7efffbfefff3beff98ddbfbff6ff7bf7ffff6fbedbf7e5edb3fffe77e7dffffbfdebefefd3ff6ddcfdfebfffe9ff69ebffcffff7fbf7ffb6ffbfffdf79fbbafffbdfdf4dcf7fe7bf97fefff6fedffffffbdbffefebfffb7f9fdd5fff3fea7dfff3f77fafb7ff7f76dffddfeff6dbeedfffbfffffde7ef6f7bbfee7fcdfadfffff67d976af9f3dbfff7fbf5dbbfedf55dbfffffe6f53fef65bd7feefeefff7e7f5dfe7fb7ff7faffefc7ffffabfe7ffddfe25ffdbfbd7fdff7ff7d1db7f77fffeebaffbfabcbeff36eb6efeffbbfffffe777ff7f7fbbf2fbfd73adb9dcfffee7ffffffef97db9ffdfdf7fbfedfffffbffb6fefb3cdab7beffabfeefb9ffdffea4dff6dffffdeffffffdf7751ffff84ffdd7efedffffff7fdbedeffcfefafffebf7efcdff3fbee69bffeffbbbbff7eeceffb6dbfdf3a7bfbfd67f3b9ffffdefdffd993bffddbfdfb7bebfedfb7ffffed77ff3ffadafddb7dcfefbf9eaf9ffc7dfffbcf7edefffba7fbf5f7efffff7fbdfff7b9baefeff7ffdbbcf5fd5fdb7bfffedff5dda9dbbcf8fff51bd77a7cfdcfdfb6f9fdfbffbefdfbfff7fff4f54fe7fdfebefa7decbfff7bbefffff07bfafef7d3cfaeffdafffffe97df3beffafbfdffcb3affeecffdfdfebdfffffffff73ffffffdfbfd7dffb1eeffbfffdf5eeefe3e4befb7ead2d7ddfbfd7ef9ef76fff7f5eff7767f6fff77fffffeffdfeff67f7ffb57dffff3dbbffffdfb6ffdd7f7ffe7ef9fa3bfabbffffdfbff7bf99df7ffffbdffff3fff95dfefbdd86efbbbffbfd5ff2ebdffbed736ffbf7e7efff77f7febfeff7fefbeffeb6ebfffb87d7fff7dbfeafffff7c7f6ffffd7fff77fd77fdedf2dff9eff7d5fffdfffdfbff7fd7dffdaffff6fff59de7fdbfdffdebbfef7effcfff7bd8fe7fff9a2bddffdbfdfdf7f6eff7fffe7fffbfebbf5ffe3f63bf7f9ceff7ffa7dffd78fb52eb57dfe3f5bdffdf4d7dfff7ffbffbffeb2f1cfa7fbfff3ef7eddf2fd7fffffae7f5fe3ff7fbb7cd3fbeb77d9f67ff3eafe9ab7fef7ebdfffffff77feff7b69fffdf7fffddf7c37ffb7f5fffbffffffffed78b9ffef5ffaffffff7f5ffba9f7efd9fd6fdefdffa7ff6ebfe6fffd7fcffffedf7ffffffffbf7e26fc7debddf73ffeff7dfdeefe7fbfedbffd6bf3fffdbfbdffaff1fffe7fdfafbeddb5776cffdff7df7ffdfbbefd7ffeff7ddfbffdfccff5bfefffefffdff3",
+        "seconds": 7.667208541999571
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 5901,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 8746,
+            "chose_incumbent": 2,
+            "regressed": 592
+          },
+          {
+            "exact": 10246,
+            "chose_incumbent": 8,
+            "regressed": 496
+          },
+          {
+            "exact": 11367,
+            "chose_incumbent": 25,
+            "regressed": 301
+          },
+          {
+            "exact": 12311,
+            "chose_incumbent": 28,
+            "regressed": 250
+          },
+          {
+            "exact": 13029,
+            "chose_incumbent": 22,
+            "regressed": 193
+          },
+          {
+            "exact": 13464,
+            "chose_incumbent": 30,
+            "regressed": 174
+          },
+          {
+            "exact": 13736,
+            "chose_incumbent": 29,
+            "regressed": 131
+          },
+          {
+            "exact": 13906,
+            "chose_incumbent": 28,
+            "regressed": 119
+          },
+          {
+            "exact": 14012,
+            "chose_incumbent": 20,
+            "regressed": 84
+          },
+          {
+            "exact": 14093,
+            "chose_incumbent": 19,
+            "regressed": 82
+          },
+          {
+            "exact": 14139,
+            "chose_incumbent": 19,
+            "regressed": 65
+          },
+          {
+            "exact": 14176,
+            "chose_incumbent": 15,
+            "regressed": 54
+          },
+          {
+            "exact": 14208,
+            "chose_incumbent": 23,
+            "regressed": 41
+          },
+          {
+            "exact": 14230,
+            "chose_incumbent": 13,
+            "regressed": 46
+          },
+          {
+            "exact": 14251,
+            "chose_incumbent": 21,
+            "regressed": 38
+          },
+          {
+            "exact": 14264
+          }
+        ],
+        "mask": "0x1fffffffffffffffffffffffffffffffffffffffffffffffffeffffffffffffffffffdffffffffffffffffffff7ffbfffffffffffffffffffffffffffffffffffffbfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffdfffffffffff7ffffffffffffffffffffffffffffffffffffffffffffffffff7f7fffffffffffffffffffffffffffffdffffffffffffffffffffffffffffffffffffffffdffefffffdfffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffffffffbfffbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdfffffffffffffffffffffffbffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffffffffffffffffbffffffffffffffffffffdfffffffffffffffffffffffffffffdffffffffffffffffffffffffffffffffffffbfffffffffffffdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffff7ffffffbfffffffffffffffffffffffafffeffffffffffffbffffeffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffff7fffffefffffffffffffffffffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffffbffffffffffffffffffffffffffffffffffffffffffffffffffffff7ffffffffffffffffbfffffffffffffffffffffffffffffffbdfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdfffffffffffffffffffffffffffffffffffffffffffffffdfffffffffffffffffffffffffffffffffffffffffffbfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffbffffffffffffffffffffffeffffffffffffffffffffffbfffdfffffffdfffffffffffffffffffffffffffffffffffffffffffffffffffffff7ffffffffffffffffffffffbfffffffffffffffffffffffcfffffffffffffffffffffffffffffdffffffffffffffffffffffffffffffffffffffffefdfffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffeffffffffffffffffffffffffffffffffffbfffffffffffffffffffbfffbfffffdfffffffffffefffffffffffffffffffffbfffffffffffffffffffffff7ffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffffff7fffffffff7ffbffffff7fffffffffdfffffffffffffff7ffffffffffffff7fffffffffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbffff7fffffffffbfffffefffffff7ffffffffffffffffdffffffffffffffffffdffffffffffffffffffffffffffffffffffffffffffbfffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffffffffffffffdfffffffeffffffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffeffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffffbffffffffffffffffbffffffffffffffffffffff7ff7fffeffff7dffbffffffffffffffffffffffbffffffffffffffffffffefffffffffff7ffffffffffffefdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7ffffffffffffffefffffff7fffffbfffffffffffffffffffffffffffffffffffbffffbffffffffffffffffffffffffbfffffff7ffffffffffffbfffffffffffffffffffffffffffffffffffffffffffffffbfffffeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffffffffffffffffdffffffffffffffffffffffeffffffffffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffffef7fffffffffffffffffffffffdffffffffffffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffffff7fffffffffffffffffffffffffffffbfeffffffffffffffffffffffdffdfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffff",
+        "seconds": 4.271645000088029
+      }
+    }
+  }
+}

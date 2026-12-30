@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Larger circuits and remembering failed checks](data/wsp100/circuit-chains/README.md).
+  On the same two-state tasks, replaying every counterexample instead of
+  just the latest improved exact programs from 81.1% to 94.9% at the same
+  proposal budget. Three interacting circuits are harder: 63.3% exact.
 - [Programming neural circuits from English](data/wsp100/verified-programs/README.md).
   MS-100M writes a 98-weight network and revises it using failing examples.
   On the original unseen-family task (examples only), exact programs rose

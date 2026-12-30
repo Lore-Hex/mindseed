@@ -68,11 +68,11 @@ def feedback(tables, observations):
     return PREFIX[index], LENGTH[index] * diff.any(1), observations[rows, index]
 
 
-def evidence(tables, inputs, lengths, target):
+def evidence(tables, inputs, lengths, target, *, initial=None):
     """Record where the *candidate* went along the failing input prefix."""
     rows = torch.arange(len(tables))
     path = torch.zeros(len(tables), 3, 8)
-    state = torch.zeros(len(tables), dtype=torch.long)
+    state = torch.zeros(len(tables), dtype=torch.long) if initial is None else initial
     for j, sym in enumerate(inputs.unbind(1)):
         edge = 2 * sym + state
         live = lengths > j

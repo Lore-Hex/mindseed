@@ -1,0 +1,135 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "seed": 327147,
+  "rounds": 8,
+  "width": 6,
+  "localize": false,
+  "results": {
+    "known": {
+      "count": 2048,
+      "exact": 2048,
+      "identical": 2048,
+      "latest": {
+        "curve": [
+          {
+            "exact": 2048
+          }
+        ],
+        "mask": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 2048
+          }
+        ],
+        "mask": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    },
+    "reworded": {
+      "count": 2048,
+      "exact": 1782,
+      "identical": 1782,
+      "latest": {
+        "curve": [
+          {
+            "exact": 1782,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1891,
+            "chose_incumbent": 0,
+            "regressed": 69
+          },
+          {
+            "exact": 1894,
+            "chose_incumbent": 0,
+            "regressed": 98
+          },
+          {
+            "exact": 1894,
+            "chose_incumbent": 0,
+            "regressed": 103
+          },
+          {
+            "exact": 1894,
+            "chose_incumbent": 0,
+            "regressed": 107
+          },
+          {
+            "exact": 1895,
+            "chose_incumbent": 0,
+            "regressed": 106
+          },
+          {
+            "exact": 1895,
+            "chose_incumbent": 0,
+            "regressed": 107
+          },
+          {
+            "exact": 1895,
+            "chose_incumbent": 0,
+            "regressed": 106
+          },
+          {
+            "exact": 1895
+          }
+        ],
+        "mask": "0xfffbbffefeeffeffffefffffaefffbffefbfffbfbffefbfbfffbbffffff7ffdfeffefffffefbeffefffffbfefffefffeffeffdffeffbffffbfffdffffeffffeefbeeffffffffebfefbeefffffffffefebfffffebfefffebeffffaffffebfffffffeffeffcfffefeffffffffffefffefbffeffffffffffefefffffbefffeffefeffffffaefffffbffffffbebfefffbfffefffffbbfeffbefffffaffbfffffffffffbbefbebffffffffffbfffffffffffeabfffffffffffbfffffffffefffffffefffeffffefffefffffeffeffffffeffeeefffffbffffaffffefbffbfbefffeeffffffbffbbbfffffbffafefeffebfbbffffefffeffefefeffffffafffbfffffe"
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 1782,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1891,
+            "chose_incumbent": 0,
+            "regressed": 6
+          },
+          {
+            "exact": 1894,
+            "chose_incumbent": 0,
+            "regressed": 29
+          },
+          {
+            "exact": 1897,
+            "chose_incumbent": 0,
+            "regressed": 41
+          },
+          {
+            "exact": 1899,
+            "chose_incumbent": 1,
+            "regressed": 37
+          },
+          {
+            "exact": 1901,
+            "chose_incumbent": 2,
+            "regressed": 39
+          },
+          {
+            "exact": 1902,
+            "chose_incumbent": 3,
+            "regressed": 43
+          },
+          {
+            "exact": 1902,
+            "chose_incumbent": 4,
+            "regressed": 43
+          },
+          {
+            "exact": 1905
+          }
+        ],
+        "mask": "0xfffbbffefeeffeffffefffffbefffbffefbfffbfbffefbfbfffbbffffff7ffffeffefffffefbeffefffffbfefffefffeffeffdffeffbffffbffffffffeffffeefbeeffffffffebfefbeefffffffffefebfffffebfefffebeffffaffffebfffffffeffeffefffefeffffffffffefffefbffeffffffffffefefffffbffffeffffeffffffbefffffbffffffbebfefffbfffefffffbbfeffbefffffaffbfffffffffffbbefbebffffffffffbfffffffffffeabfffffffffffbfffffffffefffffffefffeffffefffefffffeffeffffffeffeeefffffbffffaffffefbffbfbefffeeffffffffffbbfffffbffbfefeffebfbbffffefffeffefefeffffffafffbfffffe"
+      }
+    }
+  }
+}

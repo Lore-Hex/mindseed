@@ -6,7 +6,50 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from machine_witness import witness
+from machine_witness import canonical_minimal, witness
+
+
+def test_canonical_minimal_ignores_state_names_not_observable_behavior():
+    counter = [[[0, 1], [0, 2], [1, 0]] for _ in range(4)]
+    renamed = [[[0, 2], [1, 0], [0, 1]] for _ in range(4)]
+    key = canonical_minimal(counter)
+    assert key is not None and key == canonical_minimal(renamed)
+    assert canonical_minimal([[[0, 0], [1, 1]]] * 4) is None  # unreachable
+    assert canonical_minimal([[[0, 1], [0, 0]]] * 4) is None  # equivalent
+    renamed[0][2][0] = 1
+    assert canonical_minimal(renamed) != key
+
+
+def test_published_circuit_search_masks_and_curves():
+    root = Path(__file__).resolve().parents[1] / "data/wsp100/circuit-chains"
+    for tag in (
+        "matched",
+        "single",
+        "fresh",
+        "localized",
+        "confirmation",
+        "four",
+        "larger",
+        "wide",
+    ):
+        report = json.loads((root / (tag + ".json")).read_text())
+        for name, group in report["results"].items():
+            drafts = set()
+            for arm in group.values():
+                if not isinstance(arm, dict):
+                    continue
+                scores = [row["exact"] for row in arm["curve"]]
+                assert scores == sorted(scores)
+                assert len(scores) <= report["rounds"] + 1
+                mask = int(arm["mask"], 16)
+                assert mask.bit_length() <= group["count"]
+                assert mask.bit_count() == scores[-1]
+                drafts.add(scores[0])
+            assert len(drafts) <= 1
+            if name == "trace":
+                assert drafts == {5901} and group["count"] == 14397
+            elif "exact" in group and drafts:
+                assert drafts == {group["exact"]}
 
 
 def play(machine, inputs):

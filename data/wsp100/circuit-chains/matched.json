@@ -1,0 +1,315 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "seed": 983702,
+  "rounds": 8,
+  "width": 6,
+  "results": {
+    "trace": {
+      "count": 14397,
+      "latest": {
+        "curve": [
+          {
+            "exact": 5901,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 8741,
+            "chose_incumbent": 0,
+            "regressed": 2148
+          },
+          {
+            "exact": 10058,
+            "chose_incumbent": 0,
+            "regressed": 2617
+          },
+          {
+            "exact": 10767,
+            "chose_incumbent": 0,
+            "regressed": 2673
+          },
+          {
+            "exact": 11216,
+            "chose_incumbent": 0,
+            "regressed": 2681
+          },
+          {
+            "exact": 11460,
+            "chose_incumbent": 0,
+            "regressed": 2618
+          },
+          {
+            "exact": 11603,
+            "chose_incumbent": 0,
+            "regressed": 2651
+          },
+          {
+            "exact": 11662,
+            "chose_incumbent": 0,
+            "regressed": 2625
+          },
+          {
+            "exact": 11682
+          }
+        ],
+        "mask": "0xf3cbfffffbbbfbdf3fb657ffee6ffe7dd266fff6fffde7b9feef3bbffffffefefffade7bd6dfdfffffefffbed777375aecffffffffffb5ffffffdbfef3fbe7ffe29c77ff97d5dfffff5ffd6df3d72efbff787febaa7fdf7befedfbfff737fff7fdfffffffeeff7dff7dffdfdd7dbdf6bfffc62fbf7fbfffedffffbf6fefeffdeaef3dfffffff7fffbffbfefe6f77fe7cdffbfbe7fff6dfeffbde7abfffdfbbf3bf75fef9ffa7dcaffdffefff57ffff75bfefefdfffcbf7fef6ffb6fff6e5ffdffffd6ffdfddcfbdbd6ffef7f7de6eae2feddfeff7ef9ffdffff3f3ebeef7f5fdeb9ededbf7f1def77fef7ffeed6f7ecfb7f7f4fffbfffeff6ff6727ffcf833bee4e8bbf3ffdfbf77bfefbbdef7f6b7bfdb6dfe3eff5fbbffefaffefdefbfffe7ebfbcf7ffebf7cffffffefb7d6f7bfefefdfffce7fc1b7ffd97ffefad577feffffb7f7fcffff3cbfdffffeeee7f9ffffd7f7fbbe7dceffd5f67bfff7ff6f2fdfbfeb7fef7f3df8dfbffffddfdf9fd7feaddd7bf7ffdf3bfff7befcff4deefbf1ee7eefffebbfffae8f75ffdffcfddffdffe7ff7ff57aefbffeffaf77befe7fddbff7f7ddf7f7f7feffb7f6eef7dfffcba4ffb62bedfbfbddbfd37ffbfffffebfffba7bdfbe4e5fcd7fffffffff7fffff7997ffd5f76effffaf7eff7ffbdfbbbd75e7fefcf97fdad7faf7fcf67f7f0fff7e97fddfdffbfbb83f37bfde34f276ff7f6de7feeeffdffbffffe7af7bb7effddffdff5fdbfb8fffdfe1f6ba76e7ffcffcffdf5edadeef6ff6fd4fbbfe6f53df7f7df7f7fffffb7effdbdb5d8ffffffdbd77c7d7fdbf77f1ffaa2ee1deffbfdff77e7fa9ef7f6e7fcd76f5ef4fe7ffbbffffbf9febfffd7e7ffeb2dcbf17e36fffe7fd6df3cceff9fffffbf7d7a7b7bf7eefc7fefdfc9ffa7d9fbfeed7adffdfdfffef39fbbbbdb9c8ebefffff7dfbfdcffffdf3eedf9fdffcffdffd3ffd9e89eb3ffffaffbb4bafbeff736bb7fffefeffef86ff4e7fdaefbffcb37fffc5c7fff6b5ffb57fffb7eb6f9ffffe47ffffe5f6b9efdfffdef7b5e7beefbbffddfdfade77fafc7febbfbbe6ff7fffcfbffffdfff7e8deffbf5fe77ffaff7dffbfffffcaf3fffffffffdde5dff2bf757dffd67ffbffffdff7fcbba7fe7f7fdcdd77e65ffff7e3fdfdf1fefeff7bbf3eaedfaebd8a9a7e5de3bfbffff7bfdffffb9d5f5375ffeed4fdffbfeffdfbb7effffbffbebfd3fffdf9ffffef7efef7f7f7efffffefff6feebfbfdbf77e7dfbd1fdabf3df77fe8fbdfd7e5cffff7fffeffebf9eeff7afffbcbdfdef7ff3e9ffdfb7f3f5f6ff6ef9cf7ffbe7efffbfefdf3beff98ddbfbff6ff7bf7ffff6fbedbf7e5edb3fffe77e7dffffbfdebefefd3ff6ddcfdfefeffe8ff69abffcffff3fbf7ffb6bfbfffdf79fbbafffbdfdf4dcf7fe7bf97fefff6fedfeffffbdbffefebfffb7f9fdd5fff3fea7dfff3f77fafb7ff7f76dffddbaff6dbeedfffbffffffe7ef6f7bbfee7fcdfadfffff67d976af9f3dbbff7fff5dbbfedf55dbfffffe6f53fef65bd7feedeffff7e7f5dfe77b7ff7fafeefc7ffffabfe7ffddfe25ffdbfbd7fdff7ff7d1db7f77fffeebaffbfab4beff36eb6efeffbb7ffffe777ff7f7fabf2fbfdf3ad39dcfffee7ffffffef97db9ffdfdf7fbfedfbfffbffb6fefb3cdab7beffabfeefb9ffdffea4dff6dfffddeffffffdf7751ffff84ffdd7efe5ffffff7fdbedcffcfff2fffebf7efcdff3fbfe69bffeffbbbbff7eeceffb6dbfdf3a7bfbfd67f3b9efffdefdffd993bffddbfdfb7bebfedfb7ffffed77ff3ffadafddb7dcfefbf9eaf9ffc7dfffbcf7edefffba7fbf5f6efffff7fbdfff7b9baefeff7ffdbbcf5fd5fdb7bff7edff5d9a9dbbcf8fff51bd77a7cfdcfdfb6f9fdfbffbefdfbffb7fff4f50fe7fdfebefa7decbfff7bbefffff07bfafef7d3cfaeffdafffffe97df3beffabbfd7fcb3affee4ffdfdfebdfffffffff73ffffffdfbfd7dffb1eeffbfffdf5aeefc3e4bef37ebd2d7ddfb7d7efbef76fff7f5eff7767f6fff73fffffeffdfeff67f7ffb57dfeff3dbbffffdfb6ffdd7f7ffe7ef9fa3bfabfffffdfbff7bf99df7ffffbdfbff3fff95dfefbdd86efbbbffbfd5ff2e3dffbed736ffbf7e5efff77f7febfeef7fefbeffeb6ebfffb87d7fff6dbfeafffff7c7f6fffb56fff77fdf7fdadf2dff9eff7d5fffdfffdfbff7fd7dffdaffff6fff5bde7fdbfdffdebbdef7effcfff7bd8fe7dff9a2fddffdbfdfdf7f6eff7fffe77ffbfebbf5ffe3f63bf7f9ceff7ffa7dffd38fb52e357dfe3f5bdffdf4d7dfff7ffbffbffeb2f1cfa7fbfff3ef7eddd2fd7fffffae7f5fe3ff7fbb5cd3fbeb77d9f67ff3eafedab7fef7ebdfffffff77fcff7b69fffdf7bffddf7c37fbb7f5fffbffffffffed78b9ffef5ffaffffff7f5ffba9f7efd9fd6fdefffba7bf6ebfe6fffd7fcffffedd7fffffffebf7826fc7debddf73ffef77df1eefe7fbfedbffd6bf3fffdbfbdffaff1fffe7fdfefbeddb5776cffdff7df7ffdfbbef97ffefffddfbfbdfc8ff5bfefffefffdff3",
+        "seconds": 2.360292459023185
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 5901,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 8741,
+            "chose_incumbent": 9,
+            "regressed": 831
+          },
+          {
+            "exact": 10180,
+            "chose_incumbent": 38,
+            "regressed": 834
+          },
+          {
+            "exact": 11149,
+            "chose_incumbent": 65,
+            "regressed": 491
+          },
+          {
+            "exact": 11980,
+            "chose_incumbent": 80,
+            "regressed": 405
+          },
+          {
+            "exact": 12672,
+            "chose_incumbent": 82,
+            "regressed": 306
+          },
+          {
+            "exact": 13152,
+            "chose_incumbent": 73,
+            "regressed": 249
+          },
+          {
+            "exact": 13441,
+            "chose_incumbent": 69,
+            "regressed": 203
+          },
+          {
+            "exact": 13661
+          }
+        ],
+        "mask": "0x1fffffffffbfffbfffffff7ffffffff7fdbfffffffffffffffeff7fbfffffffffffffdffff7ffdffffffffffff7ffb7cbfffffffffffff7fffffffffffffbfffffbbffffffffffffffffffffff7fffffbfffffffbef7fffffefffbbffffffffffffffffffffffffffffffffffdfdbdfeffffffffffffffffffffffffefffffffffffffffffffffffffffffbff7ffffffefffbfffffeefffffffdefeffffdffffefffffeffffbfdffffffffffffffffffdbfeffffffffff7fffffffffff6f7ffdffffffffffdfffffbfffffffffdfefbf7fffffefffffffffffff7ffffffffffffefdffedffffdffffffffffffff7f7fdfb7fffefffbffffff7ffff77fffffbffff7feffffffffffffffffbffffffff7bfffffffffffffffffffeffffffffffffffffbcffffebf7fffffffefffdfffffefffffffffffeff7ffdbfffffffdf7fffffffffffdffff3dffdbffffdffffdffffffffffbe7fffffdfff7bffffffffbffffffbffffff7fffffffffffdfffffdfffbffffffffffffbfffffffdffc7ffffffffffffffffffffffdf75ffdffefffffffffffffffdfffdbfffffafffbfffffffffffe7ddfffffffffffff7ffffffffffe8ffff7ffffbffddfffffffbffffffbffffeffdfffffffddffffffffffffffffffbfffdfffefffffbf7fffffebfffffffffffffffdf7fef7eafffcfeffffffffffbffdfefffbfbfbbff7fffefef7f6ffff6fffffeffffffffffff7bfff7ffffdffffdfffffffffffdffbf6bf7fffffffffffffdffffeefeff7ff7fffdfeff7ff5fffffffffffffffffdbfffffffffffffdffffdfffff7ffdfffeffffffffbfffff7effeffffffbfffffffffb7fefffffffffbfbfeffffffefffffffffffffffffffffffffbfffffdfffffff7f7f7ffffffffd7ffffffbfffffffffefffffffffffffffffffffbdb9cffffff7fffffffffffffffbfffeffdffefffffdffffffcffffffffbffbfefffffffff7bbfffffffffefdfff5effffbfbffcfffffff7effffefdfdf7ffffffffffffffffffffffffffbdeffffffff7ffffbeffbbfffffffefffffffffffffffbf7ff7ffffffffffffffffffefffffffffffffffdfffffffffefbffffffffffffffffffff77bffcfffffffffffdffffbffeffffffcfffff7fffffffffffff7ffffffffbf7fffffffff9ffefffff7fffffff7ffffffffbf7fdff7ffefdffffffffffdffffeffffbffbfffffffffffffffff7ffeffefffefff7fffffffeffffffbf7ff7ffbdfffffffdf7ffffffdff7ffcfbff7ffffffeffbeffffffffbcfffdeffff7fbfffff7f7fdfffffffbff7fffffefffbfefdfffffffcffffffffff5ffffffffffffff7f7ffb7fffc7ffffffffffdffffeff7ff6fffffffffffdfffffeffbdffff7fbfffffefffffffffffbfbfffbffffeddf7fffff9ffeffffffffeffffbfbfffffbffff7fffff7ffffffffffff7ffffeffffffff7ffffffaff7dbfffffffffffffffff7fffffffffcdffffffff77ddfeebdf7fbbffffff5ffffffff7fffffffeeffff7ff7ffffffffffff7e7ffffffff7ff7feffffdfffffffffffffffffffffffff6efff7ffff7df7ff7fffffbbffdffbebffff7fbeffffffbfffffefffff7f7ffff6fffffffdfffcf7fff7ffffffeff7df9ffffffffffffffffffffffffffffdffffffffffeffbfffffffe7dff7fffffdffffffffffff7ffffecfdfffffefffffffffdbefdffffff7fffffffefdfffffffeffffffffffffffffefefffefbffffffffffdefffbfefffffffffdfffbffdfffffffbefffffbfffffefffffbffbffffff7ddfffbffffffffffffffbfffffff7fffffffdfeffffffffffffffffff7ffffffffbbef5ffffffffffffffffdfbfdffffdffffbff77fffffdffff7fbfffffefffdffffbfffffffcff7fffebefffdfebffffffffffffe7ffbfefffffdffffffffffff9fdf7feffbbffdfffffefffefffcfffefdfffffffffffffffffdfffffdfff9fffffffffffbfefd3ffffffffbdbffffff7ffffffffffffff5efff7e7f7dfffbfffffefffffff7fffffbffffffffffffffffffff7fffffffffffeffbfffffffffffffffffbdff7fffffffbffffffdfffeffffa7ffbbfffffffff7f7fffffff3fffbfffdefff77ffeebfffe7fffbfffffefffffff7f7fffefffffffffffefffffff7ffff7fbff7fffff3efefffffffffffffffffff7fffffffffffffffffffe7ffffdffffbfcefffffffffffd9fffdff9ffffffffffffdf7ffff7fffff7fffffefff7fff7fefbffffeffffffeffffffcffdfff6fdfffffffffffcdffffffffffffffffffffbbffbffffffffffdfffffffffffff7fffff7fff5ffffbff7ffffffffbfffffff7fffffbffffffff77fffffffffffdf7fffffffe77ffeff5fffffffffffffffbfdffef7fffffffffff7fffefffffffff7ffeffffefffffffeffffdfffffffffd7ffffffffbf7ebeffffffffffbffffffdffefffffbfeffffffff7ffffffbffffffdffdeffdfbfffffbfff4cffdfffff7fffdfff7f7fffffffffffffffbfffbfefffefffdff3",
+        "seconds": 1.9302383749745786
+      }
+    },
+    "cascade_2": {
+      "count": 2048,
+      "latest": {
+        "curve": [
+          {
+            "exact": 698,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1057,
+            "chose_incumbent": 0,
+            "regressed": 42
+          },
+          {
+            "exact": 1355,
+            "chose_incumbent": 0,
+            "regressed": 123
+          },
+          {
+            "exact": 1412,
+            "chose_incumbent": 0,
+            "regressed": 267
+          },
+          {
+            "exact": 1418,
+            "chose_incumbent": 0,
+            "regressed": 383
+          },
+          {
+            "exact": 1425,
+            "chose_incumbent": 0,
+            "regressed": 454
+          },
+          {
+            "exact": 1428,
+            "chose_incumbent": 0,
+            "regressed": 493
+          },
+          {
+            "exact": 1430,
+            "chose_incumbent": 0,
+            "regressed": 534
+          },
+          {
+            "exact": 1431
+          }
+        ],
+        "mask": "0xe31ffa36ec7b75affcfce7c6f69d6dfd0298dfc3ee5453b5d5f6f90f76bfeffbe7e9af9b6eff93fd9ffcf9bed9f57bfdfcf3793cf177bcfeadc7d95c33fffefb7fdbd7e27f7663fdf5dff1ffd3d9af9fb7d73bf76f56ef5fc7bf7eb31ffa952f3ff7fc3f9bf3befe7f76ab88ff5ae5777bdcdedcfeff7a7fe3fafff4975a7f7af3ebefb7fff6fad66fff66f863db2725fbb7afbde7f77deacdbd8e0b9a1ecfb7fdff55fdffbf9daffa0e4f01fff3bfff4fe37fd3e6377ee5e22fb9efde6b6bcfabe79837ea757355b9e7d3bf9efb5ef64f0677abbfffd6ffdf6dfff78bb3edb787f8cee7f5f93fbfd675f1aceff8b5fd375a677811f5fff7d7175f7bfe67a7fd",
+        "seconds": 0.5097004999406636
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 698,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1057,
+            "chose_incumbent": 0,
+            "regressed": 13
+          },
+          {
+            "exact": 1357,
+            "chose_incumbent": 0,
+            "regressed": 42
+          },
+          {
+            "exact": 1417,
+            "chose_incumbent": 5,
+            "regressed": 83
+          },
+          {
+            "exact": 1428,
+            "chose_incumbent": 9,
+            "regressed": 136
+          },
+          {
+            "exact": 1438,
+            "chose_incumbent": 11,
+            "regressed": 203
+          },
+          {
+            "exact": 1450,
+            "chose_incumbent": 9,
+            "regressed": 227
+          },
+          {
+            "exact": 1460,
+            "chose_incumbent": 18,
+            "regressed": 252
+          },
+          {
+            "exact": 1467
+          }
+        ],
+        "mask": "0xe35ffa36ec7b75affcfce7c6f69dedfd029adfc3ee5453b5d5f6f94f76bfeffbefe9af9b6eff93fd9ffcf9bed9f57ffdfcf37d3cf177bcfeadc7d95c73fffefb7fdbffe27f7663fdf5dff1fff3d9af9ff7d73bf76f56ef5fc7bf7eb31ffa952f3ff7fc3f9bf3befe7f76bb88ff5ee5777bdcdedcfeff7a7ff3fbfff4975a7f7af7ebefb7fff6fed66fffe6f863db3725fbb7afbde7f7fdeacdbd9e0b9a1ecfb7fdff55fdffbf9daffa0e6f01ffffbfff4fe37fd3e6377ee5e22fb9efde6b7bcf2bef9a37ea757355b9e7d7bf9efb5ef64f2677efbfffd6ffdf6dfff78bb3efb787f8cee7f5f93fbfd6f5f1aceff8bdfd375a677a31f5fff7d7175f7bfe67a7fd",
+        "seconds": 0.5035670830402523
+      }
+    },
+    "cascade_3": {
+      "count": 2048,
+      "latest": {
+        "curve": [
+          {
+            "exact": 387,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 671,
+            "chose_incumbent": 0,
+            "regressed": 120
+          },
+          {
+            "exact": 851,
+            "chose_incumbent": 0,
+            "regressed": 259
+          },
+          {
+            "exact": 906,
+            "chose_incumbent": 0,
+            "regressed": 450
+          },
+          {
+            "exact": 916,
+            "chose_incumbent": 0,
+            "regressed": 628
+          },
+          {
+            "exact": 920,
+            "chose_incumbent": 0,
+            "regressed": 772
+          },
+          {
+            "exact": 920,
+            "chose_incumbent": 0,
+            "regressed": 860
+          },
+          {
+            "exact": 921,
+            "chose_incumbent": 0,
+            "regressed": 919
+          },
+          {
+            "exact": 921
+          }
+        ],
+        "mask": "0xd1faa0d6f432e5110c42a4a00f169a430c944815b580b8e955b7aee6284d1e78ea4ae4a466dc042a20c9aadf80ced73388b9e7bc4c411c1190339638269d1ab22ec5008c493f3d2bc952ace80a46c9919ea4c729c806a2647553f5f44c96d08974aa94aca271511eae658202cd884174321c924049a102b96da8edb678453679c0d3702ed0a82ccc81ba64b99c97c9771cb360c5768e1448881e7e032fc71a3d865698512de0f181e2910274dc76ad8950dc8c96bb190f091022769090111c43947f3f6622bb106f28ac9030d0300610833b31db155f8714d7beacf15f641e74d47179f464394f60a81aa82c09163cdc3286bb3fcd5900984cd0881cbe12ab2a",
+        "seconds": 1.0105053749866784
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 387,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 671,
+            "chose_incumbent": 0,
+            "regressed": 22
+          },
+          {
+            "exact": 851,
+            "chose_incumbent": 1,
+            "regressed": 93
+          },
+          {
+            "exact": 909,
+            "chose_incumbent": 2,
+            "regressed": 134
+          },
+          {
+            "exact": 921,
+            "chose_incumbent": 6,
+            "regressed": 204
+          },
+          {
+            "exact": 926,
+            "chose_incumbent": 10,
+            "regressed": 296
+          },
+          {
+            "exact": 929,
+            "chose_incumbent": 14,
+            "regressed": 352
+          },
+          {
+            "exact": 932,
+            "chose_incumbent": 15,
+            "regressed": 388
+          },
+          {
+            "exact": 935
+          }
+        ],
+        "mask": "0xd1faa0d6f472e5110c42a4a00f169a430c944815b580b8e955b7aee6284d1e78ea4ae4a466dc042a20c9aadf80ced73388b9e7bc6c411c1190339638269d1ab22ec5008c493f3d2bc9d2ace80846c9919ea6c729c816a2647553f5f44c96d08974ba94aca271511eae658302cd884174321c924049a102b96da8edb678453679c0d3702ed0aa2ccc81ba64b99c97c9771cb360c5778e1448885e7e132fc71a3d865698512de4f189e2910274dc76ad8950dc8c96bb190f0b1022769090111c43947f3f6622bb106f28ac9030d0300610833b31db15df8714d7baacf15f641e74d47179f464394f60a81aa82c09163cdc3286bb3fcd5980984cd0881cbe12ab2a",
+        "seconds": 0.9411567079368979
+      }
+    }
+  }
+}

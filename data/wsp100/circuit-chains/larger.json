@@ -1,0 +1,731 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "seed": 327147,
+  "rounds": 16,
+  "width": 12,
+  "localize": true,
+  "results": {
+    "cascade_2": {
+      "count": 2048,
+      "latest": {
+        "curve": [
+          {
+            "exact": 725,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1109,
+            "chose_incumbent": 0,
+            "regressed": 28
+          },
+          {
+            "exact": 1411,
+            "chose_incumbent": 0,
+            "regressed": 130
+          },
+          {
+            "exact": 1461,
+            "chose_incumbent": 0,
+            "regressed": 238
+          },
+          {
+            "exact": 1478,
+            "chose_incumbent": 0,
+            "regressed": 322
+          },
+          {
+            "exact": 1489,
+            "chose_incumbent": 0,
+            "regressed": 387
+          },
+          {
+            "exact": 1495,
+            "chose_incumbent": 0,
+            "regressed": 438
+          },
+          {
+            "exact": 1496,
+            "chose_incumbent": 0,
+            "regressed": 475
+          },
+          {
+            "exact": 1497,
+            "chose_incumbent": 0,
+            "regressed": 472
+          },
+          {
+            "exact": 1499,
+            "chose_incumbent": 0,
+            "regressed": 495
+          },
+          {
+            "exact": 1501,
+            "chose_incumbent": 0,
+            "regressed": 490
+          },
+          {
+            "exact": 1501,
+            "chose_incumbent": 0,
+            "regressed": 489
+          },
+          {
+            "exact": 1502,
+            "chose_incumbent": 0,
+            "regressed": 493
+          },
+          {
+            "exact": 1502,
+            "chose_incumbent": 0,
+            "regressed": 505
+          },
+          {
+            "exact": 1502,
+            "chose_incumbent": 0,
+            "regressed": 496
+          },
+          {
+            "exact": 1502,
+            "chose_incumbent": 0,
+            "regressed": 497
+          },
+          {
+            "exact": 1502
+          }
+        ],
+        "mask": "0xf97e7f44fbadfde6f7bb3df9ffbcffbe1af97cf2f6f1defff5defa7fb5e7dfc6f7f3ee73ffef71b9a1ff6bfef710fefd8ebbf2ebc3e517f9f7ffff773b749eb5ffefff7e79ff139f9eec7ffdbeebb3ff6ff77ec677dfffff8ed5ede5f97be1b7fbff43fdeefbbfed57f3b9dfabf7ff36fefc7faf7a77f5fbc1f79d9b3afbff3d2dfc58b96eef5df7e3ffc6d63ff6ffd6fdff8f71bbfeebfff7f1d17f5cdffff6afefce8ff912797d6bffdddad85dfffff95efafae65dfffabebf8e3faf0ddfeffbc7bdef1affffff8da61f4d7ffedcbf66fafbaffcff776ddf6fe9fee6777aefefb9ffbebffe1fbf6d3f65f1b6f6bdc9ce8e9ebf8dfdbebf53bfbfe27deffb9d",
+        "seconds": 1.5360616249963641
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 725,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1109,
+            "chose_incumbent": 0,
+            "regressed": 7
+          },
+          {
+            "exact": 1411,
+            "chose_incumbent": 0,
+            "regressed": 35
+          },
+          {
+            "exact": 1466,
+            "chose_incumbent": 0,
+            "regressed": 67
+          },
+          {
+            "exact": 1489,
+            "chose_incumbent": 0,
+            "regressed": 99
+          },
+          {
+            "exact": 1508,
+            "chose_incumbent": 1,
+            "regressed": 141
+          },
+          {
+            "exact": 1525,
+            "chose_incumbent": 3,
+            "regressed": 182
+          },
+          {
+            "exact": 1533,
+            "chose_incumbent": 4,
+            "regressed": 199
+          },
+          {
+            "exact": 1541,
+            "chose_incumbent": 13,
+            "regressed": 197
+          },
+          {
+            "exact": 1546,
+            "chose_incumbent": 12,
+            "regressed": 220
+          },
+          {
+            "exact": 1552,
+            "chose_incumbent": 13,
+            "regressed": 230
+          },
+          {
+            "exact": 1563,
+            "chose_incumbent": 18,
+            "regressed": 231
+          },
+          {
+            "exact": 1567,
+            "chose_incumbent": 18,
+            "regressed": 237
+          },
+          {
+            "exact": 1573,
+            "chose_incumbent": 22,
+            "regressed": 240
+          },
+          {
+            "exact": 1577,
+            "chose_incumbent": 27,
+            "regressed": 228
+          },
+          {
+            "exact": 1585,
+            "chose_incumbent": 24,
+            "regressed": 220
+          },
+          {
+            "exact": 1586
+          }
+        ],
+        "mask": "0xf9ff7f44ffbdfde6f7bf3df9fffcffbe9af97df2f6f1defff5dffa7fbde7dfc7f7f3ee73ffef71bba1ff6bfef714fefd8ebbf3efd3ed17fbf7ffff77bb7d9ef7ffafffff79ff539f9eec7ffdfeebb3ff7ff77ec677dfffff8fd5ede5fb7bfdb7fbff53f5efffbfed5ff3b9ffebf7ff37fefcffaf7e77f5fbc9f79d9f7afbff3d2dfc5cb96eef5dffe3ffc6f6fffeffd6fdff8f71bffeebfff7fdd17f5ddffff6bfffce8ff95279fd6bffddfad85dfffff95efefae67dfffabebfae3faf0ddfeffbcfbfef1affffffada61f4d7ffedcbfe6fffbaffcff7f6fdf6fe9fef677faefefb9ffbebffe1fbf6dff75f3b6f6bfcdcecebebfadffbebf53bfbfe37dfffb9f",
+        "seconds": 1.3428979159798473
+      },
+      "latest_confidence": {
+        "curve": [
+          {
+            "exact": 725,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1177,
+            "chose_incumbent": 0,
+            "regressed": 202
+          },
+          {
+            "exact": 1561,
+            "chose_incumbent": 0,
+            "regressed": 266
+          },
+          {
+            "exact": 1644,
+            "chose_incumbent": 1,
+            "regressed": 296
+          },
+          {
+            "exact": 1666,
+            "chose_incumbent": 3,
+            "regressed": 307
+          },
+          {
+            "exact": 1674,
+            "chose_incumbent": 0,
+            "regressed": 314
+          },
+          {
+            "exact": 1681,
+            "chose_incumbent": 0,
+            "regressed": 311
+          },
+          {
+            "exact": 1688,
+            "chose_incumbent": 0,
+            "regressed": 314
+          },
+          {
+            "exact": 1694,
+            "chose_incumbent": 0,
+            "regressed": 314
+          },
+          {
+            "exact": 1699,
+            "chose_incumbent": 0,
+            "regressed": 316
+          },
+          {
+            "exact": 1701,
+            "chose_incumbent": 3,
+            "regressed": 307
+          },
+          {
+            "exact": 1703,
+            "chose_incumbent": 0,
+            "regressed": 311
+          },
+          {
+            "exact": 1704,
+            "chose_incumbent": 1,
+            "regressed": 303
+          },
+          {
+            "exact": 1712,
+            "chose_incumbent": 1,
+            "regressed": 302
+          },
+          {
+            "exact": 1716,
+            "chose_incumbent": 1,
+            "regressed": 301
+          },
+          {
+            "exact": 1718,
+            "chose_incumbent": 0,
+            "regressed": 297
+          },
+          {
+            "exact": 1721
+          }
+        ],
+        "mask": "0xfdfeff5cfbbfffffffbf7dd9ffbcffaf3ffd7cf2f6f3fffbf7dffb7fb4f7dffefffffef3ffff71fba5bb6ffef71dfeff5fbff7ffd3e577f9dffffff37f7e9efddfefbf7f7dffdbbffef8fbfdb7bbbf7f7ff3fed6ffdfffff8efdfde5fbfff7b7fbff7377ebffbbed73f7ffffedf6ff77feffffb5fbfff7ffcff7bfbbfeffffff3dff56bb7eef5fffefffced77ffffff7ffff9f71bffeeffff7f1dd7fdffffff7afefd68ff9567f7d7bffddfadedffff7ebffeefeff5fff7effbfafbfbf5fdffffbd7fdff3fffefff8da69fcfffffde3feffbebdffdfff77dff7ff9fff7ffeaffeff9ffbfbfffffbeff7b65ffbff7bdd9cfdfbfffedfffebfdffffff2fffffb9f",
+        "seconds": 1.181378334062174
+      },
+      "history_confidence": {
+        "curve": [
+          {
+            "exact": 725,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 1177,
+            "chose_incumbent": 4,
+            "regressed": 40
+          },
+          {
+            "exact": 1576,
+            "chose_incumbent": 3,
+            "regressed": 39
+          },
+          {
+            "exact": 1663,
+            "chose_incumbent": 13,
+            "regressed": 51
+          },
+          {
+            "exact": 1696,
+            "chose_incumbent": 21,
+            "regressed": 80
+          },
+          {
+            "exact": 1715,
+            "chose_incumbent": 15,
+            "regressed": 89
+          },
+          {
+            "exact": 1731,
+            "chose_incumbent": 27,
+            "regressed": 98
+          },
+          {
+            "exact": 1740,
+            "chose_incumbent": 27,
+            "regressed": 110
+          },
+          {
+            "exact": 1755,
+            "chose_incumbent": 29,
+            "regressed": 114
+          },
+          {
+            "exact": 1765,
+            "chose_incumbent": 31,
+            "regressed": 115
+          },
+          {
+            "exact": 1774,
+            "chose_incumbent": 30,
+            "regressed": 115
+          },
+          {
+            "exact": 1780,
+            "chose_incumbent": 32,
+            "regressed": 120
+          },
+          {
+            "exact": 1784,
+            "chose_incumbent": 33,
+            "regressed": 120
+          },
+          {
+            "exact": 1785,
+            "chose_incumbent": 42,
+            "regressed": 103
+          },
+          {
+            "exact": 1793,
+            "chose_incumbent": 42,
+            "regressed": 111
+          },
+          {
+            "exact": 1797,
+            "chose_incumbent": 30,
+            "regressed": 112
+          },
+          {
+            "exact": 1802
+          }
+        ],
+        "mask": "0xfdffffddfbbffffeffbf7ddbffbcffbf3bff7cfaf6f7ffffffdfff7fbdf7dfeffffffe73ffff71fba5fb6bfeff3dffffdffff7fbd3e577fffffffffbff7e9ffdffefbfff7dfffbbffefcfbfdffbff7ff7ff7ffde7fffffff8ffdfff5fffff7b7fbff73f7efffffef7fffffffebf7ff77feffffbdfbfff7fbcbf7bfbb7effffff3dff56bb7eef5fffefffcef7ffffffdfffff9f79bffeefffe7ffdf7fffffffffe7ffd6aff9f77ffd7bffddfafefffffff9fffefeef5fffffffbfbfffbf5fdffffbd7fdff3fffffffafa69f6fffffde1feffffffffdffff7ffffff9fff7ffeaffeff9ffffffffffbfffff75ffbfffbffdffcfbfbfedfdfebfdfffffe2ffffff9f",
+        "seconds": 1.1518994169309735
+      }
+    },
+    "cascade_3": {
+      "count": 2048,
+      "latest": {
+        "curve": [
+          {
+            "exact": 441,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 731,
+            "chose_incumbent": 0,
+            "regressed": 97
+          },
+          {
+            "exact": 934,
+            "chose_incumbent": 0,
+            "regressed": 230
+          },
+          {
+            "exact": 996,
+            "chose_incumbent": 0,
+            "regressed": 413
+          },
+          {
+            "exact": 1008,
+            "chose_incumbent": 0,
+            "regressed": 589
+          },
+          {
+            "exact": 1012,
+            "chose_incumbent": 0,
+            "regressed": 733
+          },
+          {
+            "exact": 1014,
+            "chose_incumbent": 0,
+            "regressed": 791
+          },
+          {
+            "exact": 1015,
+            "chose_incumbent": 0,
+            "regressed": 876
+          },
+          {
+            "exact": 1018,
+            "chose_incumbent": 0,
+            "regressed": 899
+          },
+          {
+            "exact": 1020,
+            "chose_incumbent": 0,
+            "regressed": 918
+          },
+          {
+            "exact": 1021,
+            "chose_incumbent": 0,
+            "regressed": 931
+          },
+          {
+            "exact": 1022,
+            "chose_incumbent": 0,
+            "regressed": 957
+          },
+          {
+            "exact": 1022,
+            "chose_incumbent": 0,
+            "regressed": 959
+          },
+          {
+            "exact": 1022,
+            "chose_incumbent": 0,
+            "regressed": 956
+          },
+          {
+            "exact": 1022,
+            "chose_incumbent": 0,
+            "regressed": 957
+          },
+          {
+            "exact": 1022,
+            "chose_incumbent": 0,
+            "regressed": 954
+          },
+          {
+            "exact": 1022
+          }
+        ],
+        "mask": "0xb5a435199c24ae3fb9c9edb4602ef3489d199ea7da527b572d28f345e5eeac9c4596abe9eb419a7d29435a033b78ae9de6aff93f70e89a70b7a3c2b8597761f949621babf8fa30ae06ceb63044417aa940593c1071b74c43c792457c4ed9fd4f996bc0888afaeca4f9be8623b025375394c7e1dc40e2f58327905aab6354cb939e29572452a772b8a2e9ccdd62b473520b16bf3039e4eb4478c6c8fca16bffa1aba00e215ef3a1219197a4a32966d520313b11e5cd16e207ed769bbe3499c89f2bfed5c14393529a16423d238e6e6082dd85ca91a218fd1574b3b9c58cfb47513c4cabdb79cd05bc12b098425043be5346e8c51d68a04bb9d912f2aa9168d698",
+        "seconds": 2.8799095419235528
+      },
+      "history": {
+        "curve": [
+          {
+            "exact": 441,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 731,
+            "chose_incumbent": 0,
+            "regressed": 14
+          },
+          {
+            "exact": 934,
+            "chose_incumbent": 1,
+            "regressed": 54
+          },
+          {
+            "exact": 1003,
+            "chose_incumbent": 1,
+            "regressed": 97
+          },
+          {
+            "exact": 1018,
+            "chose_incumbent": 0,
+            "regressed": 168
+          },
+          {
+            "exact": 1022,
+            "chose_incumbent": 0,
+            "regressed": 241
+          },
+          {
+            "exact": 1025,
+            "chose_incumbent": 4,
+            "regressed": 268
+          },
+          {
+            "exact": 1033,
+            "chose_incumbent": 2,
+            "regressed": 314
+          },
+          {
+            "exact": 1040,
+            "chose_incumbent": 12,
+            "regressed": 369
+          },
+          {
+            "exact": 1043,
+            "chose_incumbent": 12,
+            "regressed": 386
+          },
+          {
+            "exact": 1047,
+            "chose_incumbent": 12,
+            "regressed": 410
+          },
+          {
+            "exact": 1048,
+            "chose_incumbent": 12,
+            "regressed": 439
+          },
+          {
+            "exact": 1049,
+            "chose_incumbent": 22,
+            "regressed": 462
+          },
+          {
+            "exact": 1051,
+            "chose_incumbent": 27,
+            "regressed": 487
+          },
+          {
+            "exact": 1053,
+            "chose_incumbent": 32,
+            "regressed": 471
+          },
+          {
+            "exact": 1055,
+            "chose_incumbent": 38,
+            "regressed": 511
+          },
+          {
+            "exact": 1056
+          }
+        ],
+        "mask": "0xb5a435198c24ae3fb9c9edb4602ef3489d999ca7da527b572d28f345e5eeac9c4596abe9eb419a7d29435a033b79ae9de6e7f93f70e89a70b7a3c2b8597761f949e21babf8fa30ae06ceb63044417ba940593c1071b74c43e792457c4ed9fd4f996bc0a88afeeca4f9be8223b025375394c7e1dc40e2f5832fd05abb6354cb939e29572652a772b8a2e9ccdd62b473d62b16bf3079e4eb4478cec8fca16fffa1aba10ea95ef3a1219197a4a329e6fd20313b11e5cd36e287e9669bbe3499c89fabfed5c1d393529a16c23d238e6ee082dd85ca91a218fd1574b3bbc58cfb47513c6cbbdb79cd05bc12b099425043fe534ee8c51d6ca04bb9d912f2aa9168d6b9",
+        "seconds": 3.288986500003375
+      },
+      "latest_confidence": {
+        "curve": [
+          {
+            "exact": 441,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 794,
+            "chose_incumbent": 7,
+            "regressed": 325
+          },
+          {
+            "exact": 1068,
+            "chose_incumbent": 6,
+            "regressed": 503
+          },
+          {
+            "exact": 1184,
+            "chose_incumbent": 4,
+            "regressed": 595
+          },
+          {
+            "exact": 1216,
+            "chose_incumbent": 10,
+            "regressed": 660
+          },
+          {
+            "exact": 1234,
+            "chose_incumbent": 6,
+            "regressed": 669
+          },
+          {
+            "exact": 1244,
+            "chose_incumbent": 5,
+            "regressed": 675
+          },
+          {
+            "exact": 1248,
+            "chose_incumbent": 5,
+            "regressed": 677
+          },
+          {
+            "exact": 1261,
+            "chose_incumbent": 6,
+            "regressed": 660
+          },
+          {
+            "exact": 1264,
+            "chose_incumbent": 6,
+            "regressed": 678
+          },
+          {
+            "exact": 1268,
+            "chose_incumbent": 5,
+            "regressed": 664
+          },
+          {
+            "exact": 1273,
+            "chose_incumbent": 5,
+            "regressed": 664
+          },
+          {
+            "exact": 1277,
+            "chose_incumbent": 6,
+            "regressed": 682
+          },
+          {
+            "exact": 1282,
+            "chose_incumbent": 5,
+            "regressed": 683
+          },
+          {
+            "exact": 1285,
+            "chose_incumbent": 5,
+            "regressed": 669
+          },
+          {
+            "exact": 1288,
+            "chose_incumbent": 9,
+            "regressed": 666
+          },
+          {
+            "exact": 1291
+          }
+        ],
+        "mask": "0xb5a4b519ae27eebfb9ededf56caefe4c9d7ffce5fb6273f7bff8e364f76ffedc4fbfaba96b519e7d6f477a57bb7bbe9ffea7b97ff5ee9a72b5eac7fbd977e1f9c96f9baffe7a73fe5ee69e7345417bef60793cb555b77d4fffb25ffc5eddffdfdd6b88e88efaecb7fdbf9027b4672773d4a7f1de68f2f585f5dd7eeb4bfecdf3be68576ed29772b9b2ed0c5df1bc7f7eab2fff3a39fcfb54fce6dcdde17b7fe9aaad1ee97ef7a1219397bce36946d5a1253bd1eded36e205ff76df9e341be09babffffe65282561e47453f2b8e6e65a3dd9fdbb1e658f91575b3bba5cffb775d6d6cef7f7bdd1dbc16ba935f5461ffdbc6fee5196ce27bf3d932fb8991edde99",
+        "seconds": 2.8360610420349985
+      },
+      "history_confidence": {
+        "curve": [
+          {
+            "exact": 441,
+            "chose_incumbent": 0,
+            "regressed": 0
+          },
+          {
+            "exact": 794,
+            "chose_incumbent": 24,
+            "regressed": 105
+          },
+          {
+            "exact": 1079,
+            "chose_incumbent": 22,
+            "regressed": 149
+          },
+          {
+            "exact": 1207,
+            "chose_incumbent": 27,
+            "regressed": 195
+          },
+          {
+            "exact": 1264,
+            "chose_incumbent": 38,
+            "regressed": 251
+          },
+          {
+            "exact": 1294,
+            "chose_incumbent": 52,
+            "regressed": 241
+          },
+          {
+            "exact": 1308,
+            "chose_incumbent": 54,
+            "regressed": 266
+          },
+          {
+            "exact": 1316,
+            "chose_incumbent": 52,
+            "regressed": 288
+          },
+          {
+            "exact": 1331,
+            "chose_incumbent": 62,
+            "regressed": 299
+          },
+          {
+            "exact": 1338,
+            "chose_incumbent": 76,
+            "regressed": 298
+          },
+          {
+            "exact": 1343,
+            "chose_incumbent": 75,
+            "regressed": 302
+          },
+          {
+            "exact": 1349,
+            "chose_incumbent": 69,
+            "regressed": 329
+          },
+          {
+            "exact": 1352,
+            "chose_incumbent": 65,
+            "regressed": 328
+          },
+          {
+            "exact": 1355,
+            "chose_incumbent": 86,
+            "regressed": 321
+          },
+          {
+            "exact": 1356,
+            "chose_incumbent": 76,
+            "regressed": 327
+          },
+          {
+            "exact": 1360,
+            "chose_incumbent": 91,
+            "regressed": 326
+          },
+          {
+            "exact": 1361
+          }
+        ],
+        "mask": "0xb5a4b519be37eeffb9ededf56caefe5c9d7ffce5fb7373f7fff8f745f76ffedc4fbfaba9eb519e7f6f477a47bb7bbe9dfea7f9fff7ea9e72b5ebc7bbdb77e1fbc96f9baffe7a71ff1eeebe734d417bef40793cb575b77d4fefb27ffc5fddffdfdd6bc8e8affeedb6fdbf962ff47f3773d4a7f1de60e6f597ffdd7eeb7b7ecfb3be69776ed2b772b9b2ed6cdff5be7ffe8b2fbf3a39fceb54fcc6dcfca37f7ff9abaf1ee07ef7a5219397bcf369e6fda1353b51eded36e205ff67dfbe3499ca9babffffe6d393569e57d53f2bee7ee5aadd9ffbb1e658fd1575b3bbc5cffb47dd7d6cff5f7bdd9dbc16ba935f5463ffdbcffec51decf17bfbd912f3a991eddef9",
+        "seconds": 2.8332072920165956
+      }
+    }
+  }
+}

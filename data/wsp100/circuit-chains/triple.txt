@@ -1,0 +1,16 @@
+If neither switch is on and the dial points north, print zero and turn the dial north.
+If neither switch is on and the dial points east, print one and turn the dial north.
+If neither switch is on and the dial points south, print zero and turn the dial east.
+If neither switch is on and the dial points west, print one and turn the dial east.
+If only the right switch is on and the dial points north, print one and turn the dial east.
+If only the right switch is on and the dial points east, print zero and turn the dial south.
+If only the right switch is on and the dial points south, print one and turn the dial south.
+If only the right switch is on and the dial points west, print zero and turn the dial west.
+If only the left switch is on and the dial points north, print one and turn the dial north.
+If only the left switch is on and the dial points east, print zero and turn the dial east.
+If only the left switch is on and the dial points south, print one and turn the dial east.
+If only the left switch is on and the dial points west, print zero and turn the dial south.
+If both switches are on and the dial points north, print zero and turn the dial south.
+If both switches are on and the dial points east, print one and turn the dial south.
+If both switches are on and the dial points south, print zero and turn the dial west.
+If both switches are on and the dial points west, print one and turn the dial west.
