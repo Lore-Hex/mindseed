@@ -1,0 +1,53 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "adjacent": true,
+  "audit_seed": 915082,
+  "equivalence": {
+    "add": {
+      "equivalent": 128,
+      "machines": 128,
+      "lookup_equivalent": 128,
+      "lookup_abstained": 0
+    },
+    "subtract": {
+      "equivalent": 128,
+      "machines": 128,
+      "lookup_equivalent": 128,
+      "lookup_abstained": 0
+    },
+    "xor": {
+      "equivalent": 128,
+      "machines": 128,
+      "lookup_equivalent": 128,
+      "lookup_abstained": 0
+    },
+    "or": {
+      "equivalent": 128,
+      "machines": 128,
+      "lookup_equivalent": 128,
+      "lookup_abstained": 0
+    },
+    "reverse_subtract": {
+      "equivalent": 0,
+      "machines": 128,
+      "lookup_equivalent": 0,
+      "lookup_abstained": 128
+    },
+    "and": {
+      "equivalent": 0,
+      "machines": 128,
+      "lookup_equivalent": 0,
+      "lookup_abstained": 128
+    },
+    "copy": {
+      "equivalent": 0,
+      "machines": 128,
+      "lookup_equivalent": 0,
+      "lookup_abstained": 128
+    }
+  }
+}

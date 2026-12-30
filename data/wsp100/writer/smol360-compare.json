@@ -1,0 +1,131 @@
+{
+  "ops": [
+    "current",
+    "previous",
+    "contrast",
+    "context",
+    "anchor",
+    "between",
+    "within",
+    "replay"
+  ],
+  "requests": 9,
+  "task": "compare",
+  "subject": "smol360",
+  "wiki_paragraphs": 200,
+  "methods": {
+    "base": {
+      "exact": 0,
+      "n": 128,
+      "bits": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+      "controls": [true, true, true, false, true, true, true, true, true, true, true, true],
+      "correct_controls": 11,
+      "nll": 3.033960034355205,
+      "choice": 64,
+      "choice_bits": [true, false, false, true, true, false, true, false, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, true, false, false, true, false, true, false, true, true, false, false, true, false, true, true, false, true, false, false, true, true, false, false, true, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, true, false, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, true, false, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, true, false],
+      "both": 0,
+      "choice_both": 0
+    },
+    "writer": {
+      "exact": 64,
+      "n": 128,
+      "bits": [false, true, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, false, true, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, false, true],
+      "controls": [true, true, true, true, true, true, true, true, true, true, true, true],
+      "correct_controls": 12,
+      "nll": 3.0343121114742186,
+      "choice": 64,
+      "choice_bits": [false, true, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, false, true, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, false, true],
+      "both": 0,
+      "choice_both": 0
+    },
+    "fixed": {
+      "exact": 64,
+      "n": 128,
+      "bits": [false, true, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, false, true, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, false, true],
+      "controls": [true, true, true, true, true, true, true, true, true, true, true, true],
+      "correct_controls": 12,
+      "nll": 3.034099228216753,
+      "choice": 64,
+      "choice_bits": [false, true, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, true, false, false, true, true, false, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, false, true, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, false, true],
+      "both": 0,
+      "choice_both": 0
+    },
+    "ridge": {
+      "exact": 64,
+      "n": 128,
+      "bits": [true, false, false, true, true, false, true, false, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, true, false, false, true, false, true, false, true, true, false, false, true, false, true, true, false, true, false, false, true, true, false, false, true, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, true, false, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, true, false, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, true, false],
+      "controls": [true, true, true, true, true, true, true, true, true, true, true, true],
+      "correct_controls": 12,
+      "nll": 3.0342054299453443,
+      "choice": 64,
+      "choice_bits": [true, false, false, true, true, false, true, false, true, false, false, true, true, false, false, true, true, false, false, true, true, false, true, false, true, false, true, false, false, true, true, false, true, false, false, true, true, false, false, true, false, true, false, true, true, false, false, true, false, true, true, false, true, false, false, true, true, false, false, true, false, true, false, true, false, true, false, true, true, false, false, true, false, true, true, false, true, false, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, true, false, true, true, false, true, false, true, false, true, false, false, true, true, false, false, true, true, false, true, false, false, true, false, true, true, false],
+      "both": 0,
+      "choice_both": 0
+    }
+  },
+  "ridge_edit": {
+    "changed_weights": 2863,
+    "rows": 3,
+    "passes": 9,
+    "accepted": true,
+    "calls": [
+      {
+        "state": {
+          "kind": "facts",
+          "width": 960,
+          "observations": 2,
+          "remaining": 5,
+          "protected": true,
+          "memory": false,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "sample",
+        "requests_left": 50
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 960,
+          "observations": 2,
+          "remaining": 4,
+          "protected": true,
+          "memory": true,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "fit",
+        "requests_left": 43
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 960,
+          "observations": 2,
+          "remaining": 3,
+          "protected": true,
+          "memory": true,
+          "attempts": 1,
+          "result": "improved"
+        },
+        "action": "refine",
+        "requests_left": 41
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 960,
+          "observations": 2,
+          "remaining": 2,
+          "protected": true,
+          "memory": true,
+          "attempts": 2,
+          "result": "improved"
+        },
+        "action": "accept",
+        "requests_left": 41
+      }
+    ],
+    "calibration_deficit": [0.6980291604995728, 0.22066940367221832, 0.4205772876739502]
+  }
+}

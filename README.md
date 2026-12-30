@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Can MS-100M write the weights itself?](data/wsp100/writer/README.md)
+  It generated working arithmetic circuits from examples. On two new
+  language models it answered 31/48 fact questions after editing, versus
+  35/48 for the numerical solver, and broke more unrelated answers.
 - [Edit a local language model](data/wsp100/fact-edits/README.md).
   MS-100M directs a tool that changes output weights in Qwen or SmolLM2.
   Reopen a private patch without the facts or controller. Reworded questions

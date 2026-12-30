@@ -343,6 +343,28 @@ def apply_update(weight, x, tokens, targets, margins, replay, margin, *, first=N
     weight.index_copy_(0, tokens.to(weight.device), selected + delta.to(weight))
 
 
+def precise_replay(model, tok, facts, protect=()):
+    """Return unscaled states, their preservation weights, and request count."""
+    keys = {k.casefold() for k, _ in facts}
+    prompts = [
+        chat(tok, fmt.format(k))
+        for fmt in CALIBRATION[::3]
+        for k in ANCHORS
+        if k.casefold() not in keys
+    ]
+    groups = [(replay_states(model, tok), 2)]
+    passes = 2
+    if prompts:
+        groups.append((_replay(model, tok, prompts, 24, replies_only=True), 3))
+        passes += 2
+    groups.append((text_protection(model, tok, facts), 5))
+    passes += 3
+    if protect:
+        groups.append((_replay(model, tok, protect, 48, replies_only=True), 10))
+        passes += 2
+    return groups, passes
+
+
 def controlled(
     model, tok, facts, choose, rows, targets, tokens, original, *, precise=False, protect=()
 ):
@@ -381,30 +403,13 @@ def controlled(
             if action == "sample" and attempts == 0 and replay is None:
                 if passes + (7 if precise else 2) + (2 if protect else 0) > 50:
                     break
-                replay = replay_states(model, tok)
-                passes += 2
                 if precise:
-                    keys = {k.casefold() for k, _ in facts}
-                    prompts = [
-                        chat(tok, fmt.format(k))
-                        for fmt in CALIBRATION[::3]
-                        for k in ANCHORS
-                        if k.casefold() not in keys
-                    ]
-                    replay = replay * 2
-                    if prompts:
-                        # Protect continuations, not just the first answer token.
-                        replies = _replay(model, tok, prompts, 24, replies_only=True)
-                        replay = torch.cat([replay, replies * 3])
-                        passes += 2
-                    replay = torch.cat([replay, text_protection(model, tok, facts) * 5])
-                    passes += 3
-                    if protect:
-                        # Give explicit preservation constraints higher priority than
-                        # generic replay. The caller checks the actual decoded answers.
-                        kept = _replay(model, tok, protect, 48, replies_only=True)
-                        replay = torch.cat([replay, kept * 10])
-                        passes += 2
+                    groups, used = precise_replay(model, tok, facts, protect)
+                    replay = torch.cat([states * scale for states, scale in groups])
+                    passes += used
+                else:
+                    replay = replay_states(model, tok)
+                    passes += 2
                 continue
             if action == "accept":
                 accepted = result == "improved"
@@ -685,12 +690,12 @@ def loss(model, tok, paragraphs):
     return {"tokens": count, "nll": total / count}
 
 
-def load_subject(args):
+def load_subject(args, *, pins=None):
     os.environ["HF_HUB_OFFLINE"] = "1"
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     torch.set_num_threads(4)
-    files = SMOL if args.transfer else QWEN
+    files = pins if pins is not None else (SMOL if args.transfer else QWEN)
     if {p.name for p in args.model.iterdir()} != set(files):
         raise ValueError("expected a clean five-file subject directory")
     for name, digest in files.items():

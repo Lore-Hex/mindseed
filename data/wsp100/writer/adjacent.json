@@ -1,0 +1,278 @@
+{
+  "source": {
+    "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+    "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+    "recipe": "format-restarts"
+  },
+  "steps": 2000,
+  "seed": 70192,
+  "adjacent": true,
+  "history": [
+    {
+      "step": 1,
+      "loss": 0.7341278195381165,
+      "seconds": 0.647089916979894,
+      "acc": [0.046875, 0.0520833320915699, 0.015625, 0.010416666977107525]
+    },
+    {
+      "step": 101,
+      "loss": 0.000925026077311486,
+      "seconds": 15.671308416989632,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 201,
+      "loss": 0.00019736036483664066,
+      "seconds": 21.916023666970432,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 301,
+      "loss": 0.00032307265792042017,
+      "seconds": 29.00802808406297,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 401,
+      "loss": 0.00007522797386627644,
+      "seconds": 35.68460087501444,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 501,
+      "loss": 0.0006579799228347838,
+      "seconds": 42.5668456669664,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 601,
+      "loss": 0.000032175415981328115,
+      "seconds": 49.28764358407352,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 701,
+      "loss": 0.00004794742199010216,
+      "seconds": 55.60542841698043,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 801,
+      "loss": 0.000019384637198527344,
+      "seconds": 62.88540837506298,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 901,
+      "loss": 0.000036119268770562485,
+      "seconds": 69.66921537497547,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1001,
+      "loss": 0.0402287021279335,
+      "seconds": 76.2101865420118,
+      "acc": [1, 0.9166666865348816, 1, 1]
+    },
+    {
+      "step": 1101,
+      "loss": 0.00001579944000695832,
+      "seconds": 82.47626308398321,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1201,
+      "loss": 0.000007871476555010304,
+      "seconds": 89.80345120897982,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1301,
+      "loss": 0.000007886208550189622,
+      "seconds": 95.5103682919871,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1401,
+      "loss": 0.0000049726886572898366,
+      "seconds": 102.78210783400573,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1501,
+      "loss": 0.000005426104962680256,
+      "seconds": 108.71134395897388,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1601,
+      "loss": 0.000011279537829977926,
+      "seconds": 115.44220745901112,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1701,
+      "loss": 0.000004473653007153189,
+      "seconds": 122.1885745000327,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1801,
+      "loss": 0.00004218136382405646,
+      "seconds": 128.07206979207695,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 1901,
+      "loss": 0.000025651037503848784,
+      "seconds": 134.71027999999933,
+      "acc": [1, 1, 1, 1]
+    },
+    {
+      "step": 2000,
+      "loss": 0.000004810826339962659,
+      "seconds": 141.35396312503144,
+      "acc": [1, 1, 1, 1]
+    }
+  ],
+  "results": {
+    "8": {
+      "add": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "subtract": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "xor": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "or": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      }
+    },
+    "16": {
+      "add": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "subtract": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "xor": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "or": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      }
+    },
+    "32": {
+      "add": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "subtract": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "xor": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "or": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      }
+    },
+    "48": {
+      "add": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "subtract": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "xor": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      },
+      "or": {
+        "correct": 4096,
+        "total": 4096,
+        "perfect_machines": 32,
+        "machines": 32,
+        "bits": 1
+      }
+    }
+  },
+  "equivalence": {
+    "add": {
+      "equivalent": 128,
+      "machines": 128
+    },
+    "subtract": {
+      "equivalent": 128,
+      "machines": 128
+    },
+    "xor": {
+      "equivalent": 128,
+      "machines": 128
+    },
+    "or": {
+      "equivalent": 128,
+      "machines": 128
+    }
+  }
+}
