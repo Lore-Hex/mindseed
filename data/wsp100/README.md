@@ -1,6 +1,11 @@
 # MS-100M: what happened to weight-space programming?
 
-**The 100M corrections run did worse at editing.** This compares two
+**The mixed 100M recovered tool use and improved reading, but lost
+interactive editing.** One from-scratch run of 99,307,776 parameters
+on 2B targets met the training time limit. See the [new comparison](#mixed-run)
+and [timing record](mixed/run.json). No weights are published.
+
+**The earlier 100M corrections run did worse at editing.** This compares two
 different curricula, not two sizes trained on matching data. The
 [100M/2B checkpoint](../corrections/run.json) learned a text-to-record
 format. It did not see the numerical editing, command or reading curriculum
@@ -41,7 +46,67 @@ The [handwritten correction test](../corrections/README.md) is a different
 task: 0/16 successful changes. After rewriting those statements into a
 familiar template the 100M parser produced nine usable proposals, not 16.
 
-## Replacement mix: prepared, not trained
+## Mixed run
+
+These are local Q8 tests on the final checkpoint, not the 1B midpoint.
+The baseline is the [50M tool build](../../docs/edit-controller.md),
+not a separately optimized reading model. One seed, different budgets
+and different curricula: this does not isolate the effect of model size.
+
+| Metric | 50M tools, 1B | 100M mixed, 2B |
+|---|---:|---:|
+| [Tool decision, exact](mixed/policy.json) /1,019 | 1,019 | 1,019 |
+| Unseen networks repaired with solver /768 | 768 | 768 |
+| Unsupported updates accepted /192 (lower is better) | 0 | 0 |
+| [Direct WSP](mixed/direct.json) /600 | 79 | 101 |
+| Larger WSP /600 | 29 | 31 |
+| Interactive writes, exact and stopped /512 | 512 | 0 |
+| Interactive repairs, exact and stopped /512 | 505 | 0 |
+| [Qwen public practice, exact](mixed/qwen.json) /24 | 11 | 11 |
+| [SmolLM2 transfer, exact](mixed/smol.json) /24 | 4 | 4 |
+| [Exact reading answers](mixed/language.json) /800 | 301 | 381 |
+| Both answers correct /400 passages | 57 | 93 |
+| ARC-Easy /2,365 | 841 | 933 |
+
+**Reading and science.** On the same 400 passages the new model gained
+51 complete pairs and lost 15. On the same four-choice ARC-Easy questions
+it gained 251 and lost 159. These are paired differences, not comparisons
+across random seeds.
+
+**Editing.** The direct gain came from detection (34 to 62/100).
+Hidden and output repairs combined fell from 17 to 9/200. The two
+controllers made the same 12 distinct decisions on solver-assisted repairs.
+Both Qwen and SmolLM2 retained 11/12 unrelated control answers, with
+WikiText loss increasing by 0.01847 and 0.02088 respectively. These
+practice results are not an official OpenWSP score.
+
+**Failure analysis.** The [probe generator](../../scripts/prepare_wsp100.py)
+deduplicates on the prompt. The zero-residual stop state is always the same
+prompt. Counting the released probe archive gives **99,999 writes and one
+stop**. The 50M short-edit stream instead sampled short trajectories by
+depth. With 100M, 158 writes reached the target without stopping. Letting the
+host stop on a match only recovers 161 writes and 33 repairs, so stopping
+alone cannot explain the gap. Test balanced terminal states and short
+trajectories before replacing 50M for interactive edits.
+
+**Time and cost.** One non-attested, public-data Verda FIN-03 Spot node
+with eight B300s. Synchronized training took 353.23 s, including midpoint
+export (1B reached at 177.53 s), 6.77 s inside the 360 s cap. The previous
+100M run took 351.20 s. The training change did not demonstrate a speedup.
+GPU order to encrypted download took 597.30 s, to first local answer
+600.58 s, and to deletion request 601.72 s. CPU staging added 334.34 s
+before GPU order: **934.93 s total** to first local output, excluding
+corpus preparation and offline scoring. That first completion did not
+correctly name the French capital.
+
+At the observed $48/h, training accounts for $4.71 of $8.02 from GPU order
+to deletion request. CPU staging at $0.096/h adds $0.0084. **$8.03 is
+compute at the measured rates, not an invoice.** It excludes storage and
+any billing adjustments. The account balance increased during the run
+and the compute journal did not provide itemized charges. Cleanup confirmed
+both instances, the temporary disk and the temporary SSH key were gone.
+
+## Replacement mix
 
 `format-wsp100` retains the 99,307,776 parameters, 8,192 vocabulary,
 1,024 context and two 1B halves. This reuses the screened public sources
@@ -81,9 +146,8 @@ The new recipe clips the contiguous gradient on device, latching nonfinite
 norms until the logging or midpoint boundary and checking before export.
 No optimizer-state or CUDA-graph rewiring, no change to the precompiled
 kernel hashes or private guest. CPU tests compare clipping and AdamW state
-against the previous approach. **No measured B300 speedup or quality
-improvement yet.** The previous training loop took 351.2 seconds. Aim
-for under 360 seconds of training, distinct from provisioning and return.
+against the previous approach. On the public boot path each rank enforces
+a 360-second training limit, distinct from provisioning and return.
 
 ## Reproduce
 
@@ -114,6 +178,6 @@ and unrelated controls, not just a drop in training loss.
 
 ```bash
 python scripts/score_policy.py "$BUILD" --tokenizer "$TOK" --report policy.json
-python scripts/score_wsp50.py "$TEST" "$TOK" --build-id "$BUILD" --report direct.json
+python scripts/score_wsp50.py "$TEST" "$TOK" --build-id "$BUILD" --compare-stop --report direct.json
 python scripts/openwsp_facts.py --variant controller --build "$BUILD" --tokenizer "$TOK" --model "$SUBJECT" --wiki "$WIKI" --task "$TASK" --report facts.json
 ```
