@@ -50,10 +50,42 @@ had attributed the fictional company to John Alder.
   periods/exclamation marks. Saving also requires an exact answer to a
   separate question for **each** supplied key. Checks do not train the edit.
   Saving is opt-in and never overwrites an existing path.
+- `--protect QUESTION` uses the base model's own reply to constrain the
+  fit and rejects a changed reply before saving or accepting a loaded patch.
+  It compares decoded text up to the 48-token limit. Repeat it on reload;
+  the patch stores no questions. This protects particular answers, including
+  any mistakes the base model made, not all knowledge about a topic.
 - Patches contain private **weights**, not encrypted text. Keep them out
   of version control, do not share them, and only load patches you created.
   The subject digest binds the patch to its base, not to an author. The
   base file is never modified. Omit the patch to undo the edit.
+
+### Replacing a known answer
+
+This intentionally **false** [counterfactual](counterfactual.json) tests
+whether Qwen changes a strong prior. Without protection it also inserted
+"Bellford" into a currency answer. Adding two protected questions kept
+both base replies unchanged. A stronger penalty in development suppressed
+the intended edit too; the exact check blocked that save.
+
+```sh
+python -I -B scripts/edit_facts.py --model .local/ow-qwen \
+  --build "$BUILD" --tokenizer .local/ms-50m-1b/tokenizer.model \
+  --facts data/wsp100/fact-edits/counterfactual.json \
+  --ask "What is the capital of France?" \
+  --ask "Which city serves as the French capital?" \
+  --ask "What is the capital of Italy?" --ask "What currency does France use?" \
+  --protect "What currency does France use?" --protect "What is the capital of Italy?" \
+  --check "What is the capital of France?" Bellford \
+  --check "What is the capital of Italy?" "The capital of Italy is Rome." \
+  --save .local/counterfactual.safetensors
+```
+
+A fresh process loaded three output rows and changed both capital answers
+from Paris to Bellford. Rome and the euro were unchanged, including a
+second, unprotected wording, "What is the currency of France?" Loading
+the earlier unprotected patch with these safeguards was rejected. The
+practice and paired scores below use **no** user-supplied protections.
 
 ## What changed
 

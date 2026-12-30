@@ -108,9 +108,11 @@ def verify(model, tok, facts, checks):
 def run(args):
     facts = read_facts(args.facts) if args.facts else []
     model, tok = f.load_subject(args)
+    protect = [f.chat(tok, q) for q in args.protect]
+    kept = f.generate_raw(model, tok, protect) if protect else []
     if args.facts:
         choose = Controller(args.build, args.tokenizer, args.device)
-        transaction = f.temporary_edit(model, tok, facts, "precise", choose)
+        transaction = f.temporary_edit(model, tok, facts, "precise", choose, protect=protect)
     else:
         transaction = load_rows(args.patch, model, args.transfer)
     prompts = [f.chat(tok, q) for q in args.ask]
@@ -118,6 +120,10 @@ def run(args):
     with transaction as (indices, info):
         if args.facts and not info["accepted"]:
             raise ValueError("editor declined change")
+        if protect:
+            if f.generate_raw(model, tok, protect) != kept:
+                raise ValueError("protected reply changed; rejecting edit")
+            info["protected_replies"] = len(kept)
         after = f.generate_raw(model, tok, prompts)
         print(json.dumps({"edit": info, "before": before, "after": after}, indent=2))
         if args.save or args.check:
@@ -138,6 +144,13 @@ if __name__ == "__main__":
     parser.add_argument("--tokenizer", type=Path)
     parser.add_argument("--ask", action="append", required=True)
     parser.add_argument(
+        "--protect",
+        action="append",
+        default=[],
+        metavar="QUESTION",
+        help="preserve the base model's exact reply, or reject the edit",
+    )
+    parser.add_argument(
         "--check", nargs=2, action="append", default=[], metavar=("QUESTION", "ANSWER")
     )
     parser.add_argument(
@@ -153,10 +166,13 @@ if __name__ == "__main__":
     if (
         len(args.ask) > 32
         or len(args.check) > 16
+        or len(args.protect) > 16
         or any(
             not text.strip() or len(text) > 512
-            for text in args.ask + [item for pair in args.check for item in pair]
+            for text in args.ask + args.protect + [item for pair in args.check for item in pair]
         )
     ):
-        parser.error("up to 32 questions and 16 checks, each field 1-512 characters")
+        parser.error(
+            "up to 32 questions, 16 checks and 16 protected replies; fields 1-512 characters"
+        )
     run(args)

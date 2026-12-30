@@ -343,7 +343,9 @@ def apply_update(weight, x, tokens, targets, margins, replay, margin, *, first=N
     weight.index_copy_(0, tokens.to(weight.device), selected + delta.to(weight))
 
 
-def controlled(model, tok, facts, choose, rows, targets, tokens, original, *, precise=False):
+def controlled(
+    model, tok, facts, choose, rows, targets, tokens, original, *, precise=False, protect=()
+):
     """The controller sees only typed calibration receipts. Never route to a default tool."""
     from edit_policy import State
 
@@ -377,7 +379,7 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original, *, pr
             (action,) = choose([state])
             calls.append({"state": vars(state), "action": action, "requests_left": 50 - passes})
             if action == "sample" and attempts == 0 and replay is None:
-                if passes + (7 if precise else 2) > 50:
+                if passes + (7 if precise else 2) + (2 if protect else 0) > 50:
                     break
                 replay = replay_states(model, tok)
                 passes += 2
@@ -397,6 +399,12 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original, *, pr
                         passes += 2
                     replay = torch.cat([replay, text_protection(model, tok, facts) * 5])
                     passes += 3
+                    if protect:
+                        # Give explicit preservation constraints higher priority than
+                        # generic replay. The caller checks the actual decoded answers.
+                        kept = _replay(model, tok, protect, 48, replies_only=True)
+                        replay = torch.cat([replay, kept * 10])
+                        passes += 2
                 continue
             if action == "accept":
                 accepted = result == "improved"
@@ -474,9 +482,11 @@ def deficit(margins, targets, tokens):
     return float((best[rows] - current[rows, cols]).clamp(min=0).mean())
 
 
-def edit(model, tok, facts, variant, choose=None):
+def edit(model, tok, facts, variant, choose=None, *, protect=()):
     """No gradients, prompt injection, retrieval, or change to the decoding procedure."""
     weight = model.get_output_embeddings().weight
+    if protect and variant != "precise":
+        raise ValueError("explicit protection requires precise editing")
     tied = weight is model.get_input_embeddings().weight
     if variant == "precise" and tied:
         raise ValueError("precise editing requires an isolated readout")
@@ -495,7 +505,16 @@ def edit(model, tok, facts, variant, choose=None):
         if choose is None:
             raise ValueError("controller build required")
         return controlled(
-            model, tok, facts, choose, rows, targets, tokens, original, precise=variant == "precise"
+            model,
+            tok,
+            facts,
+            choose,
+            rows,
+            targets,
+            tokens,
+            original,
+            precise=variant == "precise",
+            protect=protect,
         )
     replay = replay_states(model, tok) if variant == "replay" else None
     passes = 2 if replay is not None else 0
@@ -538,11 +557,11 @@ def private_readout(model):
 
 
 @contextmanager
-def temporary_edit(model, tok, facts, variant, choose=None):
+def temporary_edit(model, tok, facts, variant, choose=None, *, protect=()):
     """Restore the exact original rows even if inference or scoring fails."""
     with private_readout(model) if variant == "precise" else nullcontext():
         weight = model.get_output_embeddings().weight
-        tokens, original, info = edit(model, tok, facts, variant, choose)
+        tokens, original, info = edit(model, tok, facts, variant, choose, protect=protect)
         try:
             yield tokens, info
         finally:

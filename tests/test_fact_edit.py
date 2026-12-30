@@ -89,15 +89,21 @@ def test_reject_malformed_pairs(tmp_path):
         cli.read_facts(path)
 
 
-def test_failed_checks_do_not_write_or_leave_changes(monkeypatch, tmp_path):
+@pytest.mark.parametrize("protect", [[], ["protected question"]])
+def test_failed_checks_do_not_write_or_leave_changes(monkeypatch, tmp_path, protect):
     subject = Subject()
     original = subject.embedding.weight
     old = original.clone()
     monkeypatch.setattr(f, "load_subject", lambda _: (subject, Tok()))
     monkeypatch.setattr(cli, "Controller", lambda *_: object())
-    monkeypatch.setattr(f, "generate_raw", lambda *_: ["wrong answer"])
 
-    def edit(model, *_):
+    def generate(model, *_):
+        return ["base" if model.head.weight is original else "wrong answer"]
+
+    monkeypatch.setattr(f, "generate_raw", generate)
+
+    def edit(model, *_, protect):
+        assert protect == args.protect
         assert model.head.weight is not original
         before = model.head.weight[0:1].clone()
         model.head.weight[0].fill_(5)
@@ -113,11 +119,12 @@ def test_failed_checks_do_not_write_or_leave_changes(monkeypatch, tmp_path):
         tokenizer=None,
         device="cpu",
         ask=["where?"],
+        protect=protect,
         check=[],
         save=tmp_path / "patch",
         transfer=False,
     )
-    with pytest.raises(ValueError, match="not saving"):
+    with pytest.raises(ValueError, match="protected reply" if protect else "not saving"):
         cli.run(args)
     assert not args.save.exists()
     assert subject.head.weight is original and torch.equal(original, old)
