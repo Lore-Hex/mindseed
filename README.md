@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Programming neural circuits from English](data/wsp100/verified-programs/README.md).
+  MS-100M writes a 98-weight network and revises it using failing examples.
+  On the original unseen-family task (examples only), exact programs rose
+  from 41.0% to 73.5% in a paired run. The English tests use richer input.
 - [Can MS-100M write the weights itself?](data/wsp100/writer/README.md)
   It generated working arithmetic circuits from examples. On two new
   language models it answered 31/48 fact questions after editing, versus

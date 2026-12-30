@@ -1,0 +1,8 @@
+If both switches are off and the flag is down, write zero and lower the flag.
+If only the left switch is on and the flag is down, print one and lower the flag.
+When the flag is up and the right switch alone is lit, emit zero and leave the flag up.
+If both switches are lit and the flag is up, write one and raise the flag.
+If neither switch is on and the flag is up, print one and lower the flag.
+If only the right switch is on and the flag is down, print one and lower the flag.
+If both switches are on and the flag is down, print zero and raise the flag.
+When the flag is up and the left switch alone is lit, emit zero and leave the flag up.

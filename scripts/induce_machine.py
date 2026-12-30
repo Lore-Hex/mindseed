@@ -192,6 +192,14 @@ def train(args):
     report["unseen_bits"] = "".join(str(int(b)) for b in result)
     report["named"] = dict(zip(NAMED, score(model, named, args.device), strict=True))
     print(report["seen_sample"], report["unseen"], report["named"])
+    if args.save:
+        from safetensors.torch import save
+
+        state = {
+            k: p.detach().cpu().contiguous() for k, p in model.named_parameters() if p.requires_grad
+        }
+        with args.save.open("xb") as out:
+            out.write(save(state, metadata={"build": meta["build"], "split": "family"}))
     with args.report.open("x") as out:
         json.dump(report, out, indent=2, allow_nan=False)
 
@@ -206,9 +214,12 @@ if __name__ == "__main__":
     p.add_argument("--steps", type=int, default=2400)
     p.add_argument("--seed", type=int, default=120195)
     p.add_argument("--report", type=Path, required=True)
+    p.add_argument("--save", type=Path, help="Private MS-100M family-split adapter for repair")
     args = p.parse_args()
     if not args.tiny and not (args.build and args.tokenizer):
         p.error("supply --build and --tokenizer for MS-100M")
+    if args.save and (args.save.exists() or args.tiny or not args.family):
+        p.error("--save requires a fresh path, MS-100M and --family")
     if args.report.exists():
         p.error("report exists")
     os.umask(0o077)

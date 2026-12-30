@@ -1,0 +1,8 @@
+Print zero and keep the flag down whenever the flag is down and both switches are off.
+Print one and keep the flag up whenever the flag is up and both switches are off.
+Print one and raise the flag whenever the flag is down and only the right switch is on.
+Print zero and keep the flag up whenever the flag is up and only the right switch is on.
+Print one and keep the flag down whenever the flag is down and only the left switch is on.
+Print zero and lower the flag whenever the flag is up and only the left switch is on.
+Print zero and keep the flag down whenever the flag is down and both switches are on.
+Print one and keep the flag up whenever the flag is up and both switches are on.
