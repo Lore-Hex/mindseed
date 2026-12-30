@@ -1,0 +1,36 @@
+[
+  {
+    "sha256": "40739f2b82496a69b9f0bd6aff7a0f0cade7f48a5a4203afd331c873500ef42b",
+    "sources": {
+      "commands": 4507522,
+      "direct": 5343933,
+      "drop": 3002865,
+      "faq": 20002457,
+      "hotpot": 7505416,
+      "patches": 4125489,
+      "probes": 15997201,
+      "requests": 10739567,
+      "ropes": 1473499,
+      "squad": 11347053,
+      "tutorial": 30000282
+    },
+    "targets": 114045284
+  },
+  {
+    "sha256": "8dcebe700778f2700076b254fd0f8663e22c9c12d1fea62a39f61fb25f9b8b2d",
+    "sources": {
+      "commands": 4506553,
+      "direct": 5337546,
+      "drop": 2997028,
+      "faq": 19997456,
+      "hotpot": 7494440,
+      "patches": 4125027,
+      "probes": 16002799,
+      "requests": 10738619,
+      "ropes": 1463386,
+      "squad": 11343351,
+      "tutorial": 29999223
+    },
+    "targets": 114005428
+  }
+]

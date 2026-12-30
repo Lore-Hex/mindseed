@@ -1,0 +1,14 @@
+{
+  "marked_stops_per_half": [
+    106871,
+    106855
+  ],
+  "weighted": 14184890,
+  "root": "970381ed7b87ab57e2f2c511864f875d2760a9a9ef5f1c211e21c5273b252a64",
+  "half_targets": [
+    1000000000,
+    1000000000
+  ],
+  "distinct_windows": 1953126,
+  "repeated_windows": 0
+}

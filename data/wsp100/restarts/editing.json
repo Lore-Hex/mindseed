@@ -1,0 +1,32 @@
+{
+  "commands": {
+    "records": 200000,
+    "sha256": "bd6872e2ab86d2b784d59363b49466d2e2b33420139fe2ce1a7b76d9ed66cde5",
+    "tokens": 9014075,
+    "weighted": 527288,
+    "windows": 9013
+  },
+  "patches": {
+    "records": 80000,
+    "sha256": "ededee0cb29c6fce7c31eed14341fd7d7a1dde6c510ea2743048ae26a5ed3eb2",
+    "tokens": 8250516,
+    "weighted": 343314,
+    "windows": 8521
+  },
+  "probes": {
+    "records": 426712,
+    "sha256": "bb332fd5303b69e10dfa4f02189dade282bdf89ee6e0de8548b14fe4506e2ece",
+    "stops": 213726,
+    "tokens": 32000000,
+    "weighted": 7584725,
+    "windows": 32782,
+    "writes": 640622
+  },
+  "requests": {
+    "records": 480000,
+    "sha256": "edd0b10d9447d85fbe2121addd05382ce4dad48b414fb4cfc93794ef0bbc25ae",
+    "tokens": 21478186,
+    "weighted": 4580187,
+    "windows": 21073
+  }
+}
