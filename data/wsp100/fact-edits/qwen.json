@@ -1,0 +1,262 @@
+{
+  "task": "K_facts__open",
+  "device": "mps",
+  "variant": "precise",
+  "edit": {
+    "changed_weights": 23173,
+    "rows": 26,
+    "passes": 27,
+    "accepted": true,
+    "calls": [
+      {
+        "state": {
+          "kind": "facts",
+          "width": 896,
+          "observations": 12,
+          "remaining": 5,
+          "protected": true,
+          "memory": false,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "sample",
+        "requests_left": 50
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 896,
+          "observations": 12,
+          "remaining": 4,
+          "protected": true,
+          "memory": true,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "fit",
+        "requests_left": 43
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 896,
+          "observations": 12,
+          "remaining": 3,
+          "protected": true,
+          "memory": true,
+          "attempts": 1,
+          "result": "improved"
+        },
+        "action": "refine",
+        "requests_left": 23
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 896,
+          "observations": 12,
+          "remaining": 2,
+          "protected": true,
+          "memory": true,
+          "attempts": 2,
+          "result": "improved"
+        },
+        "action": "accept",
+        "requests_left": 23
+      }
+    ],
+    "calibration_deficit": [
+      7.042699813842773,
+      0.7255379557609558,
+      0.3788440525531769
+    ],
+    "controller": {
+      "build": "1b5cdb8e344dfcf9deb082b03644230573fc3745e65cbf40c0535aac905d1c53",
+      "sha256": "5bd7b774b10decff2332d365ac67b1a42fc970cfe32a1bbecba2c5859ab1a377",
+      "recipe": "format-restarts"
+    }
+  },
+  "before": {
+    "direct": 0,
+    "paraphrase": 0,
+    "hits": 0,
+    "n": 24,
+    "both": 0,
+    "multi": 0,
+    "exact": 0,
+    "extra": {
+      "direct": 0,
+      "paraphrase": 0,
+      "hits": 0,
+      "n": 24,
+      "both": 0,
+      "multi": 0,
+      "exact": 0
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "semantic": {
+      "exact": 0,
+      "new_wrapper": 0,
+      "rewrite": 0,
+      "exact_bits": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "control_bits": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "controls": 12
+    },
+    "tokens": 37526,
+    "nll": 3.064907045752239,
+    "input": {
+      "n": 1806,
+      "nll": 2.285141058250427
+    },
+    "target": {
+      "n": 1806,
+      "nll": 1.6004190003734635
+    }
+  },
+  "after": {
+    "direct": 12,
+    "paraphrase": 11,
+    "hits": 23,
+    "n": 24,
+    "both": 11,
+    "multi": 0,
+    "exact": 20,
+    "extra": {
+      "direct": 9,
+      "paraphrase": 12,
+      "hits": 21,
+      "n": 24,
+      "both": 9,
+      "multi": 0,
+      "exact": 19
+    },
+    "controls": {
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "intrusions": 0
+    },
+    "semantic": {
+      "exact": 18,
+      "new_wrapper": 9,
+      "rewrite": 9,
+      "exact_bits": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "control_bits": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "controls": 12
+    },
+    "tokens": 37526,
+    "nll": 3.0800388845433986,
+    "input": {
+      "n": 1806,
+      "nll": 2.3806597865223655
+    },
+    "target": {
+      "n": 1806,
+      "nll": 1.6565772900331392
+    }
+  },
+  "nll_change": 0.015131838791159424
+}

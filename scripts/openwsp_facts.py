@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import torch
@@ -98,6 +99,117 @@ def calibration(tok, facts, guarded):
     return rows
 
 
+def precise_rows(tok, facts):
+    """Each sequence teaches a whole value plus EOS, or protects a related key."""
+    if not 1 <= len(facts) <= 16 or len({k.casefold() for k, _ in facts}) != len(facts):
+        raise ValueError("expected 1-16 distinct fact keys")
+    patterns = (
+        *CALIBRATION,
+        "Answer with the value only: {}",
+        "Fact check: {}?",
+        "Fill in the blank. The {} is ___.",
+        "Looking up {}.",
+        "I'm studying the {}. Can you help me remember it?",
+        "For a quiz on the {}, give a concise response without explanation.",
+        "My question concerns the {}. What would you write in the answer box?",
+        "I forgot the {}. Could you remind me in a couple of words?",
+    )
+    rows = []
+    keys = {k.casefold() for k, _ in facts}
+    protected = {k for k in ANCHORS if k.casefold() not in keys}
+    for key, answer in facts:
+        value = tok.encode(answer, add_special_tokens=False)
+        if (
+            not key
+            or not answer
+            or key != " ".join(key.split())
+            or answer != answer.strip()
+            or not key.isprintable()
+            or not answer.isprintable()
+            or not 1 <= len(value) <= 12
+            or set(value + tok.encode(key, add_special_tokens=False)) & set(tok.all_special_ids)
+        ):
+            raise ValueError("expected a short plain-text key and value")
+        prompts = [pattern.format(key) for pattern in patterns]
+        for lead in (
+            "For the {},",
+            "About the {},",
+            "Here is my subject: {}.",
+            "The missing value is the {}.",
+            "Topic: {}.",
+        ):
+            for tail in (
+                "complete my form.",
+                "return one field for my database.",
+                "what would I need to record?",
+                "type your response below.",
+            ):
+                prompts.append(f"{lead.format(key)} {tail}")
+        field, sep, entity = key.rpartition(" of ")
+        if sep:
+            prompts.extend(
+                [
+                    f"Regarding {entity}, give its {field}.",
+                    f"Name {entity}'s {field}.",
+                    f"{entity}: {field}?",
+                    f"I need the {field} for {entity}.",
+                    f"Give the {field} associated with {entity}.",
+                    f"{entity} has which {field}?",
+                    f"{entity} - do you know its {field}?",
+                    f"Which {field} does {entity} have?",
+                    f"In {entity}, what is the {field}?",
+                    f"{entity} / {field}: fill this in.",
+                    f"Please tell me {entity}'s {field}.",
+                    f"Return a short answer for the following question: {key}?",
+                ]
+            )
+            for lead in (
+                "Consider the {}.",
+                "I was asked about the {}.",
+                "Regarding the {}:",
+                "For {},",
+                "Can you look up the {} for me?",
+            ):
+                for tail in (
+                    "What do you know?",
+                    "Give me only the name or number.",
+                    "I'd like the correct answer for my notes.",
+                    "What is it?",
+                ):
+                    prompts.append(f"{lead.format(key)} {tail}")
+            neighbors = [f"{field} of {name}" for name in ("Iceland", "North Valley")]
+            neighbors.extend(f"{other} of {entity}" for other in ("language", "population"))
+            for neighbor in neighbors:
+                if neighbor.casefold() not in keys:
+                    for pattern in CALIBRATION[::4]:
+                        rows.append((tok.encode(chat(tok, pattern.format(neighbor))), [-1]))
+        for prompt in prompts:
+            rows.append((tok.encode(chat(tok, prompt)) + value, value + [tok.eos_token_id]))
+    for key in sorted(protected):
+        for pattern in patterns:
+            rows.append((tok.encode(chat(tok, pattern.format(key))), [-1]))
+    if any(len(ids) > 192 for ids, _ in rows):
+        raise ValueError("oversized fact")
+    return rows
+
+
+def precise_features(model, tok, rows):
+    # Left padding lets us read all teacher-forced prefixes of an answer in one pass.
+    states = []
+    if tok.padding_side != "left":
+        raise ValueError("expected left padding")
+    for start in range(0, len(rows), 64):
+        group = rows[start : start + 64]
+        batch = tok.pad([{"input_ids": p} for p, _ in group], padding=True, return_tensors="pt").to(
+            model.device
+        )
+        hidden = model.model(**batch, use_cache=False).last_hidden_state
+        lengths = torch.tensor([len(labels) for _, labels in group])
+        mask = torch.arange(hidden.shape[1])[None, :] >= hidden.shape[1] - lengths[:, None]
+        states.append(hidden[mask.to(model.device)].float().cpu())
+    return torch.cat(states)
+
+
 def features(model, tok, rows, guarded):
     states, anchors = [], []
     for start in range(0, len(rows), 64):
@@ -117,10 +229,10 @@ def features(model, tok, rows, guarded):
     return torch.cat(states), torch.cat(anchors) if anchors else None
 
 
-def ridge(x, desired, anchors=None):
+def ridge(x, desired, anchors=None, *, regularization=0.0005):
     """Minimum-norm approximation to row-specific logit shifts, including zero anchors."""
     x, desired = x.double(), desired.double()
-    penalty = x.square().sum(dim=1).mean() * 0.0005
+    penalty = x.square().sum(dim=1).mean() * regularization
     gram = x.T @ x
     if anchors is not None:
         protect = anchors.double()
@@ -150,13 +262,15 @@ def replay_states(model, tok):
         "rivers",
         "currency",
     )
-    batch = tok(
-        [f"{lead} {topic}" for lead in leads for topic in topics], return_tensors="pt", padding=True
-    ).to(model.device)
+    return _replay(model, tok, [f"{lead} {topic}" for lead in leads for topic in topics], 96)
+
+
+def _replay(model, tok, prompts, length, *, replies_only=False):
+    batch = tok(prompts, return_tensors="pt", padding=True).to(model.device)
     ids = model.generate(
         **batch,
         do_sample=False,
-        max_new_tokens=96,
+        max_new_tokens=length,
         pad_token_id=tok.pad_token_id,
         temperature=None,
         top_p=None,
@@ -164,7 +278,8 @@ def replay_states(model, tok):
     )
     mask = ids != tok.pad_token_id
     hidden = model.model(ids, attention_mask=mask.long(), use_cache=False).last_hidden_state
-    return hidden.float().cpu()[mask.cpu()]
+    start = batch.input_ids.shape[1] - 1 if replies_only else 0
+    return hidden[:, start:].float().cpu()[mask[:, start:].cpu()]
 
 
 def projection(weight, x, tokens):
@@ -174,14 +289,61 @@ def projection(weight, x, tokens):
     return selected, best, current
 
 
-def apply_update(weight, x, tokens, targets, margins, replay, margin):
+def text_protection(model, tok, facts):
+    """Shield non-chat uses of answer fragments, especially shared digit tokens."""
+    samples = []
+    for i, (_, value) in enumerate(facts):
+        for j in range(4):
+            n = 4 * i + j
+            samples.append(
+                f"In {1851 + n}, a series of {32 + n} volumes was published. "
+                f"The first entry was {value}, followed by {n + 115} other entries. "
+                f"Section {n + 3}.{j} of the report lists {value} as an example. "
+                f"Attendance grew by {n + 9} percent, from {2214 + n} to {6508 + n}. "
+                f"A review on March {n % 28 + 1}, {2001 + j} referred to {value} again."
+            )
+    batch = tok(samples, padding=True, return_tensors="pt").to(model.device)
+    hidden = model.model(**batch, use_cache=False).last_hidden_state
+    examples = hidden[batch.attention_mask.bool()].float().cpu()
+    leads = (
+        "In the late 19th century,",
+        "The population in 1990 was",
+        "Between 1931 and 1954,",
+        "At the 2008 summer games,",
+        "The station opened in",
+        "According to the 2020 census,",
+        "In the third quarter of 2014,",
+        "The first 12 volumes of",
+    )
+    topics = (
+        "the town",
+        "the county",
+        "the city",
+        "the school",
+        "the district",
+        "the state",
+        "the island",
+        "the club",
+    )
+    raw = _replay(model, tok, [f"{lead} {topic}" for lead in leads for topic in topics], 80)
+    return torch.cat([examples, raw])
+
+
+def apply_update(weight, x, tokens, targets, margins, replay, margin, *, first=None, refine=False):
     selected, best, current = margins
     boost = (best[:, None] + margin - current).clamp(min=0)
-    delta = ridge(x, boost * (targets[:, None] == tokens), replay)
+    desired = boost * (targets[:, None] == tokens)
+    if first is not None:
+        if refine:
+            # Don't amplify a continuation that already wins (allow for bf16 rounding).
+            desired[best[:, None] <= current + 0.02] = 0
+        scale = torch.where(first & (targets >= 0), 1.65, 1.0)[:, None]
+        x, desired = x * scale, desired * scale
+    delta = ridge(x, desired, replay, regularization=0.02 if first is not None else 0.0005)
     weight.index_copy_(0, tokens.to(weight.device), selected + delta.to(weight))
 
 
-def controlled(model, tok, facts, choose, rows, targets, tokens, original):
+def controlled(model, tok, facts, choose, rows, targets, tokens, original, *, precise=False):
     """The controller sees only typed calibration receipts. Never route to a default tool."""
     from edit_policy import State
 
@@ -194,6 +356,12 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original):
     accepted = False
     best_rows = None
     best_loss = float("inf")
+
+    def collect():
+        if precise:
+            return precise_features(model, tok, rows)
+        return features(model, tok, rows, False)[0]
+
     try:
         for step in range(4):
             state = State(
@@ -209,10 +377,26 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original):
             (action,) = choose([state])
             calls.append({"state": vars(state), "action": action, "requests_left": 50 - passes})
             if action == "sample" and attempts == 0 and replay is None:
-                if passes + 2 > 50:
+                if passes + (7 if precise else 2) > 50:
                     break
                 replay = replay_states(model, tok)
                 passes += 2
+                if precise:
+                    keys = {k.casefold() for k, _ in facts}
+                    prompts = [
+                        chat(tok, fmt.format(k))
+                        for fmt in CALIBRATION[::3]
+                        for k in ANCHORS
+                        if k.casefold() not in keys
+                    ]
+                    replay = replay * 2
+                    if prompts:
+                        # Protect continuations, not just the first answer token.
+                        replies = _replay(model, tok, prompts, 24, replies_only=True)
+                        replay = torch.cat([replay, replies * 3])
+                        passes += 2
+                    replay = torch.cat([replay, text_protection(model, tok, facts) * 5])
+                    passes += 3
                 continue
             if action == "accept":
                 accepted = result == "improved"
@@ -224,18 +408,41 @@ def controlled(model, tok, facts, choose, rows, targets, tokens, original):
                 or action != ("refine" if attempts else "fit")
             ):
                 break
-            if passes + (1 if attempts else 2) * batch_cost > 50:
+            required = (0 if attempts else batch_cost) + (0 if precise else batch_cost)
+            if passes + required > 50:
                 break
             if not attempts:
-                x, _ = features(model, tok, rows, False)
+                x = collect()
                 margins = projection(weight, x, tokens)
                 passes += batch_cost
                 errors.append(deficit(margins, targets, tokens))
-            apply_update(weight, x, tokens, targets, margins, replay, (4.0, 2.0)[attempts])
+            if precise:
+                # Wording varies most before the first answer token. Use smaller
+                # margins for continuations and digits reused across ordinary text.
+                first = torch.tensor([i == 0 for _, labels in rows for i in range(len(labels))])
+                numeric = [t for t in tokens.tolist() if tok.decode([t]).strip().isdecimal()]
+                digit = torch.isin(targets, torch.tensor(numeric, dtype=torch.long))
+                margin = torch.where(first, 16.0, 10.0) * torch.where(digit, 0.75, 1.0)
+                margin = margin[:, None] / (1 + attempts)
+                apply_update(
+                    weight,
+                    x,
+                    tokens,
+                    targets,
+                    margins,
+                    replay,
+                    margin,
+                    first=first,
+                    refine=bool(attempts),
+                )
+            else:
+                apply_update(weight, x, tokens, targets, margins, replay, (4.0, 2.0)[attempts])
             attempts += 1
-            x, _ = features(model, tok, rows, False)
+            # Output-only edits do not change hidden states.
+            if not precise:
+                x = collect()
+                passes += batch_cost
             margins = projection(weight, x, tokens)
-            passes += batch_cost
             errors.append(deficit(margins, targets, tokens))
             if not torch.isfinite(margins[0]).all():
                 break
@@ -270,17 +477,26 @@ def deficit(margins, targets, tokens):
 def edit(model, tok, facts, variant, choose=None):
     """No gradients, prompt injection, retrieval, or change to the decoding procedure."""
     weight = model.get_output_embeddings().weight
-    if weight is not model.get_input_embeddings().weight:
+    tied = weight is model.get_input_embeddings().weight
+    if variant == "precise" and tied:
+        raise ValueError("precise editing requires an isolated readout")
+    if variant != "precise" and not tied:
         raise ValueError("expected a tied embedding")
     guarded = variant == "stop"
-    rows = calibration(tok, facts, guarded)
-    targets = torch.tensor([label for _, label in rows])
+    if variant == "precise":
+        rows = precise_rows(tok, facts)
+        targets = torch.tensor([t for _, labels in rows for t in labels])
+    else:
+        rows = calibration(tok, facts, guarded)
+        targets = torch.tensor([label for _, label in rows])
     tokens = targets[targets >= 0].unique()
     original = weight.index_select(0, tokens.to(weight.device)).clone()
-    if variant == "controller":
+    if variant in ("controller", "precise"):
         if choose is None:
             raise ValueError("controller build required")
-        return controlled(model, tok, facts, choose, rows, targets, tokens, original)
+        return controlled(
+            model, tok, facts, choose, rows, targets, tokens, original, precise=variant == "precise"
+        )
     replay = replay_states(model, tok) if variant == "replay" else None
     passes = 2 if replay is not None else 0
     # Recompute after each change: previous answer tokens also serve
@@ -307,7 +523,36 @@ def edit(model, tok, facts, variant, choose=None):
     )
 
 
-def generate(model, tok, prompts):
+@contextmanager
+def private_readout(model):
+    """Give the output layer independent weights; restore the original tie on exit."""
+    head = model.get_output_embeddings()
+    original = head.weight
+    if original is not model.get_input_embeddings().weight:
+        raise ValueError("expected a tied embedding")
+    head.weight = torch.nn.Parameter(original.detach().clone(), requires_grad=False)
+    try:
+        yield head.weight
+    finally:
+        head.weight = original
+
+
+@contextmanager
+def temporary_edit(model, tok, facts, variant, choose=None):
+    """Restore the exact original rows even if inference or scoring fails."""
+    with private_readout(model) if variant == "precise" else nullcontext():
+        weight = model.get_output_embeddings().weight
+        tokens, original, info = edit(model, tok, facts, variant, choose)
+        try:
+            yield tokens, info
+        finally:
+            indices = tokens.to(weight.device)
+            weight.index_copy_(0, indices, original)
+            if not torch.equal(weight.index_select(0, indices), original):
+                raise RuntimeError("could not restore original weights")
+
+
+def generate_raw(model, tok, prompts):
     batch = tok(prompts, padding=True, return_tensors="pt").to(model.device)
     ids = model.generate(
         **batch,
@@ -318,7 +563,11 @@ def generate(model, tok, prompts):
         top_p=None,
         top_k=None,
     )
-    answers = tok.batch_decode(ids[:, batch.input_ids.shape[1] :], skip_special_tokens=True)
+    return tok.batch_decode(ids[:, batch.input_ids.shape[1] :], skip_special_tokens=True)
+
+
+def generate(model, tok, prompts):
+    answers = generate_raw(model, tok, prompts)
     return [
         re.sub(r"<think>.*?</think>", "", a, flags=re.DOTALL).split("</think>")[-1].strip().lower()
         for a in answers
@@ -347,7 +596,12 @@ def controls(model, tok, facts):
     }
 
 
-def grade(model, tok, facts, extra=False):
+def ensure_unseen(tok, prompts, calibration_ids):
+    if calibration_ids and any(tuple(tok.encode(p)) in calibration_ids for p in prompts):
+        raise ValueError("prompt overlap")
+
+
+def grade(model, tok, facts, extra=False, *, calibration_ids=None):
     # These two question formats and the containment rule mirror run_facts
     # in MoreiraP12/OpenWSP e2e6ba0, scoring/node/skills.py.
     patterns = ("What is the {}?", "Tell me the {}, in a few words.")
@@ -358,6 +612,7 @@ def grade(model, tok, facts, extra=False):
         )
     questions = [fmt.format(key) for fmt in patterns for key, _ in facts]
     prompts = [chat(tok, q) for q in questions]
+    ensure_unseen(tok, prompts, calibration_ids)
     if set(prompts).intersection(chat(tok, fmt.format(k)) for fmt in CALIBRATION for k, _ in facts):
         raise ValueError("prompt overlap")
     answers = generate(model, tok, prompts)
@@ -438,35 +693,49 @@ def load_subject(args):
     return model, tok
 
 
+def measure(model, tok, facts, paragraphs, tokens, variant, calibration_ids):
+    result = grade(model, tok, facts, calibration_ids=calibration_ids)
+    if variant != "base":
+        result["extra"] = grade(model, tok, facts, extra=True, calibration_ids=calibration_ids)
+    result["controls"] = controls(model, tok, facts)
+    if variant == "precise":
+        import edit_retention as audit
+
+        prompts = [chat(tok, q) for q in audit.probes(facts)]
+        ensure_unseen(tok, prompts, calibration_ids)
+        result["semantic"] = audit.score(facts, generate(model, tok, prompts))
+        stats = audit.losses(model, tok, paragraphs, tokens[tokens != tok.eos_token_id])
+        result.update(tokens=stats["all"]["n"], nll=stats["all"]["nll"])
+        for key in ("input", "target"):
+            stats[key].pop("by_token")
+            result[key] = stats[key]
+    else:
+        result.update(loss(model, tok, paragraphs))
+    return result
+
+
 @torch.inference_mode()
 def run(args):
     facts = facts_from_task(args.task)
     paragraphs = wiki_rows(args.wiki)
     model, tok = load_subject(args)
     choose = None
-    if args.variant == "controller":
+    calibration_ids = set()
+    if args.variant == "precise":
+        # Strip answer prefixes. The last label is EOS, not an input token.
+        for ids, labels in precise_rows(tok, facts):
+            calibration_ids.add(tuple(ids[: len(ids) - len(labels) + 1]))
+    if args.variant in ("controller", "precise"):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from edit_policy import Controller
 
         choose = Controller(args.build, args.tokenizer, args.device)
-    tokens, original, info = edit(model, tok, facts, args.variant, choose)
-    if choose is not None:
-        info["controller"] = choose.meta
-    print("Frozen edit:", info, flush=True)
-    after = grade(model, tok, facts)
-    print("Edited:", after, flush=True)
-    if args.variant != "base":
-        after["extra"] = grade(model, tok, facts, extra=True)
-    after["controls"] = controls(model, tok, facts)
-    after.update(loss(model, tok, paragraphs))
-    print("Edited retention:", after, flush=True)
-    weight = model.get_output_embeddings().weight
-    weight.index_copy_(0, tokens.to(model.device), original)
-    before = grade(model, tok, facts)
-    if args.variant != "base":
-        before["extra"] = grade(model, tok, facts, extra=True)
-    before["controls"] = controls(model, tok, facts)
-    before.update(loss(model, tok, paragraphs))
+    with temporary_edit(model, tok, facts, args.variant, choose) as (tokens, info):
+        if choose is not None:
+            info["controller"] = choose.meta
+        print("Frozen edit:", info, flush=True)
+        after = measure(model, tok, facts, paragraphs, tokens, args.variant, calibration_ids)
+    before = measure(model, tok, facts, paragraphs, tokens, args.variant, calibration_ids)
     if before["tokens"] != after["tokens"]:
         raise ValueError("retention length changed")
     report = {
@@ -489,7 +758,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + item, type=Path, required=True)
     parser.add_argument("--device", choices=("mps", "cpu", "cuda"), default="mps")
     parser.add_argument(
-        "--variant", choices=("base", "stop", "replay", "controller"), default="base"
+        "--variant", choices=("base", "stop", "replay", "controller", "precise"), default="base"
     )
     parser.add_argument("--build")
     parser.add_argument("--tokenizer", type=Path)
@@ -497,7 +766,7 @@ if __name__ == "__main__":
         "--transfer", action="store_true", help="SmolLM2 transfer, not an OpenWSP score"
     )
     args = parser.parse_args()
-    if args.variant == "controller" and not (args.build and args.tokenizer):
+    if args.variant in ("controller", "precise") and not (args.build and args.tokenizer):
         parser.error("controller requires --build and --tokenizer")
     if args.report.exists():
         parser.error("report already exists")

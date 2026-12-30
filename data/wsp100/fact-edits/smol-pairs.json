@@ -1,0 +1,133 @@
+{
+  "edit": {
+    "changed_weights": 16594,
+    "rows": 29,
+    "passes": 27,
+    "accepted": true,
+    "calls": [
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 5,
+          "protected": true,
+          "memory": false,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "sample",
+        "requests_left": 50
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 4,
+          "protected": true,
+          "memory": true,
+          "attempts": 0,
+          "result": "pending"
+        },
+        "action": "fit",
+        "requests_left": 43
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 3,
+          "protected": true,
+          "memory": true,
+          "attempts": 1,
+          "result": "improved"
+        },
+        "action": "refine",
+        "requests_left": 23
+      },
+      {
+        "state": {
+          "kind": "facts",
+          "width": 576,
+          "observations": 12,
+          "remaining": 2,
+          "protected": true,
+          "memory": true,
+          "attempts": 2,
+          "result": "improved"
+        },
+        "action": "accept",
+        "requests_left": 23
+      }
+    ],
+    "calibration_deficit": [
+      7.054039478302002,
+      0.9044079184532166,
+      0.34821203351020813
+    ]
+  },
+  "before": {
+    "direct": 0,
+    "rewrite": 0,
+    "correct": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "wrong_field": 0
+  },
+  "after": {
+    "direct": 10,
+    "rewrite": 7,
+    "correct": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false
+    ],
+    "wrong_field": 0
+  }
+}

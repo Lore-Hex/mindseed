@@ -1,0 +1,191 @@
+[
+  {
+    "variant": "tied, reply replay",
+    "qwen": {
+      "exact": 19,
+      "extra": 15,
+      "semantic": 9,
+      "broken": 0,
+      "nll_change": 0.03217680153788072,
+      "input_change": 0.27667459875580436,
+      "target_change": -0.015862610291889512
+    },
+    "smol": {
+      "exact": 9,
+      "extra": 7,
+      "semantic": 5,
+      "broken": 2,
+      "nll_change": 0.043184171482395506,
+      "input_change": 0.35534759492695844,
+      "target_change": -0.026446593097241733
+    }
+  },
+  {
+    "variant": "tied, smaller update",
+    "qwen": {
+      "exact": 17,
+      "extra": 9,
+      "semantic": 9,
+      "broken": 0,
+      "nll_change": 0.025091586657988607,
+      "input_change": 0.19807075344839165,
+      "target_change": -0.025495866254839017
+    },
+    "smol": {
+      "exact": 12,
+      "extra": 7,
+      "semantic": 9,
+      "broken": 2,
+      "nll_change": 0.03254746641851902,
+      "input_change": 0.26325753583551137,
+      "target_change": -0.04693720646365418
+    }
+  },
+  {
+    "variant": "separate output",
+    "qwen": {
+      "exact": 24,
+      "extra": 19,
+      "semantic": 13,
+      "broken": 0,
+      "nll_change": 0.04431154864294706,
+      "input_change": 0.3925960023752726,
+      "target_change": 0.02630947852747667
+    },
+    "smol": {
+      "exact": 17,
+      "extra": 9,
+      "semantic": 16,
+      "broken": 1,
+      "nll_change": 0.06930056529282691,
+      "input_change": 0.5475709365559176,
+      "target_change": 0.05126747461114434
+    }
+  },
+  {
+    "variant": "add text anchors",
+    "qwen": {
+      "exact": 24,
+      "extra": 16,
+      "semantic": 12,
+      "broken": 0,
+      "nll_change": 0.02619952963829153,
+      "input_change": 0.22987937594523267,
+      "target_change": 0.0028079858425851256
+    },
+    "smol": {
+      "exact": 14,
+      "extra": 5,
+      "semantic": 8,
+      "broken": 1,
+      "nll_change": 0.028113994092719086,
+      "input_change": 0.21984682505245123,
+      "target_change": 0.03556314430388818
+    }
+  },
+  {
+    "variant": "smaller continuation margin",
+    "qwen": {
+      "exact": 15,
+      "extra": 13,
+      "semantic": 8,
+      "broken": 0,
+      "nll_change": 0.0235855686258728,
+      "input_change": 0.1311255043263797,
+      "target_change": 0.04316276444482137
+    },
+    "smol": {
+      "exact": 10,
+      "extra": 3,
+      "semantic": 7,
+      "broken": 1,
+      "nll_change": 0.016395057520051548,
+      "input_change": 0.09701718304699813,
+      "target_change": 0.06675536253093739
+    }
+  },
+  {
+    "variant": "numeric text replay",
+    "qwen": {
+      "exact": 19,
+      "extra": 14,
+      "semantic": 11,
+      "broken": 0,
+      "nll_change": 0.013033542849889557,
+      "input_change": 0.08838851132482795,
+      "target_change": 0.01825627235599625
+    },
+    "smol": {
+      "exact": 10,
+      "extra": 4,
+      "semantic": 9,
+      "broken": 1,
+      "nll_change": 0.012948880621878267,
+      "input_change": 0.08422128008252994,
+      "target_change": -0.005904986285275138
+    }
+  },
+  {
+    "variant": "increase first-token weight",
+    "qwen": {
+      "exact": 22,
+      "extra": 20,
+      "semantic": 20,
+      "broken": 1,
+      "nll_change": 0.026250941599045508,
+      "input_change": 0.16867715043537945,
+      "target_change": 0.12128780364737968
+    },
+    "smol": {
+      "exact": 17,
+      "extra": 15,
+      "semantic": 14,
+      "broken": 1,
+      "nll_change": 0.026535431361926598,
+      "input_change": 0.15909264331321982,
+      "target_change": 0.08160421346444857
+    }
+  },
+  {
+    "variant": "stronger regularization by replay",
+    "qwen": {
+      "exact": 21,
+      "extra": 18,
+      "semantic": 16,
+      "broken": 0,
+      "nll_change": 0.014802291870200435,
+      "input_change": 0.09972759291609812,
+      "target_change": 0.04412862068474599
+    },
+    "smol": {
+      "exact": 11,
+      "extra": 7,
+      "semantic": 10,
+      "broken": 1,
+      "nll_change": 0.013417007582146923,
+      "input_change": 0.08441971116989277,
+      "target_change": 0.010881520581794257
+    }
+  },
+  {
+    "variant": "frozen, digit-aware margins",
+    "qwen": {
+      "exact": 20,
+      "extra": 19,
+      "semantic": 18,
+      "broken": 0,
+      "nll_change": 0.015131838791159424,
+      "input_change": 0.09551872827193852,
+      "target_change": 0.05615828965967573
+    },
+    "smol": {
+      "exact": 16,
+      "extra": 10,
+      "semantic": 11,
+      "broken": 1,
+      "nll_change": 0.013693684487149582,
+      "input_change": 0.08081879905661493,
+      "target_change": 0.01605808887590965
+    }
+  }
+]

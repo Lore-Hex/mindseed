@@ -53,9 +53,13 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
-- [MS-100M WSP comparison and replacement curriculum](data/wsp100/README.md).
-  The corrections-only model lost the 50M tool protocol. The new 2B mix
-  restores direct tasks, tool calls and reading. It has not been trained yet.
+- [Edit a local language model](data/wsp100/fact-edits/README.md).
+  MS-100M directs a tool that changes output weights in Qwen or SmolLM2.
+  Reopen a private patch without the facts or controller. Reworded questions
+  still fail, especially when one subject has multiple facts.
+- [MS-100M WSP comparison](data/wsp100/README.md) and [2B-token restart
+  results](data/wsp100/restarts/README.md). The controller learned when to
+  call the tools, not how to compute the weight changes itself.
 - [MS-100M: correcting facts from natural language](data/corrections/README.md).
   Two billion fresh targets improved ARC-Easy over the midpoint, but the
   model applied none of 16 handwritten corrections. Keep edits reversible.
