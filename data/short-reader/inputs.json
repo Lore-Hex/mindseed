@@ -1,0 +1,26 @@
+{
+  "counts_sha256": "e1289575876722d42613fd438ac72a252b554909b206f5648a6db83db2573788",
+  "runs": [
+    {
+      "distinct_windows": 139868,
+      "marked": 912116,
+      "name": "format-dense7",
+      "sha256": "9c2a63bb553fb42cb0a501091bfbacdc7281100637d8ce56a9429e07e7713da9",
+      "targets": 142857142
+    },
+    {
+      "distinct_windows": 139868,
+      "marked": 912116,
+      "name": "format-prose7",
+      "sha256": "0f7b62d88fd9383e6924ed13580891a6429ea38778b22404eb4a569c26e3520c",
+      "targets": 142857142
+    },
+    {
+      "distinct_windows": 139868,
+      "marked": 998046,
+      "name": "format-random7",
+      "sha256": "473067bf0f889acaf9aae45b425923f12d490f69329617f94723088b97ca90af",
+      "targets": 142857142
+    }
+  ]
+}

@@ -25,8 +25,8 @@ def test_billion_receipt(name, monkeypatch):
         recipe=name,
         root=gpu.public_root(name),
         sha256=hashlib.sha256(b"GGUF1").hexdigest(),
-        targets=10**9,
-        last_lr=gpu.trial_rate(gpu.STEPS - 1, name),
+        targets=gpu.trial_budget(name),
+        last_lr=gpu.trial_rate(gpu.trial_steps(name) - 1, name),
         answer_weight=gpu.ANSWER_WEIGHT.get(name, 32),
     )
 
@@ -37,6 +37,7 @@ def test_billion_receipt(name, monkeypatch):
     for bad in [
         {"midpoint_targets": 10**9},
         {"targets": 2 * 10**9},
+        {"targets": 10**9 if name in gpu.SHORT_RUNS else gpu.SHORT_BUDGET},
         {"last_lr": gpu.trial_rate(gpu.STEPS - 1, gpu.RESTARTS)},
         {"root": gpu.public_root(gpu.RESTARTS)},
         {"answer_weight": 1},
@@ -44,6 +45,34 @@ def test_billion_receipt(name, monkeypatch):
     ]:
         with pytest.raises(ValueError):
             unpack(**bad)
+
+
+@pytest.mark.parametrize("name", gpu.SHORT_RUNS)
+def test_short_schedule(name):
+    args = ["cache-" + name, "kernels", "--profile", "ms-100m", "--public-mix", name]
+    parsed = gpu.parse_args(args)
+    assert parsed.steps == 1093 and parsed.fused_qk and parsed.rank_cache
+    assert gpu.trial_budget(name) == 142857142
+    assert gpu.trial_rate(54, name) > gpu.trial_rate(54, "format-base1b")
+    assert gpu.trial_rate(1092, name) < 0.000061
+    for bad in [["--steps", "1093"], ["--single"], ["--private-return"], ["--profile", "ms-50m"]]:
+        with pytest.raises(SystemExit):
+            gpu.parse_args(args + bad)
+
+
+def test_no_split_in_short_reader():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("sentencepiece")
+    import short_reader as short
+
+    big = [1] + [44] * 1019 + [2]
+    small = [1, 42, 8194]
+    stream = np.array([3, *small, len(big), *big, 3, *small], dtype="<u2")
+    packed = list(short.bins(stream))
+    assert sorted(sum(map(len, group)) for group in packed) == [3, 1024]
+    assert sum(int(doc[-1] == 8194) for group in packed for doc in group) == 2
+    with pytest.raises(ValueError):
+        list(short.bins(stream[:-1]))
 
 
 def test_sequential_returns(tmp_path, monkeypatch):

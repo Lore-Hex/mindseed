@@ -69,6 +69,8 @@ def main():
                       help="three public 1B trials on one node, fresh processes and recipients")
     mode.add_argument("--published-billion", action="store_true",
                       help="compare paired source passages, rewrites and SYNTH")
+    mode.add_argument("--short-reader", action="store_true",
+                      help="one-seventh budget, dense lessons and two matching controls")
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
@@ -77,6 +79,9 @@ def main():
     if (subprocess.check_output(["findmnt", "-n", "-o", "FSTYPE", "--target", str(RAM)]).strip()
             != b"tmpfs" or len(Path("/proc/swaps").read_text().splitlines()) != 1):
         raise RuntimeError("expected tmpfs with no swap")
+    if args.short_reader:
+        from bench_8gpu import SHORT_RUNS
+        return run_jobs(SHORT_RUNS, sequential=True)
     if args.reading_billion or args.published_billion:
         from bench_8gpu import PUBLISHED_RUNS, READING_RUNS
         return run_jobs(PUBLISHED_RUNS if args.published_billion else READING_RUNS, sequential=True)
@@ -142,7 +147,7 @@ def train_once(recipe, recipient, destination):
                        CUDA_CACHE_DISABLE="0", CUDA_CACHE_PATH=str(WORK / "cuda-cache"))
         command = [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-" + recipe,
                    "kernels", "--public-mix", recipe]
-        from bench_8gpu import DOUBLE_RUNS, WIDE_RECIPES
+        from bench_8gpu import DOUBLE_RUNS, WIDE_RECIPES, trial_budget
         wide = recipe in WIDE_RECIPES
         if wide:
             command += ["--profile", "ms-100m"]
@@ -162,7 +167,7 @@ def train_once(recipe, recipient, destination):
         info = json.loads(output)
         profile = "ms-100m" if wide else "ms-50m"
         blob = (WORK / (profile + ".gguf")).read_bytes()
-        if (info["q8_bytes"] != len(blob) or info["targets"] != (2 if recipe in DOUBLE_RUNS else 1)*10**9
+        if (info["q8_bytes"] != len(blob) or info["targets"] != trial_budget(recipe)
                 or info["profile"] != profile or not blob.startswith(b"GGUF")):
             raise ValueError("incomplete benchmark")
         midpoint = b""

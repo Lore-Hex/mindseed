@@ -34,7 +34,7 @@ def unpack(data, recipe=gpu.CORRECTIONS):
         and info["profile"] == PROFILE
         and info["root"] == gpu.public_root(name)
         and info["parameters"] == PARAMETERS
-        and info["targets"] == checkpoints * gpu.BUDGET
+        and info["targets"] == gpu.trial_budget(name)
         and 0 < info["train_seconds"] < 900
         and (not any(k.startswith("midpoint") for k in info) if single else (
             info["midpoint_targets"] == gpu.BUDGET
@@ -53,7 +53,7 @@ def unpack(data, recipe=gpu.CORRECTIONS):
         and info["attested"] is False
         and (info["blocks"], info["ffn_width"]) == (12, 2112)
         and info["scaled_norms"] is False
-        and math.isclose(info["last_lr"], gpu.trial_rate(checkpoints * gpu.STEPS - 1, name))
+        and math.isclose(info["last_lr"], gpu.trial_rate(gpu.trial_steps(name) - 1, name))
         and info["qk_relative_errors"]
         and all(math.isfinite(v) and 0 <= v < 0.03 for v in info["qk_relative_errors"].values())
         and info["after"]
@@ -81,8 +81,8 @@ def save(data, revision, recipe=gpu.CORRECTIONS):
             "confidential": False,
             "attested": False,
             "seed": 42,
-            "tokens": i * gpu.BUDGET,
-            "schedule_targets": len(models) * gpu.BUDGET,
+            "tokens": info["targets"] if len(models) == 1 else i * gpu.BUDGET,
+            "schedule_targets": info["targets"],
             "quant": "Q8_0",
             "parameters": PARAMETERS,
             "gpu": "8xB300",

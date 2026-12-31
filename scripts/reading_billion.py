@@ -385,14 +385,16 @@ def lessons(cache, out, arc, tok):
         store_tasks(tok, tasks, out / ("tasks-" + name + ".bin"), target * M)
 
 
-def rank_files(dest, original, produce):
+def rank_files(dest, original, produce, *, expected=None):
     import bench_8gpu as gpu
 
     dest.mkdir(mode=0o700)
     for name in ("tokenizer.model", "mix.json", "heldout.u16"):
         pack.atomic(dest / name, pack.limited(original / name, 1024**2))
     seen = set()
-    totals = np.zeros(gpu.STEPS, dtype=np.int64)
+    if expected is None:
+        expected = np.minimum(gpu.GLOBAL_BATCH, gpu.BUDGET - np.arange(gpu.STEPS) * gpu.GLOBAL_BATCH)
+    totals = np.zeros(len(expected), dtype=np.int64)
     hashes = []
     marked = 0
     for rank in range(8):
@@ -413,9 +415,7 @@ def rank_files(dest, original, produce):
                 if key in seen:
                     raise ValueError("repeated window")
                 seen.add(key)
-    if not np.array_equal(
-        totals, np.minimum(gpu.GLOBAL_BATCH, gpu.BUDGET - np.arange(gpu.STEPS) * gpu.GLOBAL_BATCH)
-    ):
+    if not np.array_equal(totals, expected):
         raise ValueError("wrong step counts")
     pack.atomic(dest / "ranks.json", pack.canonical(hashes))
     info = {

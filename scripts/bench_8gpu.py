@@ -33,7 +33,11 @@ WEIGHTED_WSP = {WSP100, RESTARTS}
 WSP100_TRAIN_LIMIT_S = 360
 READING_RUNS = ("format-base1b", "format-hybrid1b", "format-book1b")
 PUBLISHED_RUNS = ("format-natural1b", "format-rewrite1b", "format-synth1b")
-SINGLE_RUNS = {*READING_RUNS, *PUBLISHED_RUNS}
+SHORT_RUNS = ("format-dense7", "format-prose7", "format-random7")
+SHORT_BUDGET = BUDGET // 7
+SHORT_STEPS = 1093
+SHORT_COUNTS = "e1289575876722d42613fd438ac72a252b554909b206f5648a6db83db2573788"
+SINGLE_RUNS = {*READING_RUNS, *PUBLISHED_RUNS, *SHORT_RUNS}
 DOUBLE_RUNS = {CORRECTIONS, *WEIGHTED_WSP}
 WIDE_RECIPES = {*DOUBLE_RUNS, *SINGLE_RUNS}
 ANSWER_WEIGHT = {"format-hybrid1b": 4, "format-book1b": 4}
@@ -63,6 +67,9 @@ EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *WEIGHTED_WSP, *
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
 PUBLIC_RANKS = {
+    "format-dense7": "9c2a63bb553fb42cb0a501091bfbacdc7281100637d8ce56a9429e07e7713da9",
+    "format-prose7": "0f7b62d88fd9383e6924ed13580891a6429ea38778b22404eb4a569c26e3520c",
+    "format-random7": "473067bf0f889acaf9aae45b425923f12d490f69329617f94723088b97ca90af",
     "format-natural1b": "3bbd55ba826df93889d7eec6f9ba84152cc651ee2ae7475d71beec949f679a63",
     "format-rewrite1b": "d18d8c8a95202e653568e90024f112bc35a3e19fd4953dac9fbb90ee6daf9cac",
     "format-synth1b": "1bc0d5eb44eb8734024c5b7d6a2648e30beafa2d8d0f6390364a00d9855e7b18",
@@ -105,8 +112,20 @@ def trial_shape(name):
     return width, depth, heads, hidden, vocab, length
 
 
+def trial_steps(name):
+    if name in SHORT_RUNS:
+        return SHORT_STEPS
+    return 2 * STEPS if name in DOUBLE_RUNS else STEPS
+
+
+def trial_budget(name):
+    if name in SHORT_RUNS:
+        return SHORT_BUDGET
+    return 2 * BUDGET if name in DOUBLE_RUNS else BUDGET
+
+
 def trial_rate(i, name):
-    steps = 2 * STEPS if name in DOUBLE_RUNS else STEPS
+    steps = trial_steps(name)
     warm = min(1.0, (i + 1) / (steps // 20))
     mean, amplitude = (0.65, 0.35) if name == "format-floor" else (0.55, 0.45)
     return 0.0006 * warm * (mean + amplitude * math.cos(math.pi * i / steps))
@@ -265,8 +284,8 @@ def stage_cached(folder, manifest, rank, steps):
     checks = pack.limited(folder / "ranks.json", 1024)
     if pack.digest(checks) != RANK_PINS.get(manifest["root"]):
         raise ValueError("unapproved rank cache")
-    double = manifest["root"] in {public_root(name) for name in DOUBLE_RUNS}
-    total = 2 * STEPS if double else STEPS
+    total = next((trial_steps(name) for name in (*DOUBLE_RUNS, *SHORT_RUNS)
+                  if public_root(name) == manifest["root"]), STEPS)
     if not 0 <= rank < GPUS or not 1 <= steps <= total:
         raise ValueError("invalid rank or step count")
     path = folder / f"rank-{rank}.bin"
@@ -524,9 +543,13 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
     if not args.single:
         dist.all_reduce(counts)
     wide = args.public_mix in WIDE_RECIPES
-    # The two disjoint sections each end in a partial batch.
-    expected = [min(GLOBAL_BATCH, BUDGET - (i % STEPS) * GLOBAL_BATCH) for i in range(args.steps)]
-    if counts.tolist() != expected:
+    expected = counts.tolist()
+    if args.public_mix in SHORT_RUNS:
+        # Whole records leave different amounts of padding in each batch.
+        if (len(expected) != SHORT_STEPS or sum(expected) != SHORT_BUDGET
+                or pack.digest(pack.canonical(expected)) != SHORT_COUNTS):
+            raise ValueError("incorrect short-run sample counts")
+    elif expected != [min(GLOBAL_BATCH, BUDGET - (i % STEPS) * GLOBAL_BATCH) for i in range(args.steps)]:
         raise ValueError("incorrect distributed sample counts")
     if startup is not None:
         startup["first_collective"] = time.monotonic() - started
@@ -889,8 +912,8 @@ def parse_args(argv=None):
     # qualified pair. The opt-in flag is for public benchmark comparisons.
     if args.private_return:
         args.fused_qk = True
-    if args.public_mix in DOUBLE_RUNS:
-        args.steps = 2 * STEPS
+    if args.public_mix:
+        args.steps = trial_steps(args.public_mix)
     return args
 
 
