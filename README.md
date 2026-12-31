@@ -56,7 +56,8 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 - [MS-100M: how much can better text buy at 1B tokens?](docs/published-billion.md)
   We swapped source passages for rewrites without moving the answer tokens.
   See the matched results, the [earlier control](docs/reading-billion.md)
-  and a smaller, untrained dataset for testing token efficiency.
+  and the [one-seventh-budget test](docs/short-reader.md). The short model
+  arrived in 4m12s from GPU order but fell well short of 1B reading quality.
 
 - [Larger circuits and remembering failed checks](data/wsp100/circuit-chains/README.md).
   On the same two-state tasks, replaying every counterexample instead of
