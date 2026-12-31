@@ -32,8 +32,10 @@ RESTARTS = "format-restarts"
 WEIGHTED_WSP = {WSP100, RESTARTS}
 WSP100_TRAIN_LIMIT_S = 360
 READING_RUNS = ("format-base1b", "format-hybrid1b", "format-book1b")
+PUBLISHED_RUNS = ("format-natural1b", "format-rewrite1b", "format-synth1b")
+SINGLE_RUNS = {*READING_RUNS, *PUBLISHED_RUNS}
 DOUBLE_RUNS = {CORRECTIONS, *WEIGHTED_WSP}
-WIDE_RECIPES = {*DOUBLE_RUNS, *READING_RUNS}
+WIDE_RECIPES = {*DOUBLE_RUNS, *SINGLE_RUNS}
 ANSWER_WEIGHT = {"format-hybrid1b": 4, "format-book1b": 4}
 WIDE_KERNELS = {
     "loss-sm103.cubin": KERNELS[(10, 3)],
@@ -61,6 +63,9 @@ EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *WEIGHTED_WSP, *
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
 PUBLIC_RANKS = {
+    "format-natural1b": "3bbd55ba826df93889d7eec6f9ba84152cc651ee2ae7475d71beec949f679a63",
+    "format-rewrite1b": "d18d8c8a95202e653568e90024f112bc35a3e19fd4953dac9fbb90ee6daf9cac",
+    "format-synth1b": "1bc0d5eb44eb8734024c5b7d6a2648e30beafa2d8d0f6390364a00d9855e7b18",
     "format-base1b": "27a341eb5f04ac59051a0c3e7d4a5861aae772ca373ac02e4b529b02a0a406ec",
     "format-hybrid1b": "b83e2d12165c7a276c17122929fa6e0ddaca803383b5580c0fcbc051cbff72c2",
     "format-book1b": "04d4a6f5ec52452f51cff45cc81c67018886b545bdee2cb4f87fc3c3f986e192",
@@ -526,7 +531,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
     if startup is not None:
         startup["first_collective"] = time.monotonic() - started
     flat_clip = (args.public_mix in REFUSAL_WEIGHTS or args.public_mix in WEIGHTED_WSP
-                 or args.public_mix in READING_RUNS)
+                 or args.public_mix in SINGLE_RUNS)
     batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32),
                             span=args.public_mix in ("span", "span-early"),
                             answer_weight=ANSWER_WEIGHT.get(args.public_mix, 32))
@@ -659,7 +664,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
         dist.barrier()
     torch.cuda.synchronize()
     # Limit actual training, including the midpoint export, not cold boot or download.
-    timed_wsp = (args.public_mix in WEIGHTED_WSP or args.public_mix in READING_RUNS) and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
+    timed_wsp = (args.public_mix in WEIGHTED_WSP or args.public_mix in SINGLE_RUNS) and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
     if timed_wsp:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(WSP100_TRAIN_LIMIT_S)

@@ -24,7 +24,7 @@ def unpack(data, recipe=gpu.CORRECTIONS):
     if recipe not in gpu.WIDE_RECIPES:
         raise ValueError("unknown public MS-100M recipe")
     name = recipe
-    single = name in gpu.READING_RUNS
+    single = name in gpu.SINGLE_RUNS
     checkpoints = 1 if single else 2
     n = info["q8_bytes"]
     if not (

@@ -67,6 +67,8 @@ def main():
                                                 "format-wsp100", "format-restarts"))
     mode.add_argument("--reading-billion", action="store_true",
                       help="three public 1B trials on one node, fresh processes and recipients")
+    mode.add_argument("--published-billion", action="store_true",
+                      help="compare paired source passages, rewrites and SYNTH")
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
@@ -75,9 +77,9 @@ def main():
     if (subprocess.check_output(["findmnt", "-n", "-o", "FSTYPE", "--target", str(RAM)]).strip()
             != b"tmpfs" or len(Path("/proc/swaps").read_text().splitlines()) != 1):
         raise RuntimeError("expected tmpfs with no swap")
-    if args.reading_billion:
-        from bench_8gpu import READING_RUNS
-        return run_jobs(READING_RUNS, sequential=True)
+    if args.reading_billion or args.published_billion:
+        from bench_8gpu import PUBLISHED_RUNS, READING_RUNS
+        return run_jobs(PUBLISHED_RUNS if args.published_billion else READING_RUNS, sequential=True)
     if args.format_trial:
         recipes = (args.format_trial,)
     elif args.format_200:

@@ -12,7 +12,7 @@ import correction_return
 import public_boot
 
 
-@pytest.mark.parametrize("name", gpu.READING_RUNS)
+@pytest.mark.parametrize("name", sorted(gpu.SINGLE_RUNS))
 def test_billion_receipt(name, monkeypatch):
     monkeypatch.setattr(correction_return, "PARAMETERS", 1)
     receipt = Path(__file__).resolve().parents[1] / "data/wsp100/restarts/run.json"
@@ -59,6 +59,23 @@ def test_sequential_returns(tmp_path, monkeypatch):
     public_boot.run_jobs(gpu.READING_RUNS, sequential=True)
     assert [c[0] for c in calls] == list(gpu.READING_RUNS)
     assert len({c[2] for c in calls}) == 3
+
+
+def test_public_lessons_keep_boundaries_and_unmarked_weights():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyarrow")
+    pytest.importorskip("sentencepiece")
+    import published_billion as data
+
+    rows = np.full((3, gpu.LENGTH), 17, dtype="<u2")
+    sample = [1] + [8] * (gpu.LENGTH - 3) + [2]
+    stream = np.array([len(sample), *sample, 3, 1, 9, 2], dtype="<u2")
+    assert data.replace_lesson_rows(rows, 1, stream) == gpu.LENGTH + 2
+    assert (rows[0] == 17).all() and rows[1, -1] == 17
+    assert rows[2, :4].tolist() == [1, 9, 2, 17]
+    for bad in ([3, 1, 2], [3, 1, gpu.VOCAB, 2], [0], [2, 1, 8]):
+        with pytest.raises(ValueError):
+            data.replace_lesson_rows(rows, 1, np.array(bad))
 
 
 def test_weighted_answer():

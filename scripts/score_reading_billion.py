@@ -129,7 +129,7 @@ def score(args):
     )
     recipe = plan["recipe"].removeprefix("public-ablation-v1:")
     if (
-        recipe not in (*gpu.READING_RUNS, gpu.RESTARTS)
+        recipe not in (*gpu.SINGLE_RUNS, gpu.RESTARTS)
         or plan["root"] != gpu.public_root(recipe)
         or plan["profile"] != "ms-100m"
         or local.file_hash(model_path) != info["sha256"]
