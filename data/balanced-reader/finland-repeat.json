@@ -1,0 +1,46 @@
+{
+  "recipe": "format-balanced1b",
+  "revision": "10e79fff8f2757c971715455c4787177004cb587",
+  "location": "FIN-03",
+  "hardware": "8B300.240V",
+  "spot": true,
+  "attested": false,
+  "order_limit_s": 450,
+  "attempts": [
+    {
+      "cpu_usd_per_hour": 0.096,
+      "cpu_delete_requested_s": 147.17528820037842,
+      "staged_disk_detached_s": 163.1412410736084,
+      "gpu_usd_per_hour": 47.52,
+      "order_utc": "2026-12-31T22:50:22.199307+00:00",
+      "order_to_provisioning_s": 125.09717202186584,
+      "order_to_running_s": 158.0277931690216,
+      "order_to_ssh_s": 267.9897892475128,
+      "progress": [
+        {
+          "elapsed": 307.7414970397949,
+          "step": "step 1 loss 9.16388"
+        },
+        {
+          "elapsed": 313.80268907546997,
+          "step": "step 250 loss 5.04509"
+        },
+        {
+          "elapsed": 320.0387439727783,
+          "step": "step 500 loss 3.94040"
+        },
+        {
+          "elapsed": 324.09537625312805,
+          "step": "step 750 loss 3.35148"
+        }
+      ],
+      "gpu_delete_requested_s": 326.69392013549805,
+      "gpu_estimated_usd": 4.3124,
+      "cleanup_verified_utc": "2026-12-31T22:58:03.595237+00:00",
+      "gpus_visible": 8,
+      "projected_training_finish_s": 474.32,
+      "outcome": "stopped: projected to exceed limit",
+      "verified_model": false
+    }
+  ]
+}

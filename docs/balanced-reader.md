@@ -1,6 +1,6 @@
 # MS-100M: reading and science at one billion tokens
 
-**The corpus is ready. None of three attempts produced a model to score.** These are infrastructure results, not evidence for or against the curriculum.
+**The corpus is ready. None of four attempts produced a model to score.** These are infrastructure results, not evidence for or against the curriculum.
 
 [Training manifest](../data/balanced-reader/inputs.json) | [Attempt timings and diagnostics](../data/balanced-reader/finland.json) | [Builder](../scripts/balanced_reader.py)
 
@@ -29,6 +29,20 @@ At $47.52/hour for the node, time from order to deletion request estimates $4.40
 [Attempt timings](../data/balanced-reader/us-southwest.json). Same training data and benchmark criteria, revision `fb868d71f89d4693a9c8921eb391829354c31c1d`. A Spot CPU staged and detached the disk in 144.77 s. At 166.70 s from GPU order the eight-B300 Spot request was still queued. We cancelled it before provisioning. Even the faster Finland boot (about 144 s from provisioning to SSH), plus the previous 1B training time (178 s), would have needed more than the 283 s remaining, without allowing for export or transfer. This is a projection, not a measured US boot time.
 
 The catalog quoted $41.98/hour; the order reported $41.984/hour. Order through cancellation at that rate is about $1.94, not a settled invoice. The test VM, disk and key were confirmed gone. An availability response alone does not guarantee a start within the deadline. No partial result is included in the benchmark.
+
+## Finland repeat
+
+[Timing record](../data/balanced-reader/finland-repeat.json), revision `10e79fff8f2757c971715455c4787177004cb587`. Same public, non-attested 8xB300 Spot setup and pinned 1B mix. Disk staging finished at 163.14 s, and the GPU order followed at 165.64 s. Relative to that order:
+
+| Provisioning began | Running | SSH ready | Step 1 | Step 750 | Delete requested |
+|---:|---:|---:|---:|---:|---:|
+| 125.10 s | 158.03 s | 267.99 s | 307.74 s | 324.10 s | 326.69 s |
+
+All eight B300s initialized. The delay was not a repeat of the seven-device failure. Provisioning to SSH took 142.89 s, versus 142.49 s in the first Finland attempt. Both waited about 125 s before provisioning even began. The other 1B trials on this hardware returned the first verified model in [403 s with a short queue](published-billion.md#time-and-cost).
+
+At the observed step 1 to step 750 pace, the remaining 6,880 steps projected to finish at 474 s from order, before export and transfer. Polling makes this an estimate. We stopped early because even that projection exceeded the 450 s limit. No checkpoint or quality result. The GPU order interval at $47.52/hour estimates $4.31; CPU time was under one cent. The test VM, disk and temporary key were confirmed gone.
+
+For a future **latency** trial, a 125 s queue already exceeds the margin: training alone took about 178 s on previous complete runs, leaving only 122 s for queue, boot, setup and verified transfer combined under the five-minute goal. For a **quality** comparison, measure cold time separately even if the run has a longer deadline.
 
 ## What changed
 
