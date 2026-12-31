@@ -218,7 +218,7 @@ def passage_pairs(tok, dev):
         yield first, gold, prompt, references
 
 
-def paired_check(model, tok, dev, *, holdout=False, batch_answer=None):
+def paired_sample(tok, dev, *, holdout=False):
     """Ask independently. The second sample excludes the first 64 and earlier negatives."""
     examples = passage_pairs(tok, dev)
     if holdout:
@@ -234,6 +234,12 @@ def paired_check(model, tok, dev, *, holdout=False, batch_answer=None):
     chosen = list(islice(examples, count))
     if len(chosen) != count:
         raise ValueError("incomplete paired sample")
+    return chosen
+
+
+def paired_check(model, tok, dev, *, holdout=False, batch_answer=None):
+    chosen = paired_sample(tok, dev, holdout=holdout)
+    count = len(chosen)
     exact = 0
     order = []
     prompts = [p for first, _, second, _ in chosen for p in (first, second)]

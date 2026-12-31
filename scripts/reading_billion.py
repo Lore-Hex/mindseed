@@ -28,7 +28,7 @@ WIDTH = 1024
 MARK = 8192
 COSMO = "60b26fe15f7276c6fb04b9115b044569c2c854d6df6b95395cde01befd2bf29b"
 NUMBER = re.compile(r"\b(?:1[89]\d\d|20[0-2]\d)\b|\$[\d,.]+|\b\d+(?:\.\d+)?\s*%")
-SEED = 6109
+
 
 
 def checked(path, digest):
@@ -45,7 +45,7 @@ def pairs(cache, out, arc, tok):
     ids = hashlib.sha256()
     streams = [
         source.rows(cache / d, k, extra=extra)
-        for extra, d in [(False, "read400-Ls1RL8QD"), (True, "format200-BEO4YPxO")]
+        for extra, d in [(False, "reasoning"), (True, "format200")]
         for k in ("tutorial", "faq")
     ]
 
@@ -288,7 +288,7 @@ def records(cache, out, arc, tok):
 
 
 def cosmo(cache):
-    path = cache / "corrections-WXNyPWga/text/cosmopedia-v2.u16"
+    path = cache / "text/cosmopedia-v2.u16"
     return np.memmap(checked(path, COSMO), mode="r", dtype="<u2")
 
 
@@ -432,7 +432,7 @@ def rank_files(dest, original, produce):
 def control(cache, out, arc, tok):
     import bench_8gpu as gpu
 
-    source_dir = cache / "wsp100-restart.mmmh2Sq0"
+    source_dir = cache / "restarts"
 
     def get(rank):
         return gpu.stage_cached(
@@ -483,7 +483,7 @@ def assemble(cache, out, arc, tok, *, hybrid):
     # Preserve legitimate zero tokens. Fill only the unused tails with synthetic lessons.
     data.fill(65535)
     if hybrid:
-        real = cache / "wsp100-final.YhcgfuZK"
+        real = cache / "mixed"
         checks = json.loads(
             (Path(__file__).resolve().parents[1] / "data/wsp100/reading.json").read_bytes()
         )
@@ -547,7 +547,7 @@ def assemble(cache, out, arc, tok, *, hybrid):
 
     dest = out / gpu.READING_RUNS[1 if hybrid else 2]
     print(dest.name, dict(stats), flush=True)
-    info = rank_files(dest, cache / "wsp100-restart.mmmh2Sq0", get)
+    info = rank_files(dest, cache / "restarts", get)
     info.update(sources=dict(stats), low_diversity_replacements=replaced)
     pack.atomic(out / (kind + ".json"), pack.canonical(info))
 
@@ -558,7 +558,7 @@ def main():
     for name in ("cache", "out", "arc"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
-    sys.path.append(str(args.cache / "read400-Ls1RL8QD/deps"))
+
     tok = sp.SentencePieceProcessor(model_file=str(args.cache / "ms-50m-1b/tokenizer.model"))
     if tok.get_piece_size() != MARK:
         raise ValueError("wrong vocabulary")
