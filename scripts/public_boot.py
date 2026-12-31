@@ -20,6 +20,7 @@ RAM = Path("/dev/shm")
 WORK = RAM / "mindseed-return"
 SEALED = RAM / "ms-public-sealed"
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def inventory(csv):
@@ -64,6 +65,8 @@ def main():
                                                 "format-induction", "format-contrast", "format-wsp",
                                                 "format-editor", "format-tools", "format-corrections",
                                                 "format-wsp100", "format-restarts"))
+    mode.add_argument("--reading-billion", action="store_true",
+                      help="three public 1B trials on one node, fresh processes and recipients")
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
@@ -72,6 +75,9 @@ def main():
     if (subprocess.check_output(["findmnt", "-n", "-o", "FSTYPE", "--target", str(RAM)]).strip()
             != b"tmpfs" or len(Path("/proc/swaps").read_text().splitlines()) != 1):
         raise RuntimeError("expected tmpfs with no swap")
+    if args.reading_billion:
+        from bench_8gpu import READING_RUNS
+        return run_jobs(READING_RUNS, sequential=True)
     if args.format_trial:
         recipes = (args.format_trial,)
     elif args.format_200:
@@ -99,7 +105,7 @@ def wait_next():
     raise TimeoutError("missing second request")
 
 
-def run_jobs(recipes):
+def run_jobs(recipes, *, sequential=False):
     jobs = []
     for recipe in recipes:
         suffix = "-" + recipe if len(recipes) > 1 else ""
@@ -112,7 +118,7 @@ def run_jobs(recipes):
     if len(jobs) > 1 and os.path.lexists(RAM / "ms-public-next"):
         raise RuntimeError("stale second request")
     for i, job in enumerate(jobs):
-        if i:
+        if i and not sequential:
             wait_next()
         train_once(*job)
 
@@ -134,7 +140,8 @@ def train_once(recipe, recipient, destination):
                        CUDA_CACHE_DISABLE="0", CUDA_CACHE_PATH=str(WORK / "cuda-cache"))
         command = [sys.executable, "-I", "-B", "scripts/launch_8gpu.py", "cache-" + recipe,
                    "kernels", "--public-mix", recipe]
-        wide = recipe in ("format-corrections", "format-wsp100", "format-restarts")
+        from bench_8gpu import DOUBLE_RUNS, WIDE_RECIPES
+        wide = recipe in WIDE_RECIPES
         if wide:
             command += ["--profile", "ms-100m"]
         # Workers import PyTorch concurrently, but cannot initialize CUDA before the gate.
@@ -153,11 +160,11 @@ def train_once(recipe, recipient, destination):
         info = json.loads(output)
         profile = "ms-100m" if wide else "ms-50m"
         blob = (WORK / (profile + ".gguf")).read_bytes()
-        if (info["q8_bytes"] != len(blob) or info["targets"] != (2 if wide else 1)*10**9
+        if (info["q8_bytes"] != len(blob) or info["targets"] != (2 if recipe in DOUBLE_RUNS else 1)*10**9
                 or info["profile"] != profile or not blob.startswith(b"GGUF")):
             raise ValueError("incomplete benchmark")
         midpoint = b""
-        if wide:
+        if recipe in DOUBLE_RUNS:
             midpoint = (WORK / "ms-100m-1b.gguf").read_bytes()
             if len(midpoint) != len(blob) or not midpoint.startswith(b"GGUF"):
                 raise ValueError("incomplete midpoint")

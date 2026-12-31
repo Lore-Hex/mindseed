@@ -24,39 +24,45 @@ def unpack(data, recipe=gpu.CORRECTIONS):
     if recipe not in gpu.WIDE_RECIPES:
         raise ValueError("unknown public MS-100M recipe")
     name = recipe
+    single = name in gpu.READING_RUNS
+    checkpoints = 1 if single else 2
     n = info["q8_bytes"]
     if not (
         isinstance(n, int)
         and PARAMETERS < n < 120 * 1024**2
-        and len(blob) == 2 * n
+        and len(blob) == checkpoints * n
         and info["profile"] == PROFILE
         and info["root"] == gpu.public_root(name)
         and info["parameters"] == PARAMETERS
-        and info["targets"] == 2 * gpu.BUDGET
-        and info["midpoint_targets"] == gpu.BUDGET
-        and 0 < info["midpoint_seconds"] < info["train_seconds"] < 900
+        and info["targets"] == checkpoints * gpu.BUDGET
+        and 0 < info["train_seconds"] < 900
+        and (not any(k.startswith("midpoint") for k in info) if single else (
+            info["midpoint_targets"] == gpu.BUDGET
+            and 0 < info["midpoint_seconds"] < info["train_seconds"]
+            and info["midpoint_sha256"] != info["sha256"]
+        ))
         and info["rank_cache"] is True
         and info["kernel_sha256"] == gpu.WIDE_KERNELS
         and info["recipe"] == name
         and (
-            name not in gpu.WEIGHTED_WSP
-            or (info.get("flat_clip") is True and info.get("answer_weight") == 32)
+            (not single and name not in gpu.WEIGHTED_WSP)
+            or (info.get("flat_clip") is True and info.get("answer_weight") == gpu.ANSWER_WEIGHT.get(name,32))
         )
-        and (name != gpu.RESTARTS or info["train_seconds"] < gpu.WSP100_TRAIN_LIMIT_S)
+        and ((not single and name != gpu.RESTARTS) or info["train_seconds"] < gpu.WSP100_TRAIN_LIMIT_S)
         and info["confidential"] is False
         and info["attested"] is False
         and (info["blocks"], info["ffn_width"]) == (12, 2112)
         and info["scaled_norms"] is False
-        and math.isclose(info["last_lr"], gpu.trial_rate(2 * gpu.STEPS - 1, name))
+        and math.isclose(info["last_lr"], gpu.trial_rate(checkpoints * gpu.STEPS - 1, name))
         and info["qk_relative_errors"]
         and all(math.isfinite(v) and 0 <= v < 0.03 for v in info["qk_relative_errors"].values())
         and info["after"]
         and all(math.isfinite(v) for v in info["after"].values())
-        and info["midpoint_sha256"] != info["sha256"]
     ):
         raise ValueError("wrong public MS-100M run")
-    models = (blob[n:], blob[:n])
-    for model, field in zip(models, ("midpoint_sha256", "sha256"), strict=True):
+    models = (blob,) if single else (blob[n:], blob[:n])
+    fields = ("sha256",) if single else ("midpoint_sha256", "sha256")
+    for model, field in zip(models, fields, strict=True):
         if not model.startswith(b"GGUF") or hashlib.sha256(model).hexdigest() != info[field]:
             raise ValueError(f"invalid {field}")
     return info, models
@@ -76,7 +82,7 @@ def save(data, revision, recipe=gpu.CORRECTIONS):
             "attested": False,
             "seed": 42,
             "tokens": i * gpu.BUDGET,
-            "schedule_targets": 2 * gpu.BUDGET,
+            "schedule_targets": len(models) * gpu.BUDGET,
             "quant": "Q8_0",
             "parameters": PARAMETERS,
             "gpu": "8xB300",
@@ -93,5 +99,7 @@ def save(data, revision, recipe=gpu.CORRECTIONS):
         if local.cached(cache, ident) != path:
             raise ValueError("cache verification failed")
         builds.append(ident)
-    info["midpoint_build_id"], info["build_id"] = builds
+    info["build_id"] = builds[-1]
+    if len(builds) == 2:
+        info["midpoint_build_id"] = builds[0]
     return info, cache / (builds[-1] + ".gguf")

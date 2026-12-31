@@ -31,7 +31,10 @@ WSP100 = "format-wsp100"
 RESTARTS = "format-restarts"
 WEIGHTED_WSP = {WSP100, RESTARTS}
 WSP100_TRAIN_LIMIT_S = 360
-WIDE_RECIPES = {CORRECTIONS, *WEIGHTED_WSP}
+READING_RUNS = ("format-base1b", "format-hybrid1b", "format-book1b")
+DOUBLE_RUNS = {CORRECTIONS, *WEIGHTED_WSP}
+WIDE_RECIPES = {*DOUBLE_RUNS, *READING_RUNS}
+ANSWER_WEIGHT = {"format-hybrid1b": 4, "format-book1b": 4}
 WIDE_KERNELS = {
     "loss-sm103.cubin": KERNELS[(10, 3)],
     "qk12-sm103.cubin": "018dc414316199208afa00c51ca35df9cb78a867f904b64bce10dd328fb8c7cb",
@@ -58,6 +61,9 @@ EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *WEIGHTED_WSP, *
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
 PUBLIC_RANKS = {
+    "format-base1b": "27a341eb5f04ac59051a0c3e7d4a5861aae772ca373ac02e4b529b02a0a406ec",
+    "format-hybrid1b": "b83e2d12165c7a276c17122929fa6e0ddaca803383b5580c0fcbc051cbff72c2",
+    "format-book1b": "04d4a6f5ec52452f51cff45cc81c67018886b545bdee2cb4f87fc3c3f986e192",
     "education": RANK_PINS[mix.MS50_ROOT],
     "books": "fc4957bd51b6eb0a34ac70360e8db226c85fafbd16f7dd49a02aae884c6b366a",
     "reader": "e981371b6288ae4a7c9347ec8d2da30086512e3ca06c13fe9a684c736dd885be",
@@ -95,7 +101,7 @@ def trial_shape(name):
 
 
 def trial_rate(i, name):
-    steps = 2 * STEPS if name in WIDE_RECIPES else STEPS
+    steps = 2 * STEPS if name in DOUBLE_RUNS else STEPS
     warm = min(1.0, (i + 1) / (steps // 20))
     mean, amplitude = (0.65, 0.35) if name == "format-floor" else (0.55, 0.45)
     return 0.0006 * warm * (mean + amplitude * math.cos(math.pi * i / steps))
@@ -254,8 +260,8 @@ def stage_cached(folder, manifest, rank, steps):
     checks = pack.limited(folder / "ranks.json", 1024)
     if pack.digest(checks) != RANK_PINS.get(manifest["root"]):
         raise ValueError("unapproved rank cache")
-    wide = manifest["root"] in {public_root(name) for name in WIDE_RECIPES}
-    total = 2 * STEPS if wide else STEPS
+    double = manifest["root"] in {public_root(name) for name in DOUBLE_RUNS}
+    total = 2 * STEPS if double else STEPS
     if not 0 <= rank < GPUS or not 1 <= steps <= total:
         raise ValueError("invalid rank or step count")
     path = folder / f"rank-{rank}.bin"
@@ -406,11 +412,12 @@ def synthetic_batches(rank, steps):
 class DeviceBatches:
     """Keep one compact token stream; widen into the fixed CUDA graph buffers."""
 
-    def __init__(self, ids, valid, device, *, refusal_weight=32, span=False):
+    def __init__(self, ids, valid, device, *, refusal_weight=32, span=False, answer_weight=32):
         import torch
 
         self.data = torch.from_numpy(ids).to(device)
         self.refusal_weight = refusal_weight
+        self.answer_weight = answer_weight
         self.span = span
         length = ids.shape[-1] - 1
         # Find partial batches on the CPU, without synchronizing in the loop.
@@ -429,7 +436,7 @@ class DeviceBatches:
         y.copy_(batch[:, 1:])
         if weights is not None:
             # Class markers belong to the target, never the preceding token.
-            weights.copy_(y >= VOCAB).mul_(31).add_(1)
+            weights.copy_(y >= VOCAB).mul_(self.answer_weight - 1).add_(1)
             if self.refusal_weight != 32:
                 weights.masked_fill_(y >= 2 * VOCAB, self.refusal_weight)
             if self.span:
@@ -518,9 +525,11 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
         raise ValueError("incorrect distributed sample counts")
     if startup is not None:
         startup["first_collective"] = time.monotonic() - started
-    flat_clip = args.public_mix in REFUSAL_WEIGHTS or args.public_mix in WEIGHTED_WSP
+    flat_clip = (args.public_mix in REFUSAL_WEIGHTS or args.public_mix in WEIGHTED_WSP
+                 or args.public_mix in READING_RUNS)
     batches = DeviceBatches(ids, valid, "cuda", refusal_weight=REFUSAL_WEIGHTS.get(args.public_mix, 32),
-                            span=args.public_mix in ("span", "span-early"))
+                            span=args.public_mix in ("span", "span-early"),
+                            answer_weight=ANSWER_WEIGHT.get(args.public_mix, 32))
     del ids, valid
     torch.manual_seed(42)
     dims = trial_shape(args.public_mix) if args.public_mix else local.PROFILES[args.profile]
@@ -650,7 +659,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
         dist.barrier()
     torch.cuda.synchronize()
     # Limit actual training, including the midpoint export, not cold boot or download.
-    timed_wsp = args.public_mix in WEIGHTED_WSP and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
+    timed_wsp = (args.public_mix in WEIGHTED_WSP or args.public_mix in READING_RUNS) and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
     if timed_wsp:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(WSP100_TRAIN_LIMIT_S)
@@ -686,7 +695,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
         opt.step()
         if sample:
             sample[3].record()
-        if wide and i + 1 == STEPS:
+        if args.public_mix in DOUBLE_RUNS and i + 1 == STEPS:
             torch.cuda.synchronize()
             if flat_clip and not finite.item():
                 raise ValueError("nonfinite gradient norm before midpoint")
@@ -726,7 +735,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
             sm = torch.cuda.get_device_capability()
             details["kernel_sha256"] = {f"loss-sm{sm[0]}{sm[1]}.cubin": KERNELS[sm]}
         if weights is not None:
-            details["answer_weight"] = 32
+            details["answer_weight"] = batches.answer_weight
         if batches.span:
             details["span_start_weight"] = SPAN_START_WEIGHT
         if args.public_mix in REFUSAL_WEIGHTS:
@@ -757,7 +766,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
                 layer.fused_qk = None
         if scales:
             fold_scales(model, scales)
-        if wide:
+        if args.public_mix in DOUBLE_RUNS:
             details.update(midpoint_seconds=midpoint_seconds, midpoint_targets=BUDGET)
         if args.public_mix in FORMAT_TRIALS or wide:
             if args.public_mix == "format-induction":
@@ -875,7 +884,7 @@ def parse_args(argv=None):
     # qualified pair. The opt-in flag is for public benchmark comparisons.
     if args.private_return:
         args.fused_qk = True
-    if wide:
+    if args.public_mix in DOUBLE_RUNS:
         args.steps = 2 * STEPS
     return args
 

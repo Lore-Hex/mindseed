@@ -28,7 +28,7 @@ def test_public_mixes_isolated(recipe):
         if wide:
             args += ["--profile", "ms-100m"]
         job = gpu.parse_args(args)
-        assert job.rank_cache and job.fused_qk and job.steps == (15260 if wide else 7630)
+        assert job.rank_cache and job.fused_qk and job.steps == (15260 if name in gpu.DOUBLE_RUNS else 7630)
         for extra in (["--private-return"], ["--classroom"], ["--steps", "128"],
                       ["--profile", "ms-50m" if wide else "ms-100m"], ["--timings"], ["--vector-loss"]):
             with pytest.raises(SystemExit):
