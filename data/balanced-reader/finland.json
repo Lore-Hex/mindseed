@@ -1,0 +1,61 @@
+{
+  "recipe": "format-balanced1b",
+  "revision": "587ff65e0064be309990dae3163e6a83e58b1a46",
+  "location": "FIN-03",
+  "hardware": "8B300.240V",
+  "spot": true,
+  "attested": false,
+  "order_limit_s": 450,
+  "attempts": [
+    {
+      "cpu_usd_per_hour": 0.096,
+      "cpu_delete_requested_s": 141.23454427719116,
+      "staged_disk_detached_s": 147.19572710990906,
+      "gpu_usd_per_hour": 47.52,
+      "order_utc": "2026-12-31T21:29:05.723188+00:00",
+      "order_to_provisioning_s": 126.22098278999329,
+      "order_to_running_s": 158.94293403625488,
+      "order_to_ssh_s": 268.7071418762207,
+      "progress": [
+        {
+          "elapsed": 309.1475887298584,
+          "step": "step 1 loss 9.16388"
+        },
+        {
+          "elapsed": 315.1402988433838,
+          "step": "step 250 loss 5.03842"
+        },
+        {
+          "elapsed": 321.0806427001953,
+          "step": "step 500 loss 3.94715"
+        },
+        {
+          "elapsed": 327.0938858985901,
+          "step": "step 750 loss 3.35074"
+        }
+      ],
+      "gpu_delete_requested_s": 332.9968156814575,
+      "gpu_estimated_usd": 4.3956,
+      "cleanup_verified_utc": "2026-12-31T21:36:53.709184+00:00",
+      "outcome": "stopped: projected to exceed limit",
+      "verified_model": false
+    },
+    {
+      "cpu_usd_per_hour": 0.096,
+      "cpu_delete_requested_s": 175.77775716781616,
+      "staged_disk_detached_s": 190.6613199710846,
+      "gpu_usd_per_hour": 47.52,
+      "order_utc": "2026-12-31T21:40:21.072690+00:00",
+      "order_to_provisioning_s": 4.3643951416015625,
+      "order_to_running_s": 39.58734917640686,
+      "order_to_ssh_s": 148.57843613624573,
+      "progress": [],
+      "gpu_delete_requested_s": 275.2918381690979,
+      "gpu_estimated_usd": 3.6339,
+      "cleanup_verified_utc": "2026-12-31T21:47:19.961837+00:00",
+      "outcome": "stopped: only 7 GPUs initialized",
+      "diagnostic": "0000:3a:00.0 RmInitAdapter failed (0x62:0x40:2028); unexpected WPR2 already up, cannot proceed with booting GSP",
+      "verified_model": false
+    }
+  ]
+}
