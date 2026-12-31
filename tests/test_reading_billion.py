@@ -184,6 +184,28 @@ def test_number_probe_edits_only_a_unique_unambiguous_span(monkeypatch):
     assert score.number_check(None, Tok(), None)["both"] == 1
 
 
+def test_balanced_curriculum_preserves_whole_examples():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("sentencepiece")
+    pytest.importorskip("pyarrow")
+    import balanced_reader as reader
+
+    assert reader.eligible("Water expands when freezing.", "What expands?", "Water")
+    assert not reader.eligible("Water expands.", "Does water expand?", "Water")
+    assert not reader.eligible("Water expands.", "How many?", "5")
+    assert not reader.eligible("100 items", "How many?", "10")
+    assert not reader.eligible("Yes it expands", "Does it expand?", "yes")
+
+    data = []
+    for i in range(40):
+        end = 2 + gpu.VOCAB if i < 20 else 2
+        data.extend([600, 1, *([i + 10] * 598), end])
+    groups = list(reader.arrange(np.array(data, dtype="<u2"), 100, 2027))
+    assert len({i for i, _ in groups}) == 40
+    assert sorted(doc[1] for _, group in groups for doc in group) == list(range(10, 50))
+    assert sum(i < 60 and group[0][-1] > gpu.VOCAB for i, group in groups) == 9
+
+
 def test_weighted_answer():
     torch = pytest.importorskip("torch")
     np = pytest.importorskip("numpy")

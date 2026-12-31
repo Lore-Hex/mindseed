@@ -1,0 +1,57 @@
+{
+  "background": {
+    "cosmopedia-v2": {
+      "records": 375290,
+      "sha256": "dbbc4a8ab0e7e42e1131450d9a10bcf1feb1d0f07954d520cac5250cee7df7b1",
+      "tokens": 343482177
+    },
+    "fineweb-edu-dedup": {
+      "records": 428007,
+      "sha256": "2d939f3c2481e5faa0cbd20793d65f6d0cda7ed10e14a69c212e778297ad586a",
+      "tokens": 425000000
+    }
+  },
+  "dense": "cf15b131ab991ecf4da1c9b24e014e8e916aa355948e5c1d0d8918907f3aeee3",
+  "extra_qa": {
+    "sha256": "d9055d4be93dfa5d09eb9277de7276adaf26ddef3b92399fae9c1a3e5e74cf9c",
+    "sources": {
+      "drop": {
+        "already_used": 15590,
+        "considered": 77400,
+        "duplicate": 2577,
+        "not_selected": 37125,
+        "overlap": 1460,
+        "quality": 4698,
+        "records": 14477,
+        "tokens": 5987017,
+        "too_long": 1473
+      },
+      "hotpot": {
+        "already_used": 29967,
+        "considered": 90447,
+        "not_selected": 9710,
+        "overlap": 30,
+        "quality": 284,
+        "records": 50037,
+        "tokens": 25479974,
+        "too_long": 419
+      },
+      "ropes": {
+        "already_used": 10814,
+        "considered": 10924,
+        "overlap": 14,
+        "too_long": 96
+      }
+    }
+  },
+  "marked_first_60pct": 570625,
+  "records": 537486,
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 1267576,
+    "name": "format-balanced1b",
+    "sha256": "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
+    "targets": 1000000000
+  },
+  "synth": "361c24570fcaf5f51320f065b0d2cd30807437261861f98819e3a1c441fe8ec7"
+}
