@@ -1,0 +1,28 @@
+{
+  "recipe": "format-balanced1b",
+  "revision": "fb868d71f89d4693a9c8921eb391829354c31c1d",
+  "location": "us-southwest-1",
+  "hardware": "8B300.240V",
+  "spot": true,
+  "attested": false,
+  "order_limit_s": 450,
+  "attempts": [
+    {
+      "cpu_usd_per_hour": 0.0384,
+      "cpu_delete_requested_s": 132.40719509124756,
+      "staged_disk_detached_s": 144.77414393424988,
+      "gpu_usd_per_hour": 41.98,
+      "order_utc": "2026-12-31T22:13:30.755257+00:00",
+      "progress": [],
+      "gpu_delete_requested_s": 166.70062899589539,
+      "gpu_estimated_usd": 1.9439,
+      "cleanup_verified_utc": "2026-12-31T22:16:27.782876+00:00",
+      "order_rate_usd_per_hour": 41.984,
+      "order_to_provisioning_s": null,
+      "order_to_running_s": null,
+      "order_to_ssh_s": null,
+      "outcome": "cancelled while ordered: insufficient projected time left",
+      "verified_model": false
+    }
+  ]
+}

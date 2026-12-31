@@ -1,6 +1,6 @@
 # MS-100M: reading and science at one billion tokens
 
-**The corpus is ready. Neither Finland attempt produced a model to score.** These are infrastructure results, not evidence for or against the curriculum.
+**The corpus is ready. None of three attempts produced a model to score.** These are infrastructure results, not evidence for or against the curriculum.
 
 [Training manifest](../data/balanced-reader/inputs.json) | [Attempt timings and diagnostics](../data/balanced-reader/finland.json) | [Builder](../scripts/balanced_reader.py)
 
@@ -23,6 +23,12 @@ Public data only, non-attested Verda Spot, revision `587ff65e0064be309990dae3163
 2. Only seven B300s were visible. The NVIDIA driver reported a GSP firmware initialization failure on PCI device `0000:3a:00.0` (WPR2 already up). The worker did not start training on a partial node. Stopped after checking the driver log. The public worker now reports inventory and CUDA readiness transitions without device identifiers.
 
 At $47.52/hour for the node, time from order to deletion request estimates $4.40 and $3.63, respectively. CPU time at $0.096/hour adds less than one cent combined. These are not invoices and exclude storage, networking, rounding and any billed teardown. Both test instances, boot disks and temporary SSH keys were confirmed gone; an unrelated detached disk was untouched.
+
+## US Southwest retry
+
+[Attempt timings](../data/balanced-reader/us-southwest.json). Same training data and benchmark criteria, revision `fb868d71f89d4693a9c8921eb391829354c31c1d`. A Spot CPU staged and detached the disk in 144.77 s. At 166.70 s from GPU order the eight-B300 Spot request was still queued. We cancelled it before provisioning. Even the faster Finland boot (about 144 s from provisioning to SSH), plus the previous 1B training time (178 s), would have needed more than the 283 s remaining, without allowing for export or transfer. This is a projection, not a measured US boot time.
+
+The catalog quoted $41.98/hour; the order reported $41.984/hour. Order through cancellation at that rate is about $1.94, not a settled invoice. The test VM, disk and key were confirmed gone. An availability response alone does not guarantee a start within the deadline. No partial result is included in the benchmark.
 
 ## What changed
 
