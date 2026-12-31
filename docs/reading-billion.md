@@ -2,6 +2,9 @@
 
 Compare three complete runs from seed 42, not intermediate checkpoints of a two-billion-token schedule. This is a public-corpus experiment on a non-attested node, not a private compile. Weights stay off GitHub. The online serving code and private guest are unchanged.
 
+Follow-up: [matched 1B runs with the same answer supervision](published-billion.md)
+compare source excerpts, rewrites and a published synthetic dataset.
+
 ## Results
 
 The original recipe wins reading and science. The fully rewritten recipe is not recommended. This does **not** show that bulk web text is necessary: the textbook model lost the natural QA examples and trained on many repetitive exercises. The next clean test is to keep the control QA, answer weights, and other tasks fixed and replace only web exposition with off-the-shelf lessons. See the [input counts and hashes](../data/reading-billion/inputs.json) and [scores, per-item bits and timing](../data/reading-billion/results.json).

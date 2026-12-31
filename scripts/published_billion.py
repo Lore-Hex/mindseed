@@ -122,8 +122,6 @@ def build(args):
     import shutil
     import tempfile
 
-    from backports import zstd
-
     pair_meta = json.loads((META / "reading-billion/inputs.json").read_bytes())["pairs"]
     fixed = json.loads((META / "wsp100/reading.json").read_bytes())
     new = json.loads((args.out / "sources.json").read_bytes())
@@ -215,7 +213,7 @@ def build(args):
                 delta = np.fromfile(current / f, "u1")
                 if previous is not None:
                     delta ^= np.memmap(previous / f, mode="r", dtype="u1")
-                with zstd.open(dest / (f + ".zst"), "xb", level=2) as fp:
+                with pack.zstd.open(dest / (f + ".zst"), "xb", level=2) as fp:
                     fp.write(delta)
                 del delta
             if previous is not None:
@@ -224,16 +222,58 @@ def build(args):
     pack.atomic(args.out / "inputs.json", pack.canonical(report))
 
 
+def decode_rank(path, previous, expected, rows):
+    # The later two archives contain bytewise differences, not standalone streams.
+    size = rows * (4 + 2 * (WIDTH + 1))
+    with pack.zstd.open(path, "rb") as stream:
+        data = np.frombuffer(stream.read(size + 1), dtype="u1")
+    if len(data) != size:
+        raise ValueError("wrong rank size")
+    if previous is not None:
+        data = np.bitwise_xor(data, previous)
+        if not np.array_equal(previous[: 4 * rows], data[: 4 * rows]):
+            raise ValueError("different valid lengths")
+        old = previous[4 * rows :].view("<u2")
+        new = data[4 * rows :].view("<u2")
+        if not np.array_equal(
+            np.where(new >= gpu.VOCAB, new, 0), np.where(old >= gpu.VOCAB, old, 0)
+        ):
+            raise ValueError("different weighted answer tokens or positions")
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("unverified rank")
+    return data
+
+
+def replay(folder, *, unpack=False):
+    digests = {}
+    for name in gpu.PUBLISHED_RUNS:
+        manifest = reading.checked(folder / name / "ranks.json", gpu.PUBLIC_RANKS[name])
+        digests[name] = json.loads(manifest.read_bytes())
+    for rank in range(gpu.GPUS):
+        previous = None
+        for name in gpu.PUBLISHED_RUNS:
+            path = folder / name / f"rank-{rank}.bin.zst"
+            previous = decode_rank(path, previous, digests[name][rank], gpu.STEPS * gpu.ROWS)
+            if unpack:
+                with path.with_suffix("").open("xb") as out:
+                    out.write(previous)
+        print("verified all three streams for rank", rank, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["prepare", "build"])
-    for field in ("out", "cache", "text", "mixed", "pairs", "arc"):
-        parser.add_argument(field, type=Path)
+    actions = parser.add_subparsers(dest="action", required=True)
+    for command in ("prepare", "build"):
+        sub = actions.add_parser(command)
+        for field in ("out", "cache", "text", "mixed", "pairs", "arc"):
+            sub.add_argument(field, type=Path)
+    for command in ("verify", "unpack"):
+        actions.add_parser(command).add_argument("out", type=Path)
     args = parser.parse_args()
-    if args.action == "prepare":
-        prepare(args)
+    if args.action in ("verify", "unpack"):
+        replay(args.out, unpack=args.action == "unpack")
     else:
-        build(args)
+        (prepare if args.action == "prepare" else build)(args)
 
 
 if __name__ == "__main__":

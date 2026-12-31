@@ -53,6 +53,11 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [MS-100M: how much can better text buy at 1B tokens?](docs/published-billion.md)
+  We swapped source passages for rewrites without moving the answer tokens.
+  See the matched results, the [earlier control](docs/reading-billion.md)
+  and a smaller, untrained dataset for testing token efficiency.
+
 - [Larger circuits and remembering failed checks](data/wsp100/circuit-chains/README.md).
   On the same two-state tasks, replaying every counterexample instead of
   just the latest improved exact programs from 81.1% to 94.9% at the same

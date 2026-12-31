@@ -78,6 +78,83 @@ def test_public_lessons_keep_boundaries_and_unmarked_weights():
             data.replace_lesson_rows(rows, 1, np.array(bad))
 
 
+def test_replay_checks_pins_lengths_and_marker_positions(tmp_path):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("pyarrow")
+    pytest.importorskip("sentencepiece")
+    import published_billion as data
+
+    original = np.zeros(4 + 2 * (gpu.LENGTH + 1), dtype="u1")
+    original[4:].view("<u2")[3] = gpu.VOCAB + 1
+    changed = original.copy()
+    changed[8] = 12
+    delta = tmp_path / "rank.zst"
+
+    def check(current, pin=None):
+        with data.pack.zstd.open(delta, "wb") as stream:
+            stream.write(original ^ current)
+        return data.decode_rank(delta, original, pin or hashlib.sha256(current).hexdigest(), 1)
+
+    assert np.array_equal(check(changed), changed)
+    with pytest.raises(ValueError, match="unverified rank"):
+        check(changed, "0" * 64)
+    changed[0] = 1
+    with pytest.raises(ValueError, match="valid lengths"):
+        check(changed)
+    changed[0] = 0
+    changed[10] = 2
+    with pytest.raises(ValueError, match="weighted answer"):
+        check(changed)
+
+
+def test_dense_reader_heuristics():
+    pytest.importorskip("numpy")
+    pytest.importorskip("pyarrow")
+    pytest.importorskip("sentencepiece")
+    import dense_reader as dense
+
+    passage = "In 2017 the research station measured seasonal changes in regional rainfall."
+    assert dense.qualified(passage, passage) is None
+    assert dense.qualified(passage, passage[:-1]) == "ending"
+    assert dense.qualified(passage, passage.replace("2017", "2018")) == "new_number"
+    assert dense.qualified(passage, passage + " Rates climbed 27%.") == "new_number"
+    assert dense.qualified(passage, passage * 5) == "repetitive"
+    assert dense.qualified(passage, "This explanation is unrelated.") == "weak_overlap"
+
+
+def test_number_probe_edits_only_a_unique_unambiguous_span(monkeypatch):
+    pytest.importorskip("torch")
+    pytest.importorskip("sentencepiece")
+    import score_reading_billion as score
+
+    q = "\nQuestion: How many seats?\nAnswer:"
+    rows = [("earlier" + q, ["24"])] * 352 + [
+        ("Paired 34" + q, ["34"]),
+        ("In 2017 there were 34 seats." + q, ["34", "34"]),
+        ("Twice 34 plus 34" + q, ["34"]),
+        ("Too precise 34.8" + q, ["34"]),
+        ("Other gold 34" + q, ["34", "about 34"]),
+        ("Value 34" + q.replace("many", "many of the 34"), ["34"]),
+    ]
+    monkeypatch.setattr(score.reader_exam, "answerable_rows", lambda *_: iter(rows))
+    monkeypatch.setattr(
+        score.reader_exam, "paired_sample", lambda *a, **kw: [("Paired 34" + q, (), "", ())]
+    )
+
+    class Tok:
+        def encode(self, text, add_bos):
+            return list(text)
+
+    (edit,) = list(score.number_edits(Tok(), None))
+    before, a, after, b = edit
+    assert a == "34" and b != a and b[0] == "3"
+    assert before.replace(a, b) == after and after.endswith(q)
+    monkeypatch.setattr(score, "batch_answer", lambda *_: [a, a])
+    assert score.number_check(None, Tok(), None)["both"] == 0
+    monkeypatch.setattr(score, "batch_answer", lambda *_: [a, b])
+    assert score.number_check(None, Tok(), None)["both"] == 1
+
+
 def test_weighted_answer():
     torch = pytest.importorskip("torch")
     np = pytest.importorskip("numpy")

@@ -1,0 +1,61 @@
+{
+  "format": "mindseed/dense-reader-v1",
+  "records": 366431,
+  "sha256": "cf15b131ab991ecf4da1c9b24e014e8e916aa355948e5c1d0d8918907f3aeee3",
+  "sources": {
+    "drop": {
+      "records": 15590,
+      "sha256": "d06d3bca2783186f921a3b96a5f3dd51535830ea2aede50ab0f7165c43784948",
+      "tokens": 5999893,
+      "weighted": 56187
+    },
+    "faq": {
+      "duplicate": 93,
+      "ending": 8961,
+      "eval_overlap": 70,
+      "examined": 297408,
+      "examples": 101800,
+      "format": 83987,
+      "new_number": 23181,
+      "passes_started": 1,
+      "repetitive": 7523,
+      "targets": 48115052,
+      "too_long": 1644,
+      "weak_overlap": 69657
+    },
+    "hotpot": {
+      "records": 29967,
+      "sha256": "e550f788499385254ffa89decab9421dd3e9b106ee59923a37b7e85b091f0218",
+      "tokens": 14999856,
+      "weighted": 181485
+    },
+    "ropes": {
+      "records": 10814,
+      "sha256": "e2a9cb7ba4aa675becfbd01a31e5aed821ca7a2cbc94c6d69b41bdc2814e1090",
+      "tokens": 2936885,
+      "weighted": 33471
+    },
+    "squad": {
+      "records": 95427,
+      "sha256": "c1224e0c34263b0f87e300ed5380ede6371b672943986baee781ab22efaff84b",
+      "tokens": 22690404,
+      "weighted": 640973
+    },
+    "tutorial": {
+      "duplicate": 258,
+      "ending": 22076,
+      "eval_overlap": 66,
+      "examined": 268591,
+      "examples": 112833,
+      "format": 19549,
+      "new_number": 20039,
+      "passes_started": 1,
+      "repetitive": 2961,
+      "targets": 48115052,
+      "too_long": 1710,
+      "weak_overlap": 88954
+    }
+  },
+  "targets": 142857142,
+  "tokenizer": "d9d35abcb67b846e741175959992370c06696bae9c0cd1378f8f3c8e15d81c98"
+}

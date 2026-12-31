@@ -9,6 +9,7 @@ import re
 import sys
 from collections import Counter
 from decimal import Decimal
+from itertools import islice
 from pathlib import Path
 
 import torch
@@ -120,6 +121,63 @@ def overlap(answers, pairs):
     return {"contains": contains, "token_f1_pct": round(100 * f1 / len(answers), 2)}
 
 
+def number_edits(tok, dev):
+    """Probe sensitivity to a single changed span outside the paired reading sets."""
+    seen = {
+        p.rsplit("\nQuestion:", 1)[0] for p, _ in islice(reader_exam.answerable_rows(tok, dev), 352)
+    }
+    for held in (False, True):
+        pairs = reader_exam.paired_sample(tok, dev, holdout=held)
+        seen.update(pair[0].rsplit("\nQuestion:", 1)[0] for pair in pairs)
+    rng = random.Random(71)
+    for prompt, refs in reader_exam.answerable_rows(tok, dev):
+        passage, sep, question = prompt.rpartition("\nQuestion:")
+        gold = {s.strip() for s in refs}
+        if passage in seen or not sep or len(gold) != 1:
+            continue
+        ans = next(iter(gold))
+        if not re.fullmatch(r"[1-9]\d{1,3}", ans) or ans in question:
+            continue
+        matches = list(re.finditer(r"\b" + ans + r"\b", passage))
+        if len(matches) != 1:
+            continue
+        i, j = matches[0].span()
+        if re.search(r"\d[.,]$", passage[:i]) or re.match(r"[.,]\d", passage[j:]):
+            continue
+        digits = [digit for digit in "0123456789" if ans[:-1] + digit not in prompt]
+        if not digits:
+            continue
+        changed = ans[:-1] + rng.choice(digits)
+        edited = passage[:i] + changed + passage[j:] + sep + question
+        if len(tok.encode(edited, add_bos=True)) + 16 > 1024:
+            continue
+        seen.add(passage)
+        yield prompt, ans, edited, changed
+
+
+def number_check(model, tok, dev):
+    edits = list(number_edits(tok, dev))
+    prompts = [p for old, _, new, _ in edits for p in (old, new)]
+    answers = batch_answer(model, tok, prompts)
+    if not edits or len(answers) != len(prompts):
+        raise ValueError("incomplete number challenge")
+    correct = [
+        reader_exam.squad_tokens(out) == [target]
+        for out, target in zip(answers, [t for _, a, _, b in edits for t in (a, b)], strict=True)
+    ]
+    order = "".join(
+        "1" if a and b else "0" for a, b in zip(correct[::2], correct[1::2], strict=True)
+    )
+    return {
+        "pairs": len(order),
+        "original": sum(correct[::2]),
+        "modified": sum(correct[1::2]),
+        "both": order.count("1"),
+        "order": order,
+        "sample_sha256": pack.digest(pack.canonical(edits)),
+    }
+
+
 def score(args):
     torch.set_num_threads(1)
     info = json.loads(args.receipt.read_bytes())
@@ -159,6 +217,7 @@ def score(args):
         "changed": label_check(model, tok, False),
     }
     report["reading"] = reading
+    report["number_edits"] = number_check(model, tok, dev)
     print(
         recipe,
         "reading",

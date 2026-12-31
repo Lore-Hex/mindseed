@@ -1,0 +1,80 @@
+{
+  "runs": [
+    {
+      "distinct_windows": 976563,
+      "marked": 912116,
+      "name": "format-natural1b",
+      "replacements": 38,
+      "sha256": "3bbd55ba826df93889d7eec6f9ba84152cc651ee2ae7475d71beec949f679a63",
+      "sources": {
+        "cosmopedia": 733372962,
+        "drop": 5999893,
+        "hotpot": 14999856,
+        "original": 220000000,
+        "ropes": 2936885,
+        "squad": 22690404,
+        "synth": 0
+      },
+      "targets": 1000000000
+    },
+    {
+      "distinct_windows": 976563,
+      "marked": 912116,
+      "name": "format-rewrite1b",
+      "replacements": 38,
+      "sha256": "d18d8c8a95202e653568e90024f112bc35a3e19fd4953dac9fbb90ee6daf9cac",
+      "sources": {
+        "cosmopedia": 733372962,
+        "drop": 5999893,
+        "hotpot": 14999856,
+        "rewrite": 220000000,
+        "ropes": 2936885,
+        "squad": 22690404,
+        "synth": 0
+      },
+      "targets": 1000000000
+    },
+    {
+      "distinct_windows": 976563,
+      "marked": 912116,
+      "name": "format-synth1b",
+      "replacements": 38,
+      "sha256": "1bc0d5eb44eb8734024c5b7d6a2648e30beafa2d8d0f6390364a00d9855e7b18",
+      "sources": {
+        "cosmopedia": 676179272,
+        "drop": 5999893,
+        "hotpot": 14999856,
+        "rewrite": 220000000,
+        "ropes": 2936885,
+        "squad": 22690404,
+        "synth": 57193690
+      },
+      "targets": 1000000000
+    }
+  ],
+  "supplement": {
+    "extra": "d601b6bb30794d52870c9c571aa62aa1460203631aa4c056efcfa49c1854203c",
+    "source_ids": "9d51e2558ded1e74f9ad99e4c9f4bf630b03f2e1b7740420b6c330619680a0fd",
+    "synth": "361c24570fcaf5f51320f065b0d2cd30807437261861f98819e3a1c441fe8ec7",
+    "synth_counts": {
+      "accepted": 106541,
+      "examined": 154674,
+      "incomplete": 3269,
+      "other_languages": 29886,
+      "overlap": 123,
+      "repeat": 75,
+      "tokens": 57193690,
+      "too_long": 14780
+    },
+    "tokens_by_task": {
+      "constrained writing": 716695,
+      "cooking": 437966,
+      "creative writing": 13993,
+      "editing": 298639,
+      "math mcq": 602783,
+      "mcq": 1163656,
+      "memorization": 53335608,
+      "rag": 624350
+    }
+  }
+}
