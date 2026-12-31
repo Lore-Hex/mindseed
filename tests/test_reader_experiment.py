@@ -136,6 +136,23 @@ def test_boot_inventory_requires_distinct_b300s():
         assert not public_boot.inventory("\n".join(invalid))
 
 
+def test_boot_reports_partial_inventory_once_and_never_starts(monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    pytest.importorskip("nacl")
+    import public_boot
+
+    clock = iter((0, 1, 2, 151))
+    monkeypatch.setattr(public_boot, "time", SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None))
+    devices = "\n".join(f"NVIDIA B300 SXM6, GPU-{i}" for i in range(7))
+    monkeypatch.setattr(public_boot.subprocess, "check_output", lambda *a, **kw: devices)
+    monkeypatch.setattr(public_boot.ctypes, "CDLL", lambda *_: pytest.fail("unexpected CUDA initialization"))
+    with pytest.raises(TimeoutError, match="7 rows"):
+        public_boot.wait_for_gpus()
+    error = capsys.readouterr().err
+    assert error.count("7 rows") == 1 and "GPU-" not in error
+
+
 def test_extract_only_changes_target_weights():
     torch = pytest.importorskip("torch")
     assert extract.FLAG == gpu.VOCAB

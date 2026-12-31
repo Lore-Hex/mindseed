@@ -33,6 +33,7 @@ def inventory(csv):
 def wait_for_gpus():
     # CUDA can report system-not-ready while Fabric Manager is starting.
     until = time.monotonic() + 150
+    previous = None
     while time.monotonic() < until:
         try:
             devices = subprocess.check_output(
@@ -41,13 +42,22 @@ def wait_for_gpus():
             if inventory(devices):
                 driver = ctypes.CDLL("libcuda.so.1")
                 count = ctypes.c_int()
-                if (driver.cuInit(0) == 0 and driver.cuDeviceGetCount(ctypes.byref(count)) == 0
-                        and count.value == 8):
-                    return
-        except (OSError, subprocess.SubprocessError):
-            pass
+                status = driver.cuInit(0)
+                if status == 0:
+                    status = driver.cuDeviceGetCount(ctypes.byref(count))
+                    if status == 0 and count.value == 8:
+                        return
+                reason = f"CUDA status={status}, device count={count.value}"
+            else:
+                reason = f"invalid inventory: {len(devices.splitlines())} rows, need 8 distinct B300s"
+        except (OSError, subprocess.SubprocessError) as exc:
+            reason = f"driver probe: {type(exc).__name__}"
+        # Report transitions without leaking device UUIDs or flooding the startup log.
+        if reason != previous:
+            print(f"GPU readiness: {reason}", file=sys.stderr, flush=True)
+            previous = reason
         time.sleep(1)
-    raise TimeoutError("eight B300s not ready")
+    raise TimeoutError(f"eight B300s not ready: {previous}")
 
 
 def uptime():
