@@ -7,8 +7,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby
 
-from prepare_reader import questions
-
 BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 SHORT = re.compile(r"(?:\b[A-Z]|Mr|Mrs|Ms|Prof|Dr|St|Jr|Sr|e\.g|i\.e)\.$")
 
@@ -100,6 +98,8 @@ def match(lines, q, answers):
 
 def groups(path, rng, *, dev=False, held=None):
     """Yield by paragraph, keeping validation sampling independent of the model."""
+    # Local quote lookup needs the text helpers but not the training dependencies.
+    from prepare_reader import questions
 
     def context(row):
         return row[0].rsplit("\nQuestion: ", 1)[0]

@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import bench_8gpu as gpu
 import evidence_lookup as lookup
 import evidence_tasks as tasks
+import prepare_reader
 import score_evidence
 
 
@@ -30,7 +31,7 @@ def test_removal_and_human_negatives_are_distinct(monkeypatch):
         (context + "\nQuestion: When does the east gate open?\nAnswer:", ["noon"]),
         (context + "\nQuestion: When does the west gate open?\nAnswer:", []),
     ]
-    monkeypatch.setattr(tasks, "questions", lambda *a, **kw: rows)
+    monkeypatch.setattr(prepare_reader, "questions", lambda *a, **kw: rows)
     (group,) = tasks.groups(None, random.Random(42))
     a, b = group
     assert a.positive == b.positive and a.question == a.missing_question
@@ -82,14 +83,27 @@ def test_local_quote_preserves_utf8_offsets_and_never_prints_a_guess():
 
     def run(last):
         answers = iter(["2", "1", "3", last])
-        return lookup.find(hits, question, lambda _: next(answers))
+        return lookup.find(hits, question, lambda _: next(answers), method="evidence")
 
     out = run("noon")
     start, end = out["citation"]["start"], out["citation"]["end"]
     assert text.encode()[start - 9 : end - 9].decode() == out["quote"] == "The hall opens at noon."
     assert run("daily") == {"status": "no_confident_quote"}
     assert run("midnight") == {"status": "no_confident_quote"}
-    assert lookup.find([], question, None) == {"status": "insufficient_candidates"}
+    assert lookup.find([], question, method="evidence") == {"status": "insufficient_candidates"}
+
+
+def test_literal_default_keeps_short_identifiers_and_abstains_on_ambiguity():
+    hit = {"file": "guide.txt", "start": 9, "text": "The R7S interval is 60 s. The R7 uses kit A."}
+    question = "What is the R7 interval?"
+    assert lookup.find([hit], question) == {"status": "no_unique_match"}
+    hit["text"] += " The R7 interval is 15 s."
+    quote = lookup.find([hit], question)
+    assert quote["quote"] == "The R7 interval is 15 s."
+    assert quote["citation"]["start"] == 9 + hit["text"].index(quote["quote"])
+    assert lookup.find([hit], "What is the?") == {"status": "no_unique_match"}
+    hit["text"] += " The R7 interval is 20 s."
+    assert lookup.find([hit], question) == {"status": "no_unique_match"}
 
 
 def test_invalid_choices_are_not_explicit_refusals():
@@ -99,3 +113,31 @@ def test_invalid_choices_are_not_explicit_refusals():
     assert result["explicit_zero_missing"] == result["refusals"] == 0
     assert result["confirmed"]["both"] == 0
     assert result["stable"]["supported"] == 0
+
+
+def test_matched_evaluation_receipts():
+    report = json.loads((ROOT / "data/evidence-reader/results.json").read_bytes())
+    prior = json.loads((ROOT / "data/contrast-reader/results.json").read_bytes())
+    assert report["training"]["targets"] == gpu.BUDGET
+    assert report["comparison"]["sha256"] == prior["training"]["sha256"]
+    for result in report["evidence"].values():
+        assert result["sha256"] == report["training"]["sha256"]
+    assert report["comparison"]["sentences"]["sha256"] == report["comparison"]["sha256"]
+    for run in (report["evidence"], report["comparison"]):
+        scores = run["sentences"]["scores"]
+        assert scores["sample_sha256"] == score_evidence.PIN
+        assert scores["guides"]["terms_control"] == score_evidence.terms_control(
+            score_evidence.specs()
+        )
+        for group, n in (("removed", 256), ("human", 256), ("guides", 48)):
+            assert scores[group]["n"] == n
+            for method in ("keywords", "answer_span", "choice", "stable", "confirmed"):
+                result = scores[group][method]
+                good, bad = result["support_order"], result["false_order"]
+                assert len(good) == len(bad) == n
+                assert good.count("1") == result["supported"]
+                assert bad.count("1") == result["false_quotes"]
+                assert (
+                    sum(x == "1" and y == "0" for x, y in zip(good, bad, strict=True))
+                    == result["both"]
+                )

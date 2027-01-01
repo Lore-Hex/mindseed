@@ -9,6 +9,7 @@ from itertools import permutations
 
 import evidence_tasks as tasks
 import reader_exam as exam
+from evidence_lookup import all_terms
 
 from mindseed import pack
 
@@ -78,6 +79,19 @@ def lexical(lines, q):
     return scores.index(max(scores)) if max(scores) and scores.count(max(scores)) == 1 else None
 
 
+def terms_control(pairs):
+    """Post-hoc, model-independent check for a unique literal match."""
+    right = wrong = false = both = 0
+    for pair in pairs:
+        pos = all_terms(pair.positive, pair.question)
+        neg = all_terms(pair.negative, pair.missing_question)
+        right += pos == pair.index
+        wrong += pos is not None and pos != pair.index
+        false += neg is not None
+        both += pos == pair.index and neg is None
+    return {"supported": right, "wrong_sentence": wrong, "false_quotes": false, "both": both}
+
+
 def score(pairs, generate):
     cases = [
         case
@@ -100,6 +114,7 @@ def score(pairs, generate):
     refusals = [exam.normalized(v) == "not stated" for v in absent]
     report = {
         "n": len(pairs),
+        "terms_control": terms_control(pairs),
         "exact": sum(exact),
         "refusals": sum(refusals),
         "answer_and_refuse": sum(x and y for x, y in zip(exact, refusals, strict=True)),

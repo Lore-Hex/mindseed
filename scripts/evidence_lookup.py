@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Opt-in local quote finder for the experimental Evidence checkpoint."""
+"""Find a candidate quote in a verified local pack, with optional model checks."""
 
 import argparse
 import json
@@ -8,11 +8,21 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(Path(__file__).resolve().parents[1] / "src"),
+    str(Path(__file__).resolve().parent),
+]
 import evidence_tasks as tasks
 from bridge_lookup import completion_text
 
 from mindseed import local, lookup, pack
+
+
+def guide_sentences(text):
+    # The training splitter protects initials. In manuals, "kit A. The ..."
+    # starts a new sentence; never combine its terms with the preceding label.
+    for sentence in tasks.sentences(text):
+        yield from re.split(r"(?<=\b[A-Z]\.)\s+(?=The\b)", sentence)
 
 
 def candidates(hits, question):
@@ -20,7 +30,7 @@ def candidates(hits, question):
     unique = {}
     for hit in hits:
         cursor = 0
-        for sentence in tasks.sentences(hit["text"]):
+        for sentence in guide_sentences(hit["text"]):
             pos = hit["text"].index(sentence, cursor)
             cursor = pos + len(sentence)
             if not sentence.strip() or sentence in unique:
@@ -35,42 +45,54 @@ def candidates(hits, question):
     def overlap(text):
         return len(terms.intersection(re.findall(r"\w+", text.casefold())))
 
-    return [(line, unique[line]) for line in sorted(unique, key=overlap, reverse=True)[:3]]
+    return [(line, unique[line]) for line in sorted(unique, key=overlap, reverse=True)]
 
 
-def find(hits, question, generate):
+def all_terms(lines, question):
+    """Literal filter for short spec lookups. Include short identifiers like R7."""
+    terms = set(re.findall(r"[^\W_]+", question.casefold())) - lookup.STOP
+    matches = [
+        i
+        for i, line in enumerate(lines)
+        if terms and terms.issubset(re.findall(r"[^\W_]+", line.casefold()))
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def find(hits, question, generate=None, *, method="terms"):
     rows = candidates(hits, question)
-    if len(rows) != 3:
+    if method in {"terms", "terms-answer"}:
+        selected = all_terms([s for s, _ in rows], question)
+        if selected is None:
+            return {"status": "no_unique_match"}
+        if method == "terms":
+            line, citation = rows[selected]
+            return {"status": "candidate", "quote": line, "citation": citation}
+    if len(rows) < 3:
         return {"status": "insufficient_candidates"}
-    lines, citations = zip(*rows, strict=True)
+    lines, citations = zip(*rows[:3], strict=True)
     prompts = [tasks.evidence_prompt(lines[i:] + lines[:i], question) for i in range(3)]
     answer = tasks.answer_prompt(lines, question)
     if any(len(p.encode()) + 20 > 1024 for p in [*prompts, answer]):
         return {"status": "context_too_long"}
-    selected = tasks.stable_choice([generate(p) for p in prompts])
+    if method == "evidence":
+        selected = tasks.stable_choice([generate(p) for p in prompts])
+    elif method != "terms-answer":
+        raise ValueError("unknown quote method")
     if selected is None or tasks.literal(lines, generate(answer)) != selected:
         return {"status": "no_confident_quote"}
     return {"status": "candidate", "quote": lines[selected], "citation": citations[selected]}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
-    parser.add_argument("--expect-root", required=True)
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--llama-dir", required=True, type=Path)
-    args = parser.parse_args()
-    manifest = pack.load(args.folder / "manifest.json", args.expect_root)
+def generator(model_id, llama_dir):
     cache = local.cache_dir()
-    build = local.checked_build(cache, local.resolve_id(cache, args.model))
+    build = local.checked_build(cache, local.resolve_id(cache, model_id))
     if not build:
         raise ValueError("model not in local cache")
     model, plan = build
     if plan.get("recipe") != "public-ablation-v1:format-evidence1b" or plan["profile"] != "ms-100m":
         raise ValueError("expected a verified MS-100M Evidence build")
-    cmd = local.completion_command(model, args.llama_dir.resolve(), 16, plan, "greedy")
-    question = input().strip()
-    hits = lookup.lookup(args.folder, manifest, question)["base"]
+    cmd = local.completion_command(model, llama_dir.resolve(), 16, plan, "greedy")
 
     def generate(prompt):
         result = subprocess.run(
@@ -83,7 +105,25 @@ def main():
         )
         return completion_text(result.stdout)
 
-    print(json.dumps({"root": manifest["root"], **find(hits, question, generate)}))
+    return generate
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--expect-root", required=True)
+    parser.add_argument("--method", choices=("terms", "terms-answer", "evidence"), default="terms")
+    parser.add_argument("--model")
+    parser.add_argument("--llama-dir", type=Path)
+    args = parser.parse_args()
+    if args.method != "terms" and not (args.model and args.llama_dir):
+        parser.error("model methods need --model and --llama-dir")
+    generate = None if args.method == "terms" else generator(args.model, args.llama_dir)
+    manifest = pack.load(args.folder / "manifest.json", args.expect_root)
+    question = input().strip()
+    hits = lookup.lookup(args.folder, manifest, question)["base"]
+    result = find(hits, question, generate, method=args.method)
+    print(json.dumps({"root": manifest["root"], "method": args.method, **result}))
 
 
 if __name__ == "__main__":

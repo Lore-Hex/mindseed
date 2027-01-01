@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Evidence: find the sentence or decline to quote](docs/evidence-reader.md)
+  improved correct answer-and-refusal pairs from 31 to 91 out of 512.
+  Overall reading fell. Try the offline source highlighter for manual
+  review, not unattended answers.
 - [Contrast: same passages, different questions](docs/contrast-reader.md)
   reached 373/800 reading answers and solved 73/256 competing-passage
   pairs in both orders, up from 10. When it had to search on its own,
