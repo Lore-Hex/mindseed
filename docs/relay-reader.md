@@ -108,8 +108,8 @@ Inside the 450-second GPU cap, not the 300-second goal. Cold time
 excludes building the input pack and offline evaluation. At $47.52/hour
 the order-to-deletion GPU estimate is $5.68. CPU staging at $0.096/hour
 adds less than a cent. Both VMs, the test volume and the temporary key
-were confirmed gone. The early account balance change was $15.86,
-not an itemized GPU charge. Do not treat the estimate as a settled bill.
+were confirmed gone. After the initial $15.86 debit adjusted, the
+observed balance change was $5.70, not an itemized GPU charge.
 
 ## What changed
 

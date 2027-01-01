@@ -278,7 +278,7 @@ def main():
     path, plan = local.checked_build(cache, local.resolve_id(cache, receipt["build_id"]))
     recipe = plan["recipe"].removeprefix("public-ablation-v1:")
     if (
-        recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE, b.gpu.RELAY)
+        recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE, b.gpu.RELAY, b.gpu.CONTRAST)
         or plan["profile"] != "ms-100m"
         or plan["root"] != b.gpu.public_root(recipe)
         or plan["quant"] != "Q8_0"

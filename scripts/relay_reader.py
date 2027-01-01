@@ -156,7 +156,7 @@ def generate(args, kind):
     print(kind, report, flush=True)
 
 
-def assemble(args):
+def assemble(args, *, recipe="format-relay1b", quotas=QUOTAS, shared=None):
     previous = args.cache / "balanced-reader"
     published = args.cache / "published-billion"
     files = [
@@ -165,12 +165,17 @@ def assemble(args):
         (previous / "extra-qa.u16", bridge.SOURCE["extra_qa"]["sha256"]),
     ]
     sections = {}
-    for kind, quota in QUOTAS.items():
-        info = json.loads((args.out / f"{kind}.json").read_bytes())
+    for kind, quota in quotas.items():
+        if shared and kind in shared:
+            folder = args.cache / "relay-reader"
+            info = shared[kind]
+        else:
+            folder = args.out
+            info = json.loads((folder / f"{kind}.json").read_bytes())
         if sum(info["tokens"].values()) != quota:
             raise ValueError("changed token quota")
         sections[kind] = info
-        files.append((args.out / f"{kind}.u16", info["sha256"]))
+        files.append((folder / f"{kind}.u16", info["sha256"]))
     stream = np.concatenate(
         [np.memmap(base.reading.checked(p, h), dtype="<u2", mode="r") for p, h in files]
     )
@@ -189,9 +194,7 @@ def assemble(args):
     for name, quota in BACKGROUND.items():
         pin = bridge.SOURCE["background"][name]["sha256"]
         prose.extend(bridge.education(previous / f"{name}.u16", pin, quota))
-    result = base.pack_rows(
-        args.out / "format-relay1b", previous / "format-balanced1b", stream, prose
-    )
+    result = base.pack_rows(args.out / recipe, previous / "format-balanced1b", stream, prose)
     if result["run"]["marked"] != expected:
         raise ValueError("changed label count during packing")
     pack.atomic(
