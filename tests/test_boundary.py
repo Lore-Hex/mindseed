@@ -44,3 +44,29 @@ def test_only_matched_record_targets_change():
     assert ids[0, 0].tolist() == [2, 1, 12, m + 10, m + 11, m + 15, m + 2, 1, 20, 7, 8, 9, 2]
     with pytest.raises(ValueError, match="padding"):
         b.apply(before, np.array([[11, 6]]), {hashlib.sha256(neg).digest(): (-4, -3, -2, -1)})
+
+
+def test_long_span_errors_distinguish_partial_from_wrong():
+    from reading_lengths import longer_answers
+
+    gold = {("central", "train", "station")}
+    out = [
+        "The central train station",
+        "train station",
+        "central train station building",
+        "central bus station",
+        "Monday",
+        "Not stated.",
+        "",
+        "central",
+    ]
+    # The last question has a valid shorter reference, so it isn't in the split.
+    assert longer_answers(out, [gold] * 7 + [gold | {("central",)}]) == {
+        "correct": 1,
+        "shorter_span": 1,
+        "longer_span": 1,
+        "other_overlap": 1,
+        "no_overlap": 1,
+        "refused": 1,
+        "empty": 1,
+    }

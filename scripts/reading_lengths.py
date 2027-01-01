@@ -4,11 +4,44 @@
 import argparse
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import reader_exam
 from prepare_reader import pack
+
+
+def span_error(prediction, refs):
+    """Describe a lexical relation, not a claim about the model's reasoning."""
+    words = tuple(reader_exam.squad_tokens(prediction))
+    if words in refs:
+        return "correct"
+    if words == ("not", "stated"):
+        return "refused"
+    if not words:
+        return "empty"
+
+    def inside(part, whole):
+        return any(whole[i : i + len(part)] == part for i in range(len(whole) - len(part) + 1))
+
+    if any(inside(words, ref) for ref in refs):
+        return "shorter_span"
+    if any(inside(ref, words) for ref in refs):
+        return "longer_span"
+    if any(set(words).intersection(ref) for ref in refs):
+        return "other_overlap"
+    return "no_overlap"
+
+
+def longer_answers(outputs, gold):
+    return dict(
+        Counter(
+            span_error(pred, refs)
+            for pred, refs in zip(outputs, gold, strict=True)
+            if min(map(len, refs)) >= 3
+        )
+    )
 
 
 def breakdown(outcomes, pairs):

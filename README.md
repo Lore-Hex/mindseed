@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Boundary: emphasize longer answers](docs/boundary1b.md) kept Anchor's
+  billion tokens in the same order and changed only which answers received
+  extra training weight. Reading rose from 382 to 406 out of 800. ARC-Easy
+  and choosing between competing facts got worse.
 - [Anchor: answering only with support](docs/anchor1b.md) replaces 140M
   of Distill500's 1B targets. Correct answers with both sources retrieved
   rose from 237 to 253 out of 768. Reading fell from 398 to 382 out of 800.
