@@ -1,0 +1,117 @@
+{
+  "format": "mindseed/distill500-v1",
+  "lessons_sha256": "a1a32c00af381873d494d18024fa94eec0482cefb957984198e7fc7e00d874b9",
+  "marked_first_60pct": 1332501,
+  "new_targets": 500000000,
+  "records": 2751132,
+  "retained_background": {
+    "cosmopedia-v2": 71396688,
+    "fineweb-edu-dedup": 85000000
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 2950946,
+    "name": "format-distill500",
+    "sha256": "2ada8e5ac9d41c15c1f9c1a0b1dc14fe4d424b8c9e0185041949fbf9e3673375",
+    "targets": 1000000000
+  },
+  "sections": {
+    "cards": {
+      "boosted": 40744,
+      "edu_sum": 49922345,
+      "excluded_in_ranking": {
+        "domain_cap": 21320,
+        "repeated_opening": 172,
+        "same_source": 148569
+      },
+      "lessons": 164309,
+      "parent_tokens": 100881855,
+      "score_sum": 171796419,
+      "screened": {
+        "edu_sum": 142010530,
+        "eligible": 471255,
+        "eligible_tokens": 70459721,
+        "held_out": 207,
+        "rows": 2015000,
+        "score_sum": 463415310,
+        "support_sum": 292950129
+      },
+      "selection_sha256": "1f19eeb774e268b6321ba59c453b1a06250ebb1590b41533d9416d9b82c1e3da",
+      "support_sum": 111871363,
+      "targets": 25000000,
+      "weighted": 81488
+    },
+    "faq": {
+      "edu_sum": 148243945,
+      "excluded_in_ranking": {
+        "domain_cap": 25048,
+        "repeated_opening": 89,
+        "same_source": 6047
+      },
+      "lessons": 485404,
+      "parent_tokens": 438275732,
+      "score_sum": 420638661,
+      "screened": {
+        "edu_sum": 174813690,
+        "eligible": 579453,
+        "eligible_tokens": 270845496,
+        "ending": 54205,
+        "format": 604305,
+        "held_out": 318,
+        "length_or_unk": 17312,
+        "new_number": 149686,
+        "repetitive": 49515,
+        "rows": 2015000,
+        "score_sum": 477156695,
+        "source_tokens": 2074760035,
+        "style_sum": 66977888,
+        "support_sum": 331918287,
+        "unsourced_quantity": 100450,
+        "weak_overlap": 459756
+      },
+      "selection_sha256": "d24d6deb9d90d244f5e2ceea53d8d5de3c56cdcce30c3491500b0cdc160a749e",
+      "style_sum": 60001926,
+      "support_sum": 283887195,
+      "targets": 230000000,
+      "weighted": 0
+    },
+    "tutorial": {
+      "edu_sum": 177098072,
+      "excluded_in_ranking": {
+        "domain_cap": 10243,
+        "repeated_opening": 488,
+        "same_source": 2507
+      },
+      "lessons": 573599,
+      "parent_tokens": 751202232,
+      "score_sum": 485123617,
+      "screened": {
+        "edu_sum": 210247964,
+        "eligible": 694769,
+        "eligible_tokens": 290988593,
+        "ending": 141733,
+        "format": 221442,
+        "held_out": 401,
+        "length_or_unk": 26853,
+        "new_number": 140368,
+        "repetitive": 19816,
+        "rows": 1999000,
+        "score_sum": 541837884,
+        "source_tokens": 2056874818,
+        "style_sum": 66027872,
+        "support_sum": 404820376,
+        "unsourced_quantity": 126370,
+        "weak_overlap": 627248
+      },
+      "selection_sha256": "abc7babbedd720086a917a5e4a5e6a471c38f86b4d23597714a475ffb25ed283",
+      "style_sum": 60555647,
+      "support_sum": 344284962,
+      "targets": 245000000,
+      "weighted": 0
+    }
+  },
+  "source_ledger_sha256": "ca531af848bd040c94767092476a20e4cd04f200199d70784fdfead9b5fe3f63",
+  "source_tokens_reported": 4131634853,
+  "sources": "53798ff707fb946d66ba2703fc2c71144e46b784f0fd186df1afeb1775c98e6b",
+  "trace": "726ea34ac5fc0e6317ca1f5cbf03ddfb4f00e2affdf5e155f7e7585985059fc9"
+}

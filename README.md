@@ -53,6 +53,11 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Distill500: half a billion new training targets](docs/distill500.md)
+  replaces half of MS-100M's 1B curriculum with 1,223,312 complete lessons
+  selected from 4.13B reported source tokens. It includes the
+  [Trace search and missing-link exercises](docs/trace-reader.md).
+  This is a dataset, not a trained checkpoint.
 - [Evidence: find the sentence or decline to quote](docs/evidence-reader.md)
   improved correct answer-and-refusal pairs from 31 to 91 out of 512.
   Overall reading fell. The experimental highlighter can use a

@@ -1,0 +1,306 @@
+{
+  "dataset": "HuggingFaceFW/finephrase",
+  "revision": "78cf4a5ed0099214979c094c963e699c19163838",
+  "shards": [
+    {
+      "path": "tutorial/000_00002_0.parquet",
+      "bytes": 270136547,
+      "sha256": "a7a185d5237e718db8e68b3427bce250ca8c337ccf0ccfbae6ba48b09b112529"
+    },
+    {
+      "path": "faq/000_00001_0.parquet",
+      "bytes": 270756813,
+      "sha256": "14afae609736f35cb187ef154958da8b8ca79729f223400ae0f77d99ff9211a8"
+    },
+    {
+      "path": "tutorial/000_00002_1.parquet",
+      "bytes": 272251174,
+      "sha256": "60eb5d0661ef1deb6da4a110be9706af687883e354810b014bc6a0c72e039db9"
+    },
+    {
+      "path": "faq/000_00001_1.parquet",
+      "bytes": 270547284,
+      "sha256": "3da8aa425352ead1da82fd955e9fa1b0db6b1327fcca237cdfd5e07cfe9f47ed"
+    },
+    {
+      "path": "tutorial/000_00002_2.parquet",
+      "bytes": 270813150,
+      "sha256": "9b787d7a63418383d417f2b2e95490299f791efa7a794d191e9d76f8a7f07a78"
+    },
+    {
+      "path": "faq/000_00001_2.parquet",
+      "bytes": 273132762,
+      "sha256": "a01f22bcad287d804a424cc2cdcb884e4270027d9bc5478c574c6c56d506b624"
+    },
+    {
+      "path": "tutorial/000_00002_3.parquet",
+      "bytes": 271879254,
+      "sha256": "0bbd449002c015badd4bbd9fd9650d4e6d7ea223d249129c7f6fec70c7d9f32f"
+    },
+    {
+      "path": "faq/000_00001_3.parquet",
+      "bytes": 270562200,
+      "sha256": "e41786ac29b857367bb8c2e04627afff5efa4a7783c5f637f161ffd98cf9fb9b"
+    },
+    {
+      "path": "tutorial/000_00002_4.parquet",
+      "bytes": 271291596,
+      "sha256": "fa42ece55973a3a45074b5891626542302f8b8d173dc659f49ab3ab182930eaa"
+    },
+    {
+      "path": "faq/000_00001_4.parquet",
+      "bytes": 271550323,
+      "sha256": "85f2b540a35d83a67bf2527d102ac7c0d4736a616a93e08206488b28215d2f26"
+    },
+    {
+      "path": "tutorial/000_00002_5.parquet",
+      "bytes": 272228758,
+      "sha256": "df266fd06a7ad05a5dac78f50f6bb2db301639e7608b900a09f7f479ce5fd578"
+    },
+    {
+      "path": "faq/000_00001_5.parquet",
+      "bytes": 273473573,
+      "sha256": "1e34c2abf72c4b2c17d36fbbc4973c8ae5a55367eca9fdff3a2b41d10c14b732"
+    },
+    {
+      "path": "tutorial/000_00002_6.parquet",
+      "bytes": 272336239,
+      "sha256": "0b4ec3d9c94252dc130e4bf48b142004fcdf6344a213d12f9e75bcbb98badeed"
+    },
+    {
+      "path": "faq/000_00001_6.parquet",
+      "bytes": 271460651,
+      "sha256": "d662a94553f4e5a9ee1b8bcf91f7d9c3d33e09e5c0394e3a0e3846178de57593"
+    },
+    {
+      "path": "tutorial/000_00002_7.parquet",
+      "bytes": 271560060,
+      "sha256": "4f1caebc46d806fc67cbdf7f95ecc3fa00b14a368a56c0a34d4a97fecb2c1cd0"
+    },
+    {
+      "path": "faq/000_00001_7.parquet",
+      "bytes": 271208454,
+      "sha256": "2f5bef3fb3661f66455a328a655c614113b56b9883f12b1dfb54472d4ecb9491"
+    },
+    {
+      "path": "tutorial/000_00002_10.parquet",
+      "bytes": 270161093,
+      "sha256": "de704d5b801c785da03570bf179c2ea595d235a8b9159a98ffe0616ffa913ac6"
+    },
+    {
+      "path": "faq/000_00001_10.parquet",
+      "bytes": 270427989,
+      "sha256": "cd83681cdf262fbc4d3790d9f9c5b09ad43cdb87f61913e77aa51e23b239d95a"
+    },
+    {
+      "path": "tutorial/000_00002_11.parquet",
+      "bytes": 269969237,
+      "sha256": "66a3485a06062777627fd880b27443df36bc566c6afae9c108c902f16f09f2b8"
+    },
+    {
+      "path": "faq/000_00001_11.parquet",
+      "bytes": 270256702,
+      "sha256": "2c94beffbe150e2432393018670511b8c739e6dfbe90ab6c1978fa20b52b2ddf"
+    },
+    {
+      "path": "tutorial/000_00002_12.parquet",
+      "bytes": 270083124,
+      "sha256": "070ae835e610077b14ea865cabc3b7798459c1aa220b8bc22f024b52a7cd14cd"
+    },
+    {
+      "path": "faq/000_00001_12.parquet",
+      "bytes": 270522554,
+      "sha256": "725e4a620d890ba672a30fb9bf3f501113860b1655167e4a5d7dc7fd653ee4f1"
+    },
+    {
+      "path": "tutorial/000_00002_13.parquet",
+      "bytes": 272941759,
+      "sha256": "8015f16c1ca44856d04b4d29bcfbc337dab0bb5eb54632d2b7337cb04363fdbf"
+    },
+    {
+      "path": "faq/000_00001_13.parquet",
+      "bytes": 272224125,
+      "sha256": "b2df56a81bb7f6b81708cc9d0fbb423921066d62b9934a0df13f6bb639d31dc1"
+    },
+    {
+      "path": "tutorial/000_00002_14.parquet",
+      "bytes": 272290333,
+      "sha256": "8c49dc07af0d90b625561b9acc1340d65a80ff4652e0f537d5ccedfd200bb582"
+    },
+    {
+      "path": "faq/000_00001_14.parquet",
+      "bytes": 273599970,
+      "sha256": "8aff536775ecb68e4380ab16db83423ffa11e3e22d152fe2374edd70d3a78fb0"
+    },
+    {
+      "path": "tutorial/000_00002_15.parquet",
+      "bytes": 272195384,
+      "sha256": "66aa07920500c46b1f7154995d4cebdbcad4b005ee0923c5bac00fe36457a28f"
+    },
+    {
+      "path": "faq/000_00001_15.parquet",
+      "bytes": 270834939,
+      "sha256": "2acea6d726b6dba61a3237c637ea48c67d3721a4915100adfa1e9dfde8d2a686"
+    },
+    {
+      "path": "tutorial/000_00002_16.parquet",
+      "bytes": 270260637,
+      "sha256": "51aa76efc7c07283861736066ac8abd2bbc46c8b57f9ad1aa31ee272e72b9d15"
+    },
+    {
+      "path": "faq/000_00001_16.parquet",
+      "bytes": 270170489,
+      "sha256": "6f06c7cf439b3b5ad3a30d24a62627d969a586cd66c9c2f628938b8820eec17a"
+    },
+    {
+      "path": "tutorial/000_00002_17.parquet",
+      "bytes": 271339329,
+      "sha256": "6a31c94a7bfafd2fe9c20109fa58d34b647b6d3a5ef5c6f2a0f2a855ce35de7f"
+    },
+    {
+      "path": "faq/000_00001_17.parquet",
+      "bytes": 271524629,
+      "sha256": "470d62aeeec3eb0db5717b8233fcf02395854e1a29953ef64be32ee95907485c"
+    },
+    {
+      "path": "tutorial/000_00002_18.parquet",
+      "bytes": 273103270,
+      "sha256": "a7dcab5e6e605e20bc70acc5397e83d844c22a788d3836bbb51c316448d4ae9c"
+    },
+    {
+      "path": "faq/000_00001_18.parquet",
+      "bytes": 270766300,
+      "sha256": "10e3957ecfee08b380bc6e8e14ef2837d103fbc2b1cfc31069d633c8b5bf97a3"
+    },
+    {
+      "path": "tutorial/000_00002_19.parquet",
+      "bytes": 270295527,
+      "sha256": "fca578a38d629df90921e3ed1ebc12aa507097d9dac008b69531957e17336d37"
+    },
+    {
+      "path": "faq/000_00001_19.parquet",
+      "bytes": 270433902,
+      "sha256": "26df68e0225918f6676e251ff2e8679bcc416c438aeafa3a7a6e7c8b371f46a9"
+    },
+    {
+      "path": "tutorial/000_00002_20.parquet",
+      "bytes": 273401343,
+      "sha256": "861a26db6ef61674a80e6153d32a33c18d722e0969de60d7e1b3d282c78ee662"
+    },
+    {
+      "path": "faq/000_00001_20.parquet",
+      "bytes": 271672394,
+      "sha256": "a0cb09ad21598034e2b62b8543e92548f8c2d3f6fa35369925b2da76023cf6f5"
+    },
+    {
+      "path": "tutorial/000_00002_21.parquet",
+      "bytes": 271080709,
+      "sha256": "8a3d5c337dee75f9f49c0a7bad75cd33a123c82e1066692624626a490c5231ca"
+    },
+    {
+      "path": "faq/000_00001_21.parquet",
+      "bytes": 269711945,
+      "sha256": "4fd81f000d0a9d8b70e73465ff0e34d43217a82f745aa2b3473d6c7fdc634277"
+    },
+    {
+      "path": "tutorial/000_00002_22.parquet",
+      "bytes": 271647124,
+      "sha256": "bedc14c761c84237e1bc38d5b0aaa122750fed6ee0766656efe8d8b2a6a703a5"
+    },
+    {
+      "path": "faq/000_00001_22.parquet",
+      "bytes": 270708732,
+      "sha256": "380ff3772ffcc6c09fda1907c0221e82f1cab9fedfe8f12fed78a2cb3cbc938f"
+    },
+    {
+      "path": "tutorial/000_00002_23.parquet",
+      "bytes": 270107279,
+      "sha256": "34081b70a6caa0fa878e1e7d887358359cc673474c7d9d370b5d926f576dc5f7"
+    },
+    {
+      "path": "faq/000_00001_23.parquet",
+      "bytes": 271377909,
+      "sha256": "f35941eabb913798427b3b8acb34e4d84a95c1341afc89ba4e2a1e9d6abeaf98"
+    },
+    {
+      "path": "tutorial/000_00002_24.parquet",
+      "bytes": 271522668,
+      "sha256": "9ef53f1102f672779539766192333fbead52bd4dc6b06b82fc6601f08eb21d65"
+    },
+    {
+      "path": "faq/000_00001_24.parquet",
+      "bytes": 271410403,
+      "sha256": "2298a89fb719bb5bc634bf240a5bd791295f58375866c595bf68812fd79cb52b"
+    },
+    {
+      "path": "tutorial/000_00002_25.parquet",
+      "bytes": 273181540,
+      "sha256": "8b2cf2dcca69f721f66fccdb2f01a17e6303a5432acd1629a75d8b1a0281a6a9"
+    },
+    {
+      "path": "faq/000_00001_25.parquet",
+      "bytes": 272571249,
+      "sha256": "adda168cb806d7ad398765cf919f8933a73b3c4448e79570251da6312ecc489b"
+    },
+    {
+      "path": "tutorial/000_00002_26.parquet",
+      "bytes": 271856757,
+      "sha256": "f1d689a3385488920a3f85a52ae53cef33922d87b034f4057ae2ac2851a4dd07"
+    },
+    {
+      "path": "faq/000_00001_26.parquet",
+      "bytes": 271324207,
+      "sha256": "6f046f789d5d560531face5ae9a60200dbc6be7b389099457c0674003e1d8a0d"
+    },
+    {
+      "path": "tutorial/000_00002_27.parquet",
+      "bytes": 270030564,
+      "sha256": "49dcf148b79e192e5b37d0518d560c7c260a5877305e52f3b00baf6bd137ba28"
+    },
+    {
+      "path": "faq/000_00001_27.parquet",
+      "bytes": 270991550,
+      "sha256": "ecd980cecaf9390af92dd80257ad0004cb4fb67852754f4738a1565b23169902"
+    },
+    {
+      "path": "tutorial/000_00002_28.parquet",
+      "bytes": 273666708,
+      "sha256": "3e76bde399803705e07498c9c25ff68b04f8fee450e7d33643ccdd96e4448c0b"
+    },
+    {
+      "path": "faq/000_00001_28.parquet",
+      "bytes": 271646922,
+      "sha256": "9ea9ecc7d42eda4ba088a426f8180e76400faa74eb8e7e2cfb718e3bda8cb731"
+    },
+    {
+      "path": "tutorial/000_00002_29.parquet",
+      "bytes": 273720120,
+      "sha256": "8dc1137bb940efcf951def66d0126654cbeba0a98574c4a1b222e1310be1b74e"
+    },
+    {
+      "path": "faq/000_00001_29.parquet",
+      "bytes": 273907531,
+      "sha256": "5bb681e6b82b78e145384c345c75da921cbc05de2abb8fa99a122d1fd402e480"
+    },
+    {
+      "path": "tutorial/000_00002_30.parquet",
+      "bytes": 272296819,
+      "sha256": "970ce87b787b055a5c3be3329937a876b998f42cb181dc021e2ababdd7553fbb"
+    },
+    {
+      "path": "faq/000_00001_30.parquet",
+      "bytes": 271009082,
+      "sha256": "75b9338f470b9fc24d541977efc907216359bda3c5243f5b6d83fb0c5e23ce56"
+    },
+    {
+      "path": "tutorial/000_00002_31.parquet",
+      "bytes": 272223609,
+      "sha256": "dffbb05723c67eb5c1fe089ae2a29815745063b909d498e4486eabc0ab93caa9"
+    },
+    {
+      "path": "faq/000_00001_31.parquet",
+      "bytes": 271130988,
+      "sha256": "e75e6668615f3e6ef9505bcb1a8bc2d6aca1ab0acc46a7c7d61aa2c659a15ccf"
+    }
+  ]
+}
