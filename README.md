@@ -55,8 +55,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 - [Evidence: find the sentence or decline to quote](docs/evidence-reader.md)
   improved correct answer-and-refusal pairs from 31 to 91 out of 512.
-  Overall reading fell. Try the offline source highlighter for manual
-  review, not unattended answers.
+  Overall reading fell. The experimental highlighter can use a
+  [local index or opt-in Exa search](docs/evidence-reader.md#choosing-a-source).
+  Use it for manual review, not unattended answers.
 - [Contrast: same passages, different questions](docs/contrast-reader.md)
   reached 373/800 reading answers and solved 73/256 competing-passage
   pairs in both orders, up from 10. When it had to search on its own,
@@ -310,6 +311,16 @@ is not encrypted. Notes never go into that index. Warm lookup rechecks
 the chunks containing each quoted passage, not the entire drive. Use
 `verify` for a full check. A trusted root establishes which bytes you read,
 not whether their claims are true.
+
+For [experimental quote selection](docs/evidence-reader.md#choosing-a-source)
+from the checkout, choose one source. The first command stays local.
+The second sends your question to Exa and requires `EXA_API_KEY`; charges
+may apply. The regular `mindseed lookup` command never searches the web.
+
+```sh
+echo 'Copper Cove' | python3.14 scripts/evidence_lookup.py "$BASE" --expect-root "$ROOT" --show-sources
+echo 'What is the capital of Iceland?' | python3.14 scripts/evidence_lookup.py --exa
+```
 
 ## Standard base cache
 

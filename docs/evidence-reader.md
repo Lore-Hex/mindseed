@@ -48,6 +48,42 @@ for 44.7% of supported questions. Of its 51 false quotes on unsupported
 questions, 46 were on human negatives and just five on deletions.
 Training on deletions alone would miss the harder failure.
 
+## Choosing a source
+
+The experimental [lookup script](../scripts/evidence_lookup.py) uses a
+local pack by default. A miss never triggers a network request. Add
+`--cache-index` for a reusable SQLite index of a public pack; this saves
+unencrypted term and position data. Add `--show-sources` to see search
+leads even if no quote is selected.
+
+For web lookup, set `EXA_API_KEY` in the environment and use `--exa`
+**instead** of a pack. Only use public questions. Each invocation sends
+the question to [Exa Search](https://exa.ai/docs/reference/search) in
+one potentially billable request for up to five results with highlights.
+It does not send notes, pack files, model weights or generated text.
+No automatic retries, redirects or page downloads. The model runs locally.
+
+```sh
+echo 'What is the capital of Iceland?' | python3.14 scripts/evidence_lookup.py --exa
+echo 'What is the capital of Iceland?' | python3.14 scripts/evidence_lookup.py --exa \
+    --method evidence --model "$BUILD" --llama-dir "$LLAMA"
+```
+
+Web output includes up to three `leads` for inspection. These are
+retrieval results, **not answers**. Only a `candidate` has a top-level
+`quote` and `citation`. The URL comes from the result, not the model.
+`highlight` is the zero-based highlight index within that result.
+`start` and `end` are UTF-8 byte offsets (end exclusive) **inside that
+highlight**, whose bytes are hashed as `highlight_sha256`. This does
+not authenticate the page or guarantee it still contains the quote.
+Treat all web content and URLs as untrusted.
+
+In one live check with the question above, Exa returned five results
+and reported $0.007. All three leads matched the returned highlights
+byte for byte. One contained the answer, but the confirmed reader
+abstained and the literal rule had no unique match. This was an
+integration check, not a web accuracy benchmark.
+
 ## What works locally
 
 For a question like "What is the R7 interval?", the offline tool

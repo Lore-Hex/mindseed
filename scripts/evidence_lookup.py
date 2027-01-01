@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Find a candidate quote in a verified local pack, with optional model checks."""
+"""Find a candidate quote in a local pack or explicitly search the web with Exa."""
 
 import argparse
 import json
@@ -13,6 +13,7 @@ sys.path[:0] = [
     str(Path(__file__).resolve().parent),
 ]
 import evidence_tasks as tasks
+import exa_search
 from bridge_lookup import completion_text
 
 from mindseed import local, lookup, pack
@@ -37,7 +38,7 @@ def candidates(hits, question):
                 continue
             offset = hit["start"] + len(hit["text"][:pos].encode())
             unique[sentence] = {
-                "file": hit["file"],
+                **(hit["source"] if "source" in hit else {"file": hit["file"]}),
                 "start": offset,
                 "end": offset + len(sentence.encode()),
             }
@@ -61,6 +62,10 @@ def all_terms(lines, question):
 
 def find(hits, question, generate=None, *, method="terms"):
     rows = candidates(hits, question)
+    return select(rows, question, generate, method)
+
+
+def select(rows, question, generate, method):
     if method in {"terms", "terms-answer"}:
         selected = all_terms([s for s, _ in rows], question)
         if selected is None:
@@ -93,6 +98,8 @@ def generator(model_id, llama_dir):
     if plan.get("recipe") != "public-ablation-v1:format-evidence1b" or plan["profile"] != "ms-100m":
         raise ValueError("expected a verified MS-100M Evidence build")
     cmd = local.completion_command(model, llama_dir.resolve(), 16, plan, "greedy")
+    env = local.environment()
+    env.pop("EXA_API_KEY", None)
 
     def generate(prompt):
         result = subprocess.run(
@@ -101,29 +108,59 @@ def generator(model_id, llama_dir):
             capture_output=True,
             check=True,
             timeout=60,
-            env=local.environment(),
+            env=env,
         )
         return completion_text(result.stdout)
 
     return generate
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
-    parser.add_argument("--expect-root", required=True)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("folder", type=Path, nargs="?")
+    parser.add_argument("--expect-root")
+    parser.add_argument("--cache-index", action="store_true", help="reuse a public pack index")
+    parser.add_argument(
+        "--exa", action="store_true", help="send the question to Exa (may cost money)"
+    )
+    parser.add_argument(
+        "--show-sources", action="store_true", help="include search leads for local packs too"
+    )
     parser.add_argument("--method", choices=("terms", "terms-answer", "evidence"), default="terms")
     parser.add_argument("--model")
     parser.add_argument("--llama-dir", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.exa:
+        if args.folder or args.expect_root is not None or args.cache_index:
+            parser.error("--exa cannot be combined with local pack options")
+    elif not args.folder or not args.expect_root:
+        parser.error("local lookup requires a folder and --expect-root")
     if args.method != "terms" and not (args.model and args.llama_dir):
         parser.error("model methods need --model and --llama-dir")
     generate = None if args.method == "terms" else generator(args.model, args.llama_dir)
-    manifest = pack.load(args.folder / "manifest.json", args.expect_root)
-    question = input().strip()
-    hits = lookup.lookup(args.folder, manifest, question)["base"]
-    result = find(hits, question, generate, method=args.method)
-    print(json.dumps({"root": manifest["root"], "method": args.method, **result}))
+    question = sys.stdin.readline(514).strip()
+    if not question or len(question) > 512:
+        parser.error("provide one question of 1 to 512 characters on stdin")
+    if args.exa:
+        try:
+            hits = exa_search.search(question)
+        except (RuntimeError, ValueError) as exc:
+            parser.exit(1, f"{exc}\n")
+        origin = {"source": "exa"}
+    else:
+        manifest = pack.load(args.folder / "manifest.json", args.expect_root)
+        hits = lookup.lookup(args.folder, manifest, question, persist=args.cache_index)["base"]
+        origin = {"root": manifest["root"]}
+    rows = candidates(hits, question)
+    leads = rows[:3]
+    if args.exa and args.method == "evidence":
+        # A single long web fragment must not crowd out three usable sentences.
+        budget = (1024 - 64 - len(question.encode())) // 3
+        rows = [(s, ref) for s, ref in rows if len(s.encode()) <= budget]
+    result = select(rows, question, generate, args.method)
+    if args.exa or args.show_sources:
+        result["leads"] = [{"quote": s, "citation": ref} for s, ref in leads]
+    print(json.dumps({**origin, "method": args.method, **result}))
 
 
 if __name__ == "__main__":
