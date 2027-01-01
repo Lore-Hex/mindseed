@@ -1,0 +1,61 @@
+{
+  "base": "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
+  "education": {
+    "cosmopedia-v2": 138769896,
+    "finephrase": 96230104,
+    "fineweb-edu-dedup": 165000000
+  },
+  "existing_missing": 2020806,
+  "existing_reading": 133266913,
+  "marked_first_60pct": 10956996,
+  "records": 5950625,
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 24339464,
+    "name": "format-bridge1b",
+    "sha256": "7c2ecd0a5c708037b19df649fb560505ca8530ad316832d312640a50d85848a8",
+    "targets": 1000000000
+  },
+  "sections": {
+    "direct": {
+      "examples": {
+        "generated": 700080
+      },
+      "sha256": "41fbdfba9de820ad116c1139c3a5b0517557423e083cda4381d7e4f508a23c75",
+      "tokens": {
+        "generated": 66733087
+      }
+    },
+    "join": {
+      "examples": {
+        "generated": 2058462
+      },
+      "sha256": "dd26be209a30af0c65563f04dbdea6dbb02e0c7f4502e97850f659aa28a5d35d",
+      "tokens": {
+        "generated": 200000000
+      }
+    },
+    "missing": {
+      "examples": {
+        "generated": 412022,
+        "squad": 34704
+      },
+      "sha256": "a907c1d0747884f90de6c6c1bbc7b07dab4e9551ad6aeb4b7d5cc68318042f4b",
+      "tokens": {
+        "generated": 39922244,
+        "squad": 8056950
+      }
+    },
+    "search": {
+      "examples": {
+        "generated": 2172102,
+        "hotpot": 35769
+      },
+      "sha256": "d696d73c03ddb3a5706a7f1b6f396c94d1b945aa44a41315a681b522f5493f9d",
+      "tokens": {
+        "generated": 143914511,
+        "hotpot": 6085489
+      }
+    }
+  }
+}

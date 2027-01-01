@@ -326,6 +326,28 @@ def assemble(args):
             ]
         ]
     )
+    prose = []
+    for name in ("fineweb-edu-dedup", "cosmopedia-v2"):
+        file = reading.checked(out / (name + ".u16"), selection[name]["sha256"])
+        raw = np.memmap(file, dtype="<u2", mode="r")
+        prose.extend(np.split(raw, np.flatnonzero(raw == 1)[1:]))
+    details = pack_rows(out / "format-balanced1b", args.mixed, framed, prose)
+    pack.atomic(
+        out / "inputs.json",
+        pack.canonical(
+            {
+                "extra_qa": extra,
+                "background": selection,
+                "dense": DENSE["sha256"],
+                "synth": SYNTH["synth"],
+                **details,
+            }
+        ),
+    )
+
+
+def pack_rows(dest, original, framed, prose):
+    """Use the same schedule, masking, overlap checks and rank format across mixes."""
     size = gpu.STEPS * gpu.GPUS * gpu.ROWS
     full, tail = divmod(gpu.BUDGET, WIDTH)
     packed = np.zeros((size, WIDTH + 1), dtype="<u2")
@@ -345,11 +367,6 @@ def assemble(args):
             start += len(record)
     # Keep each reader example intact. Stream background into the unused targets,
     # shuffling whole documents across both sources before taking the stream.
-    prose = []
-    for name in ("fineweb-edu-dedup", "cosmopedia-v2"):
-        file = reading.checked(out / (name + ".u16"), selection[name]["sha256"])
-        raw = np.memmap(file, dtype="<u2", mode="r")
-        prose.extend(np.split(raw, np.flatnonzero(raw == 1)[1:]))
     np.random.default_rng(2028).shuffle(prose)
     # Fill small holes and whole rows in one pass without a multi-GB boolean index.
     background = np.concatenate(prose)
@@ -365,26 +382,16 @@ def assemble(args):
     packed[1 : full + 1, 0] = tokens[:full, -1]
     shaped = packed.reshape(gpu.STEPS, gpu.GPUS, gpu.ROWS, WIDTH + 1)
     counts = valid.reshape(gpu.STEPS, gpu.GPUS, gpu.ROWS)
-    dest = out / "format-balanced1b"
-    run = reading.rank_files(dest, args.mixed, lambda i: (shaped[:, i], counts[:, i]))
+    run = reading.rank_files(dest, original, lambda i: (shaped[:, i], counts[:, i]))
     for i in range(gpu.GPUS):
         f = dest / f"rank-{i}.bin"
         with pack.zstd.open(dest / (f.name + ".zst"), "xb", level=2) as z:
             z.write(f.read_bytes())
-    pack.atomic(
-        out / "inputs.json",
-        pack.canonical(
-            {
-                "extra_qa": extra,
-                "background": selection,
-                "run": run,
-                "records": len(docs),
-                "dense": DENSE["sha256"],
-                "synth": SYNTH["synth"],
-                "marked_first_60pct": int((tokens[: 3 * full // 5] >= gpu.VOCAB).sum()),
-            }
-        ),
-    )
+    return {
+        "run": run,
+        "records": len(docs),
+        "marked_first_60pct": int((tokens[: 3 * full // 5] >= gpu.VOCAB).sum()),
+    }
 
 
 def main():

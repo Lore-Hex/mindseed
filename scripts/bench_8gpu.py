@@ -38,7 +38,8 @@ SHORT_BUDGET = BUDGET // 7
 SHORT_STEPS = 1093
 SHORT_COUNTS = "e1289575876722d42613fd438ac72a252b554909b206f5648a6db83db2573788"
 BALANCED = "format-balanced1b"
-SINGLE_RUNS = {*READING_RUNS, *PUBLISHED_RUNS, *SHORT_RUNS, BALANCED}
+BRIDGE = "format-bridge1b"
+SINGLE_RUNS = {*READING_RUNS, *PUBLISHED_RUNS, *SHORT_RUNS, BALANCED, BRIDGE}
 DOUBLE_RUNS = {CORRECTIONS, *WEIGHTED_WSP}
 WIDE_RECIPES = {*DOUBLE_RUNS, *SINGLE_RUNS}
 ANSWER_WEIGHT = {"format-hybrid1b": 4, "format-book1b": 4}
@@ -68,6 +69,7 @@ EXTRACT_RECIPES = {"extract", "format", "reason", "format-200", *WEIGHTED_WSP, *
 # Precomputed over every mask count and token ID, in contiguous rank order.
 # Only the public benchmark accepts a selection. The guest still pins Education.
 PUBLIC_RANKS = {
+    BRIDGE: "7c2ecd0a5c708037b19df649fb560505ca8530ad316832d312640a50d85848a8",
     BALANCED: "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
     "format-dense7": "9c2a63bb553fb42cb0a501091bfbacdc7281100637d8ce56a9429e07e7713da9",
     "format-prose7": "0f7b62d88fd9383e6924ed13580891a6429ea38778b22404eb4a569c26e3520c",
