@@ -1,0 +1,104 @@
+{
+  "background": {
+    "cosmopedia-v2": 291396688,
+    "fineweb-edu-dedup": 365000000
+  },
+  "base": "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
+  "base_lessons": 231517823,
+  "bridge": "7c2ecd0a5c708037b19df649fb560505ca8530ad316832d312640a50d85848a8",
+  "marked_first_60pct": 1225431,
+  "records": 1513010,
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 2718386,
+    "name": "format-evidence1b",
+    "sha256": "e5f923d06ab756d57391754639d3058c0ef699d6644c4efe7b158641e04fc057",
+    "targets": 1000000000
+  },
+  "sections": {
+    "contrast": {
+      "examples": {
+        "hotpot": 30248,
+        "swap": 223022
+      },
+      "marked": 383109,
+      "sha256": "bc47355c93c2527a1fb7cea9b1503f7db444aebb74733da6eece27f1f58553d2",
+      "tokens": {
+        "hotpot": 8823711,
+        "swap": 15176289
+      }
+    },
+    "direct": {
+      "examples": {
+        "generated": 10429,
+        "plain": 73384
+      },
+      "marked": 43924,
+      "sha256": "2392c12627b6f67884df81abcd70fbafa6c0f2df44a3c702265ce24a934ca2bd",
+      "tokens": {
+        "generated": 996432,
+        "plain": 7003568
+      }
+    },
+    "evidence": {
+      "examples": {
+        "human": 24894,
+        "removed": 52256
+      },
+      "marked": 115838,
+      "sha256": "782d59db90f1edb05ff063a86aa7d13a162c3bc4d3fa84105df756b43f045875",
+      "tokens": {
+        "human": 4048183,
+        "removed": 7951817
+      }
+    },
+    "extract": {
+      "examples": {
+        "human": 8960,
+        "removed": 17662
+      },
+      "marked": 88629,
+      "sha256": "f351006ec2552237036da62bd59ae468ec787ad95f1ec9c2cc26c5dae97a510e",
+      "tokens": {
+        "human": 1400251,
+        "removed": 2599749
+      }
+    },
+    "join": {
+      "examples": {
+        "generated": 15497,
+        "plain": 107857
+      },
+      "marked": 64012,
+      "sha256": "6fb24b56b4c9dc433aac349460324e555a61232c515185605af5be11d7d0876d",
+      "tokens": {
+        "generated": 1506721,
+        "plain": 10493279
+      }
+    },
+    "rivals": {
+      "examples": {
+        "squad": 57897
+      },
+      "marked": 339360,
+      "sha256": "5698fe1b01b1f07ea578f0cf54d023c61d3170400e985e5d3d66a5897b882877",
+      "tokens": {
+        "squad": 26000000
+      }
+    },
+    "search": {
+      "examples": {
+        "generated": 39885,
+        "hotpot": 35769,
+        "plain": 277764
+      },
+      "marked": 415938,
+      "sha256": "54478db612ef9da4a77098042a047225b0b18c88ad5e4b52284e26d2843d60c0",
+      "tokens": {
+        "generated": 2508549,
+        "hotpot": 6085489,
+        "plain": 17491451
+      }
+    }
+  }
+}

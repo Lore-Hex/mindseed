@@ -156,7 +156,7 @@ def generate(args, kind):
     print(kind, report, flush=True)
 
 
-def assemble(args, *, recipe="format-relay1b", quotas=QUOTAS, shared=None):
+def assemble(args, *, recipe="format-relay1b", quotas=QUOTAS, shared=None, folders=None):
     previous = args.cache / "balanced-reader"
     published = args.cache / "published-billion"
     files = [
@@ -167,7 +167,7 @@ def assemble(args, *, recipe="format-relay1b", quotas=QUOTAS, shared=None):
     sections = {}
     for kind, quota in quotas.items():
         if shared and kind in shared:
-            folder = args.cache / "relay-reader"
+            folder = args.cache / (folders or {}).get(kind, "relay-reader")
             info = shared[kind]
         else:
             folder = args.out
