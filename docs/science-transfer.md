@@ -1,4 +1,4 @@
-# Science transfer on MS-100M
+# Science transfer on MS-100M and the original MS-50M
 
 **A strong passage reader on this test, not a general science solver.**
 We froze [Distill500](distill500.md), [Anchor](anchor1b.md) and
@@ -57,6 +57,72 @@ select a choice.
 * Do not compare the 88% directly with Mindseed's 800-question reading
   check: that requires generating an exact answer rather than choosing
   among four supplied options.
+
+## First checkpoints and direct answers
+
+The [original 1B-token pair](education.md#ms-50m-and-ms-100m-public-benchmark)
+trained on the same FineWeb-Edu, Cosmopedia and Python-Edu mix. We verified
+both original Q8 hashes before scoring. Their training overlap with the
+test questions has not been checked. [Additional scores and grades](../data/science-transfer/direct.json).
+
+| Raw SciQ accuracy /1,000 | Full | No question | No passage |
+|---|---:|---:|---:|
+| First MS-50M | 67.4% | 72.7% | 39.9% |
+| First MS-100M | 71.5% | 69.7% | 41.1% |
+
+On the 92 items with **multiple** options mentioned in the passage,
+the first MS-50M got 37 right with the question and 51 without. The
+first MS-100M got 45 and 49, Anchor 77 and 54, Boundary 80 and 53.
+This exploratory subset suggests the later readers use the question
+to distinguish competing mentions. It does not establish why.
+
+The [original SciQ paper, pp. 7-8](https://aclanthology.org/W17-4413.pdf)
+deliberately separated multiple choice without the supplied passage
+from direct answers with the passage. We ran a local direct-answer
+check on **all 884 nonempty passages**, with the same items in the
+first column below. This is not a replication of the paper's span
+extractor or an official score.
+
+| Model | Four choices /884 | No choices, exact /884 | Token F1 | Contains reference /884 |
+|---|---:|---:|---:|---:|
+| First MS-50M | 632 | 0 | 6.12% | 154 |
+| First MS-100M | 671 | 0 | 6.52% | 164 |
+| Distill500 | 825 | 418 (47.3%) | 60.21% | 601 |
+| Anchor | 826 | 484 (54.8%) | 66.04% | 603 |
+| Boundary | 830 | 480 (54.3%) | 66.52% | 628 |
+
+The base models tended to continue writing: all 17 CPU spot checks per
+base model reached the 16-token cap. Contains means the complete normalized
+reference occurs as contiguous words anywhere in the output, not that
+the answer is correct. On exact match Anchor gained 122 and lost 56
+against Distill500, but gained 86 and lost 82 against Boundary.
+These are single-seed comparisons on a test set already inspected.
+
+For the original checkpoints use the same scoring functions with
+`load_q8` and the corresponding `local.PROFILES` dimensions. To reproduce
+the direct check on any of the five verified models, with the same
+tokenizer and Metal device as above, use the script modules below:
+
+```python
+import reader_exam
+import score_science
+import score_wsp50
+import torch
+
+rows = [r for r in score_science.read_split(folder, "sciq") if r["support"].strip()]
+prompts = [score_science.item(r, "sciq")[0] for r in rows]
+ids = tok.encode(prompts, add_bos=True)
+assert len(ids) == 884 and max(map(len, ids)) <= 1008
+with torch.inference_mode():
+    answers = score_wsp50.generate_ids(model, tok, ids, 16, batch=24, require_eos=False)
+grades = [reader_exam.squad_scores(a, [r["correct_answer"]])
+          for a, r in zip(answers, rows, strict=True)]
+```
+
+Score the entire greedy output to EOS or the cap, with one reference per
+item. The direct correctness strings follow the filtered split order.
+Unbatched CPU decoding every 53rd filtered item from index zero agreed
+on all 85 exact-match grades across the five checkpoints.
 
 ## Method
 
