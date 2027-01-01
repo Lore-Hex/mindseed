@@ -104,15 +104,63 @@ def test_relay_manifest_and_split():
 
 
 def test_strict_title_score_requires_all_steps_on_the_same_row(monkeypatch):
-    rows = [(str(i), "start", "link", "complete", "A", "B", "C") for i in range(4)]
+    link = "one\nQuestion: q\nSearch:"
+    both = "one\ntwo\nQuestion: q\nAnswer:"
+    rows = [(str(i), "start", link, both, "A", "B", "C") for i in range(4)]
     monkeypatch.setattr(score_titles, "cases", lambda *_: rows)
     monkeypatch.setattr(score_titles, "COUNT", len(rows))
     digest = hashlib.sha256(b"0\n1\n2\n3").hexdigest()
     monkeypatch.setattr(score_titles, "IDS", digest)
-    guesses = {"start": "aXAA", "link": "BBXB", "complete": "CCCX"}
+    guesses = {
+        "start": "aXAA",
+        link: "BBXB",
+        both: "CCCX",
+        "one\nQuestion: q\nAnswer:": ["Not stated."] * 4,
+        "two\nQuestion: q\nAnswer:": "CCXX",
+    }
     report = score_titles.evaluate(None, None, lambda prompts: guesses[prompts[0]], str.lower)
     assert report["two_titles"]["correct"] == 2
     assert report["all_three"]["order"] == "1000"
+    assert report["answer_first_only"]["correct"] == 0
+    assert report["abstain_first_only"]["correct"] == 4
+    assert report["answer_second_only"]["correct"] == 2
     rows.reverse()
     with pytest.raises(ValueError, match="changed evaluation sample"):
         score_titles.evaluate(None, None, None, None)
+
+
+def test_index_never_chooses_between_ambiguous_titles():
+    doc = {
+        "title": ["City", "city", "CITY", "Town", "Town"],
+        "sentences": [["South"], ["North"], ["South"], ["East"], ["East"]],
+    }
+    assert score_titles.title_index([doc]) == {"town": "East"}
+
+
+def test_citation_is_not_enough_for_grounded_lookup(tmp_path, monkeypatch):
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    doc = {
+        "title": ["Lake Hall", "West Bank", "East Bank"],
+        "sentences": [
+            ["Lake Hall moved from West Bank to East Bank."],
+            ["West Bank is on Main Street."],
+            ["East Bank is on Main Street."],
+        ],
+    }
+    path = tmp_path / "tiny.parquet"
+    pq.write_table(pa.table({"context": [doc]}), path)
+    question = "Question: Where is Lake Hall now?\nSearch:"
+    row = ("id", question, None, None, "Lake Hall", "East Bank", "Main Street")
+    monkeypatch.setattr(score_titles, "cases", lambda *_: [row])
+    monkeypatch.setattr(score_titles, "IDS", hashlib.sha256(b"id").hexdigest())
+
+    class Tokens:
+        def encode(self, prompts, **kwargs):
+            return [p.split() for p in prompts]
+
+    for title, expected in (("East Bank", 1), ("West Bank", 0)):
+        replies = iter(["Lake Hall", title, "Main Street"])
+        report = score_titles.lookup(path, Tokens(), lambda _, seq=replies: [next(seq)], str.lower)
+        assert report["cited"]["correct"] == 1
+        assert report["grounded"]["correct"] == expected

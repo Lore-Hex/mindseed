@@ -262,7 +262,9 @@ def main():
     import score_reading_billion as b
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hotpot", type=Path, help="score the pinned natural-title diagnostic instead")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--hotpot", type=Path, help="score the pinned natural-title diagnostic instead")
+    mode.add_argument("--lookup-titles", type=Path, help="run the two searches on the validation index")
     for name in ("receipt", "cache", "output"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
@@ -290,9 +292,11 @@ def main():
             raise ValueError("context would be truncated")
         return b.batch_answer(model, tok, prompts)
 
-    if args.hotpot:
+    if args.hotpot or args.lookup_titles:
         import score_titles
-        scores = score_titles.evaluate(args.hotpot, tok, generate, b.reader_exam.squad_tokens)
+
+        scorer = score_titles.lookup if args.lookup_titles else score_titles.evaluate
+        scores = scorer(args.hotpot or args.lookup_titles, tok, generate, b.reader_exam.squad_tokens)
     else:
         scores = evaluate(generate, b.reader_exam.squad_tokens)
     with args.output.open("xb") as f:
