@@ -1,8 +1,57 @@
 # MS-100M: reading and science at one billion tokens
 
-**The corpus is ready. None of four attempts produced a model to score.** These are infrastructure results, not evidence for or against the curriculum.
+**Reading reached 335/800 (41.9%) and ARC-Easy reached 850/2,365 (35.9%).** Balanced beat the previous 1B reading leader on both measures in this run. It missed the best prior 1B science score by 11 questions. Receipt extraction on unfamiliar layouts got worse. The verified model arrived in **6m27s from GPU order**, not under five minutes.
 
-[Training manifest](../data/balanced-reader/inputs.json) | [Attempt timings and diagnostics](../data/balanced-reader/finland.json) | [Builder](../scripts/balanced_reader.py)
+[Results, correctness bits and timings](../data/balanced-reader/results.json) | [Training manifest](../data/balanced-reader/inputs.json) | [Builder](../scripts/balanced_reader.py) | [Prior comparison](published-billion.md)
+
+## Scores
+
+All three models started from scratch with the same parameter count and 1B targets. Reading scores count exact answers to two independent questions per passage. The paired score counts passages with both answers correct.
+
+| Recipe | Reading /800 | Token F1 | Paired /400 | ARC-Easy /2365 | Number edits /80 | Receipts /512 | New layouts /512 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Prior science control | 291 | 44.60% | 56 | 861 | 54 | 34 | 10 |
+| SYNTH | 315 | 48.13% | 68 | 818 | 48 | 62 | 27 |
+| Balanced | 335 | 51.27% | 75 | 850 | 60 | 92 | 2 |
+
+* On the 800 answerable questions, incorrect abstentions rose from 64 to 87 versus SYNTH. Balanced nevertheless got 20 more answers right. On 224 unanswerable questions, correct abstentions rose from 56 to 69.
+* On [number edits](published-billion.md#what-changed), Balanced got both versions right in 60 pairs, 12 more than SYNTH. It got 64 originals and 60 modified passages right. This checks responses to changed numbers in text, not model weight editing.
+* For [receipts](../scripts/score_reading_billion.py), each case asks for the amount paid and the amount still due. Both must be right. The familiar test improved from 62 to 92 cases. On four unfamiliar layouts with different question wording and amounts, the score dropped from 27 to **2**. Balanced returned the same number for two distinct fields in 257 of those 512 cases. Do not rely on this model to read arbitrary receipts.
+
+Compared with SYNTH, 34 reading pairs became fully correct and 27 went the other way. ARC-Easy gained 175 answers and lost 143. Number edits gained 16 pairs and lost 4. Two-sided exact sign tests on discordant outcomes give p=0.443, 0.082 and 0.012 respectively. The first test is for fully correct pairs, not the 800 individual answers. These are unadjusted, exploratory results on reused benchmarks with one seed. The score gains do not establish a reliable improvement across runs.
+
+## Receipt wording check
+
+We followed up on the transfer regression by holding the numbers fixed. Both cached models saw the same 64 pairs of amounts, each with the paid and due amounts swapped, in four layouts. Each cell counts fully correct receipts out of 512. The original-layout column here uses the **transfer** amounts, unlike the main familiar test.
+
+| Model | Original layout and questions | Only questions changed | Only layout changed | Both changed |
+|---|---:|---:|---:|---:|
+| SYNTH | 47 | 25 | 9 | 27 |
+| Balanced | 78 | 10 | 31 | 2 |
+
+Changing "How much did the customer pay?" and "How much is still owed?" to "What sum has been paid so far?" and "What sum is left to pay?" hurt Balanced on both sets of layouts. The direction is not uniform for SYNTH. This is an exploratory comparison of two phrasings, not a general measure of language understanding. A next test would vary the wording of questions about the same fields during pretraining, then score unseen phrasings and layouts without increasing token count.
+
+[Matched probe](../scripts/receipt_crossover.py) | [Per-question correctness](../data/balanced-reader/receipt-crossover.json). To repeat locally, run `python scripts/receipt_crossover.py CACHE SYNTH_RECEIPT BALANCED_RECEIPT OUTPUT` with the same cached models and a new output path. The script checks both model hashes and requires the original transfer correctness bits to match.
+
+## Completed run
+
+Revision `8a57c5c5cb50b35b0e2fe1e8b921d529d401630e`. One public-data-only, non-attested Verda FIN-03 eight-B300 Spot node. The 600 s order cap applied only to this comparison; the cleanup guard was set to 570 s. The other attempts below had 450 s caps. All times are wall clock except the rate calculation.
+
+| Measurement | Seconds |
+|---|---:|
+| Fresh disk staging to GPU order | 168.07 |
+| GPU order to first observed step | 186.66 |
+| Training loop, 7,630 steps at 5.61M targets/s | 178.30 |
+| GPU order to encrypted checkpoint | 366.69 |
+| Return and local verification | 20.14 |
+| GPU order to verified local Q8_0 cache | 386.83 |
+| Fresh disk start to verified local cache | 554.90 |
+
+Times overlap. In particular, the training loop is included in the order-to-cache measurement. Provisioning began after 4.06 s, Verda reported running after 36.82 s, and the guest was reachable at 146.81 s. Unlike the two slow Finland starts, the queue was short. The successful run would have fit the old deadline on this placement. Local scoring was separate.
+
+With a prepared disk, the five-minute target still needs 86.83 s less elapsed time. At the measured training and return speeds only about 102 s remain for provisioning, startup and export. The guest alone took longer than that to become reachable. Reusing a disk eliminates the 168 s preparation step but cannot by itself close the remaining gap.
+
+Deletion was requested 388.59 s after GPU order, approximately $5.13 at $47.52/hour. The CPU staging instance was under one cent at $0.096/hour. Estimates exclude storage, network, rounding and teardown; they are not a settled invoice. The VM, test disk and SSH key were confirmed gone. The verified model stays local.
 
 ## Targets
 
@@ -10,7 +59,9 @@ The [SYNTH run](published-billion.md) answered 315/800 reading questions correct
 
 The time target is under 300 seconds from ordering a fresh eight-B300 Spot node with a prepared disk to verifying the encrypted return in the local cache. Report disk preparation separately and include it for a completely cold launch. Never substitute the training loop duration for end-to-end time.
 
-## Finland attempts
+## Earlier Finland attempts
+
+[Attempt timings and diagnostics](../data/balanced-reader/finland.json).
 
 Public data only, non-attested Verda Spot, revision `587ff65e0064be309990dae3163e6a83e58b1a46`. Each used a new boot disk and recipient. Times are seconds. Staging ends at verified disk detachment; every subsequent column starts at GPU order.
 
@@ -56,7 +107,7 @@ As a selection check, sample 50,000 complete documents of eligible length withou
 
 ## Comparison
 
-Planned run: one seed (42), 99,307,776 parameters, 8,192-token vocabulary, 1,024-token context, 7,630 updates, AdamW, pinned 12-head QK and loss kernels, Q8_0 export. Use the same scorer as [the preceding one-billion-token experiments](published-billion.md). The tests have been used for model development, so these are not blind generalization estimates. The recipe changes several things at once; don't attribute the result to a single source or to the schedule alone.
+One seed (42), 99,307,776 parameters, 8,192-token vocabulary, 1,024-token context, 7,630 updates, AdamW, pinned 12-head QK and loss kernels, Q8_0 export. We used the same scorer as [the preceding one-billion-token experiments](published-billion.md). The tests have been used for model development, so these are not blind generalization estimates. The recipe changes several things at once; don't attribute the result to a single source or to the schedule alone.
 
 ## Rebuild
 

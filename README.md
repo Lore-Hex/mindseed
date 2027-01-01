@@ -54,8 +54,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 ## Other experiments
 
 - [MS-100M: reading and science at 1B tokens](docs/balanced-reader.md)
-  adds 64,514 reading exercises and selects science-rich background text.
-  Four Spot attempts stopped before a model could be evaluated.
+  reached 41.9% exact reading and 35.9% ARC-Easy in 6m27s from GPU order
+  to verified download. It improved both scores over the previous reading
+  leader but got only 2 of 512 unfamiliar receipt cases fully right.
 - [MS-100M: how much can better text buy at 1B tokens?](docs/published-billion.md)
   We swapped source passages for rewrites without moving the answer tokens.
   See the matched results, the [earlier control](docs/reading-billion.md)
