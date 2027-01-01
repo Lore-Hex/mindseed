@@ -1,0 +1,219 @@
+{
+  "background": {
+    "cosmopedia-v2": 31396688,
+    "fineweb-edu-dedup": 45000000
+  },
+  "format": "mindseed/anchor-v1",
+  "marked_first_60pct": 1542073,
+  "passages_sha256": "7ef1d11641cf833b25e7fe911eb780ebbd9d43694d246bc4bddecd9eab3b085a",
+  "previous": "2ada8e5ac9d41c15c1f9c1a0b1dc14fe4d424b8c9e0185041949fbf9e3673375",
+  "records": 3340996,
+  "retained": {
+    "cards": {
+      "records": 164309,
+      "targets": 25000000
+    },
+    "faq": {
+      "records": 352663,
+      "targets": 170000000
+    },
+    "tutorial": {
+      "records": 573599,
+      "targets": 245000000
+    }
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 3423665,
+    "name": "format-anchor1b",
+    "sha256": "29116280eafbfc9828b230f499e474bdd91f42278b177b79891166011611e4bc",
+    "targets": 1000000000
+  },
+  "sha256": "f1771080458d3583054d9dd22a710e5592af8ee83f69bd04fbfc00053d124b71",
+  "sources": "3246b487240de8887aa20522f1fddb0f09ca34641686bb6eeff435b6ac310945",
+  "spans": {
+    "adv": {
+      "groups": 2764,
+      "marked": 4120,
+      "pool": {
+        "groups": 3353,
+        "marked": 5033,
+        "sha256": "3eaa650e372cb86da31446fa28a5dddb08a62bc1388f502fd3d00472c7750cad",
+        "targets": 793393
+      },
+      "records": 2764,
+      "targets": 650000
+    },
+    "end": {
+      "groups": 7146,
+      "marked": 23213,
+      "pool": {
+        "groups": 10526,
+        "marked": 34063,
+        "sha256": "e3b935904c1ed429f200c3381eada889957efde4f89d288cd08fcbfff4f8fde1",
+        "targets": 4421414
+      },
+      "records": 14292,
+      "targets": 3000000
+    },
+    "faq": {
+      "groups": 16336,
+      "marked": 56216,
+      "pool": {
+        "groups": 23360,
+        "marked": 80538,
+        "sha256": "7026efc5b7047b45cdccef0584501f921ba971c666d567d19dc4a1170275927c",
+        "targets": 7148310
+      },
+      "records": 32672,
+      "targets": 5000000
+    },
+    "human": {
+      "groups": 12207,
+      "marked": 42285,
+      "pool": {
+        "groups": 16104,
+        "marked": 55759,
+        "sha256": "68122730325352fe94d7a21864d96f6ef831120a7a1e3ede7690851991076d81",
+        "targets": 5283125
+      },
+      "records": 24414,
+      "targets": 4000000
+    },
+    "link": {
+      "groups": 7183,
+      "marked": 23606,
+      "pool": {
+        "groups": 10834,
+        "marked": 35077,
+        "sha256": "ec17d4859b0b65b8c39080e285cc59b81cf97e81eddef5366444649bb4271a34",
+        "targets": 4538109
+      },
+      "records": 14366,
+      "targets": 3000000
+    },
+    "removed": {
+      "groups": 28858,
+      "marked": 98731,
+      "pool": {
+        "groups": 54685,
+        "marked": 187016,
+        "sha256": "ed692fded0f4fea9a0195199bc24508e9f1fda27fdd7c02b692392633062983b",
+        "targets": 17041302
+      },
+      "records": 57716,
+      "targets": 9000000
+    },
+    "select": {
+      "groups": 12308,
+      "marked": 16260,
+      "pool": {
+        "groups": 24350,
+        "marked": 32336,
+        "sha256": "ae864219d25589f547601dbd1a379d103979dcbfdf00b145d968813ab9ecf77d",
+        "targets": 7923970
+      },
+      "records": 24616,
+      "targets": 4000000
+    },
+    "syn": {
+      "groups": 131765,
+      "marked": 208288,
+      "pool": {
+        "groups": 152987,
+        "marked": 242033,
+        "sha256": "f8d26a0baeec1f324454599bb1483a07404642dbea449b561b1d43443c892448",
+        "targets": 36397622
+      },
+      "records": 131765,
+      "targets": 31350000
+    }
+  },
+  "wiki": {
+    "english": {
+      "pool": {
+        "en0": {
+          "articles": 156289,
+          "eligible": 232131,
+          "heldout": 10,
+          "index": "a2144682bc3bfa3bc97bb9032396ccb5a644ef48e63a68c4c2533837e474312c",
+          "sha256": "0ca33fd328edefc1f417f83ca241be2da1d4c6612cb80108ab48a0d5d037d642",
+          "skip_title": 4675,
+          "tokens": 38730864
+        },
+        "en1": {
+          "articles": 156289,
+          "eligible": 210802,
+          "heldout": 2,
+          "index": "03fa8e8b6642253046b0ec06a3ed69502c6e487fd9fac53cce8bfe65de57924d",
+          "sha256": "d04ee1e93fb757f45b79207eec1abdc2a6afe24f5be905a7c5126a63bee1c178",
+          "skip_title": 4228,
+          "tokens": 34492118
+        },
+        "en13": {
+          "articles": 156288,
+          "eligible": 148185,
+          "heldout": 417,
+          "index": "2ba45892797fffa56d60155fd699e4da1fa12ffc71b9ce613f49f048f5c4115d",
+          "sha256": "9325969b3ec13889ae68e98bfd67bcb29c391ee4a492aa34aa83d3744d9d7f0d",
+          "skip_title": 4158,
+          "tokens": 24120066
+        },
+        "en2": {
+          "articles": 156289,
+          "eligible": 198700,
+          "heldout": 13,
+          "index": "bc74eb96fbcbc047343b1ef2d4f3f606644ff4ca49aa9b76eafa964141df7d41",
+          "sha256": "e8dcb014cea95f78ec3893401d4f1e4713b6da97ab99e673bf38e084daf687ac",
+          "skip_title": 4365,
+          "tokens": 32294562
+        },
+        "en20": {
+          "articles": 156288,
+          "eligible": 134954,
+          "index": "d34de274e886bac3b80c749891dc4be4f47996781bf4744e2df8e699e5fd0525",
+          "sha256": "2a01581c8afe17bbe792f31b2bb5d63c7b0e7c6cf1506e2cfbc23d2e3d2fa396",
+          "skip_title": 4111,
+          "tokens": 22189708
+        },
+        "en4": {
+          "articles": 156289,
+          "eligible": 183879,
+          "heldout": 14,
+          "index": "05e54d709716c8694fc1072c5af9c480a405e11a302f607e57d23ccac93bce0c",
+          "sha256": "e6c11728fb21342b385dc9606524670be2121cde827fbc422c553d8911528e90",
+          "skip_title": 4920,
+          "tokens": 29973196
+        },
+        "en9": {
+          "articles": 156288,
+          "eligible": 135309,
+          "heldout": 9,
+          "index": "b890d26cfa0274db7a036229903a616ea5761efb245fd401fb167480d797b993",
+          "sha256": "8feb24305bc1da18301c29bbf5197d3d7ac9ba8d15b436c3852c47616cd0b92e",
+          "skip_title": 3459,
+          "tokens": 21880155
+        }
+      },
+      "records": 346516,
+      "score_sum": 55142287,
+      "targets": 70000000
+    },
+    "simple": {
+      "pool": {
+        "simple": {
+          "articles": 241787,
+          "eligible": 114457,
+          "heldout": 20,
+          "index": "ba0b02350c52da06c44e9375d1d98b26031d13a18f77372ab30ef6561c66d6a7",
+          "sha256": "db7a04a24ccad6dd6a3f2cf42987beb83e3928afb11cfd9870ff132065d9cd45",
+          "skip_title": 11061,
+          "tokens": 14613570
+        }
+      },
+      "records": 73484,
+      "score_sum": 8121163,
+      "targets": 10000000
+    }
+  }
+}

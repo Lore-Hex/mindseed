@@ -42,7 +42,7 @@ def checked(path, row):
     return path
 
 
-def fetch(folder, row):
+def fetch(folder, row, *, base=BASE):
     path = folder / (row["sha256"] + ".parquet")
     if not path.exists():
         stage = path.with_suffix(".part")
@@ -67,7 +67,7 @@ def fetch(folder, row):
                 "240",
                 "--output",
                 stage,
-                BASE + "/" + row["path"],
+                base + "/" + row["path"],
             ],
             check=True,
         )

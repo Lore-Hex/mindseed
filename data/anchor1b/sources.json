@@ -1,0 +1,72 @@
+{
+  "syn": {
+    "dataset": "mbartolo/synQA",
+    "revision": "b36edd2866fac11c203304c246c567dab7c6e1eb",
+    "path": "synQA/train/0000.parquet",
+    "bytes": 37583630,
+    "sha256": "5b4243ae5c105cc13d2d07b113b52cbf7d8d0bbfd4c4e768547ee08773bb4da9"
+  },
+  "adv": {
+    "dataset": "UCLNLP/adversarial_qa",
+    "revision": "c2d5f738db1ad21a4126a144dfbb00cb51e0a4a9",
+    "path": "adversarialQA/train-00000-of-00001.parquet",
+    "bytes": 4348721,
+    "sha256": "0010a888ffe67a4da4afb7a9cbb7e0e77daaf02aaf055ee1697c88519afb94d8"
+  },
+  "simple": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.simple/train-00000-of-00001.parquet",
+    "bytes": 156885218,
+    "sha256": "31bded16768a47c286becd292079122f5d7d4397a17b87d4250a00ccd581e6f0"
+  },
+  "en0": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00000-of-00041.parquet",
+    "bytes": 420296449,
+    "sha256": "382e7f6f09e488b24793a7f7cfc659879d5a22da2cf2efec6491665f0c019677"
+  },
+  "en1": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00001-of-00041.parquet",
+    "bytes": 351448367,
+    "sha256": "6cd57a5825312ca966313d4a1b614690b5c4fb53cee9b124bc0e999977eb36cf"
+  },
+  "en2": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00002-of-00041.parquet",
+    "bytes": 329024669,
+    "sha256": "b18674f163d4f106e43396fd58412a79b80a418c72bb728c20af439e7ca4d5b7"
+  },
+  "en4": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00004-of-00041.parquet",
+    "bytes": 306945391,
+    "sha256": "1424300f113c13ee022b7929185fa4f7e20c6195ba563d728e8a3dc47c8e9aba"
+  },
+  "en9": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00009-of-00041.parquet",
+    "bytes": 227378231,
+    "sha256": "465bd99719b0f2d1974402b7922a7a66399675dc6218a0a40057e0512592c07b"
+  },
+  "en13": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00013-of-00041.parquet",
+    "bytes": 241146961,
+    "sha256": "9abcab8c808952dc6a4822da1591db51de980a792ed37acd3bd243ebd99d200e"
+  },
+  "en20": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "path": "20231101.en/train-00020-of-00041.parquet",
+    "bytes": 225141733,
+    "sha256": "79ee06627f4ba2fec056fcd23c077a29238bbcbacc3187e8d1a0b47e663e9c7a"
+  }
+}

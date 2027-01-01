@@ -99,6 +99,7 @@ def generator(model_id, llama_dir):
         "public-ablation-v1:format-evidence1b",
         "public-ablation-v1:format-trace1b",
         "public-ablation-v1:format-distill500",
+        "public-ablation-v1:format-anchor1b",
     }
     if plan.get("recipe") not in recipes or plan["profile"] != "ms-100m":
         raise ValueError("expected a verified MS-100M Evidence, Trace or Distill500 build")
