@@ -266,6 +266,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--evidence", action="store_true", help="score sentence choice and abstention")
     mode.add_argument("--hotpot", type=Path, help="score the pinned natural-title diagnostic instead")
     mode.add_argument("--lookup-titles", type=Path, help="run the two searches on the validation index")
     mode.add_argument("--competing-titles", type=Path, help="score second titles in both passage orders")
@@ -297,7 +298,11 @@ def main():
             raise ValueError("context would be truncated")
         return b.batch_answer(model, tok, prompts)
 
-    if args.hotpot or args.lookup_titles or args.competing_titles or args.extra_titles:
+    if args.evidence:
+        import score_evidence
+
+        scores = score_evidence.evaluate(args.cache / "dev-v2.0.json", tok, generate)
+    elif args.hotpot or args.lookup_titles or args.competing_titles or args.extra_titles:
         import score_titles
 
         normalize = b.reader_exam.squad_tokens

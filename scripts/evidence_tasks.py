@@ -2,6 +2,7 @@
 """Build answer-bearing and missing-evidence cases from real annotated paragraphs."""
 
 import re
+import string
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby
@@ -31,6 +32,31 @@ def evidence_prompt(lines, question):
 
 def answer_prompt(lines, question):
     return "\n".join(lines) + f"\nQuestion: {question}\nAnswer:"
+
+
+def position(output, shift):
+    label = output.strip()
+    return (int(label) - 1 + shift) % 3 if label in {"1", "2", "3"} else None
+
+
+def stable_choice(outputs):
+    """Map three cyclic rotations back to the same original source."""
+    if len(outputs) != 3:
+        raise ValueError("expected three choices")
+    picks = {position(s, i) for i, s in enumerate(outputs)}
+    return picks.pop() if len(picks) == 1 else None
+
+
+def literal(lines, answer):
+    """Find an unambiguous whole-word span, never a refusal or article."""
+    cleaned = answer.lower().translate(str.maketrans("", "", string.punctuation))
+    if not re.sub(r"\b(a|an|the)\b", " ", cleaned).strip():
+        return None
+    if " ".join(re.findall(r"\w+", answer.casefold())) == "not stated":
+        return None
+    pattern = re.compile(r"(?<!\w)" + re.escape(answer.strip()) + r"(?!\w)", re.IGNORECASE)
+    hits = [i for i, s in enumerate(lines) if pattern.search(s)]
+    return hits[0] if len(hits) == 1 else None
 
 
 @dataclass(frozen=True)
