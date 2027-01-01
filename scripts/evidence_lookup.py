@@ -100,9 +100,10 @@ def generator(model_id, llama_dir):
         "public-ablation-v1:format-trace1b",
         "public-ablation-v1:format-distill500",
         "public-ablation-v1:format-anchor1b",
+        "public-ablation-v1:format-boundary1b",
     }
     if plan.get("recipe") not in recipes or plan["profile"] != "ms-100m":
-        raise ValueError("expected a verified MS-100M Evidence, Trace or Distill500 build")
+        raise ValueError("expected a verified MS-100M evidence reader build")
     cmd = local.completion_command(model, llama_dir.resolve(), 16, plan, "greedy")
     env = local.environment()
     env.pop("EXA_API_KEY", None)
