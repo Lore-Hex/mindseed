@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Can MS-100M find the second document?](docs/bridge-reader.md)
+  Two local searches raised a controlled two-hop score from 128 to 227 out
+  of 256. On an unfamiliar directory, only 12 of 256 answers had both
+  supporting facts. General reading also regressed.
 - [MS-100M: reading and science at 1B tokens](docs/balanced-reader.md)
   reached 41.9% exact reading and 35.9% ARC-Easy in 6m27s from GPU order
   to verified download. It improved both scores over the previous reading

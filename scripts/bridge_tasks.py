@@ -20,11 +20,23 @@ class Relation:
 # Each row relates a person, a uniquely named object, and a third entity. Sample
 # the three columns independently. Position, entity frequency and labels cannot
 # be used as a fixed join key.
-PEOPLE = ["Aaron", "Abigail", "Adam", "Adrian", "Albert", "Amy", "Andrea", "Andrew", "Arthur", "Ava", "Bella", "Ben", "Betty", "Blake", "Brian", "Caleb", "Cameron", "Carl", "Carlos", "Carol", "Charles", "Chris", "Clara", "Colin", "Dana", "Daniel", "Diana", "Dylan", "Edward", "Elena", "Emma", "Eric", "Eva", "Evelyn", "Felix", "Fiona", "Frank", "Fred", "Gabriel", "Grace", "Hannah", "Harry", "Helen", "Henry", "Ian", "Irene", "Jack", "Jane", "Jason", "Jean", "Joan", "Joel", "Joseph", "Julia", "Karen", "Kate", "Kevin", "Laura", "Leo", "Lily", "Lisa", "Lucy", "Luke", "Maria", "Mark", "Martin", "Max", "Mia", "Mike", "Nina", "Noah", "Oliver", "Oscar", "Owen", "Paul", "Peter", "Rachel", "Ray", "Richard", "Robert", "Rose", "Ryan", "Sarah", "Simon", "Sophia", "Steve", "Susan", "Thomas", "Victor", "William", "Zoe"]
-PLACES = ["Boston", "Paris", "Chicago", "Denver", "Lisbon", "Rome", "Tokyo", "Lima", "Sydney", "Dallas", "Brussels", "Oxford", "Madrid", "Seattle", "Miami", "Toronto", "Austin", "Milan", "Berlin", "Cairo", "London", "Moscow", "Dublin", "Phoenix", "Osaka", "Beijing", "Geneva", "Atlanta", "Bristol", "Athens", "Delhi", "Florence", "Oslo", "Vienna", "Prague", "Montreal", "Portland", "Houston", "Warsaw", "Vancouver"]
-THINGS = ["pencil", "pen", "key", "map", "coin", "letter", "stamp", "photo", "book", "spoon", "ticket", "badge", "ring", "document", "watch", "compass", "notebook", "camera", "card", "cable", "sensor", "tablet", "radio", "hammer", "violin", "clock", "stone", "bell", "brush", "candle", "cup", "dish", "ribbon", "mirror", "ball", "battery", "bottle"]
-COLORS = ["red", "blue", "green", "white", "purple", "silver", "gold", "orange", "pink", "brown", "gray", "yellow", "black"]
-LABELS = ["Amber", "Birch", "Cedar", "Delta", "Echo", "Falcon", "Green", "Hill", "Island", "Jade", "Lake", "Maple", "North", "Oak", "Pine", "River", "Sky", "Stone", "Summit", "Valley", "West", "Willow", "Winter", "Star", "Ocean", "Spring", "Orion", "Copper", "Iron", "Forest", "Cloud", "Moon", "East", "King", "Park", "Summer", "Sun", "Mill", "Crown", "Red", "Pearl"]
+PEOPLE = """Aaron Abigail Adam Adrian Albert Amy Andrea Andrew Arthur Ava Bella Ben Betty
+Blake Brian Caleb Cameron Carl Carlos Carol Charles Chris Clara Colin Dana Daniel Diana
+Dylan Edward Elena Emma Eric Eva Evelyn Felix Fiona Frank Fred Gabriel Grace Hannah Harry
+Helen Henry Ian Irene Jack Jane Jason Jean Joan Joel Joseph Julia Karen Kate Kevin Laura Leo
+Lily Lisa Lucy Luke Maria Mark Martin Max Mia Mike Nina Noah Oliver Oscar Owen Paul Peter
+Rachel Ray Richard Robert Rose Ryan Sarah Simon Sophia Steve Susan Thomas Victor William Zoe""".split()  # noqa: SIM905
+PLACES = """Boston Paris Chicago Denver Lisbon Rome Tokyo Lima Sydney Dallas Brussels Oxford
+Madrid Seattle Miami Toronto Austin Milan Berlin Cairo London Moscow Dublin Phoenix Osaka
+Beijing Geneva Atlanta Bristol Athens Delhi Florence Oslo Vienna Prague Montreal Portland
+Houston Warsaw Vancouver""".split()  # noqa: SIM905
+THINGS = """pencil pen key map coin letter stamp photo book spoon ticket badge ring document
+watch compass notebook camera card cable sensor tablet radio hammer violin clock stone bell
+brush candle cup dish ribbon mirror ball battery bottle""".split()  # noqa: SIM905
+COLORS = """red blue green white purple silver gold orange pink brown gray yellow black""".split()  # noqa: SIM905
+LABELS = """Amber Birch Cedar Delta Echo Falcon Green Hill Island Jade Lake Maple North Oak
+Pine River Sky Stone Summit Valley West Willow Winter Star Ocean Spring Orion Copper Iron
+Forest Cloud Moon East King Park Summer Sun Mill Crown Red Pearl""".split()  # noqa: SIM905
 
 
 def named(kind):

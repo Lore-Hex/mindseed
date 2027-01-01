@@ -1,0 +1,916 @@
+{
+  "bags": [
+    {
+      "question": "Who owns the bag containing the apple?",
+      "expected": "Sam",
+      "response": {
+        "root": "c44c0da61516667b5145fc04cdfb67f278569121b7c26f8ff432175a991f1788",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "apple",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 82,
+                "end": 116,
+                "text": "The yellow bag contains the apple."
+              }
+            ]
+          },
+          {
+            "query": "yellow bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 0,
+                "end": 24,
+                "text": "Sam owns the yellow bag."
+              }
+            ]
+          }
+        ],
+        "answer": "Sam",
+        "citation": {
+          "file": "facts.txt",
+          "start": 0,
+          "end": 3
+        }
+      }
+    },
+    {
+      "question": "Who owns the bag containing the apple?",
+      "expected": "Tom",
+      "response": {
+        "root": "2d8f85dd830480f712351ab9e4a7d9ddf03df939175aa7d93821bee654bbebcf",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "apple",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 83,
+                "end": 116,
+                "text": "The black bag contains the apple."
+              }
+            ]
+          },
+          {
+            "query": "black bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 25,
+                "end": 48,
+                "text": "Tom owns the black bag."
+              }
+            ]
+          }
+        ],
+        "answer": "Tom",
+        "citation": {
+          "file": "facts.txt",
+          "start": 25,
+          "end": 28
+        }
+      }
+    },
+    {
+      "question": "Who owns the bag containing the apple?",
+      "expected": "Tom",
+      "response": {
+        "root": "9963de962fff99ab50174103e7754fcb4d5cbd1886d369940513f170d354d423",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "apple",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 82,
+                "end": 116,
+                "text": "The yellow bag contains the apple."
+              }
+            ]
+          },
+          {
+            "query": "yellow bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 24,
+                "end": 48,
+                "text": "Tom owns the yellow bag."
+              }
+            ]
+          }
+        ],
+        "answer": "Tom",
+        "citation": {
+          "file": "facts.txt",
+          "start": 24,
+          "end": 27
+        }
+      }
+    },
+    {
+      "question": "Who owns the bag containing the apple?",
+      "expected": "Sam",
+      "response": {
+        "root": "34ea9b4173fcf4dc23ddb4f0b95ebb8f1c3edba5fd85d753667a1548129c175e",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "apple",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 83,
+                "end": 116,
+                "text": "The black bag contains the apple."
+              }
+            ]
+          },
+          {
+            "query": "black bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 0,
+                "end": 23,
+                "text": "Sam owns the black bag."
+              }
+            ]
+          }
+        ],
+        "answer": "Sam",
+        "citation": {
+          "file": "facts.txt",
+          "start": 0,
+          "end": 3
+        }
+      }
+    },
+    {
+      "question": "Who owns the bag containing the coin?",
+      "expected": "Anna",
+      "response": {
+        "root": "1f7c6b7710917f27b4291130e0090c8aa8d803c2a2653dfd00d0aa81801b4428",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "coin",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 85,
+                "end": 117,
+                "text": "The brown bag contains the coin."
+              }
+            ]
+          },
+          {
+            "query": "brown bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 27,
+                "end": 51,
+                "text": "Anna owns the brown bag."
+              }
+            ]
+          }
+        ],
+        "answer": "Anna",
+        "citation": {
+          "file": "facts.txt",
+          "start": 27,
+          "end": 31
+        }
+      }
+    },
+    {
+      "question": "Who owns the bag containing the coin?",
+      "expected": "David",
+      "response": {
+        "root": "5b449c411e7e82ad5913705a500a1710bd3db72b23d910f42b8aca547e45b83e",
+        "status": "no_extract",
+        "steps": [
+          {
+            "query": "coin",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 84,
+                "end": 117,
+                "text": "The purple bag contains the coin."
+              }
+            ]
+          },
+          {
+            "query": "purple bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 0,
+                "end": 26,
+                "text": "David owns the purple bag."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Who owns the bag containing the coin?",
+      "expected": "David",
+      "response": {
+        "root": "cb3dba7c33fdadca6dbe6c0a4d295bc5789be2c57da216cde8538e2e2151e251",
+        "status": "no_extract",
+        "steps": [
+          {
+            "query": "coin",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 85,
+                "end": 117,
+                "text": "The brown bag contains the coin."
+              }
+            ]
+          },
+          {
+            "query": "brown bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 0,
+                "end": 25,
+                "text": "David owns the brown bag."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Who owns the bag containing the coin?",
+      "expected": "Anna",
+      "response": {
+        "root": "0c661968335ac4a1114ffa005b81832dd2211789a8e7a5efb8bc928d87d6209e",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "coin",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 84,
+                "end": 117,
+                "text": "The purple bag contains the coin."
+              }
+            ]
+          },
+          {
+            "query": "purple bag",
+            "hits": [
+              {
+                "file": "facts.txt",
+                "start": 26,
+                "end": 51,
+                "text": "Anna owns the purple bag."
+              }
+            ]
+          }
+        ],
+        "answer": "Anna",
+        "citation": {
+          "file": "facts.txt",
+          "start": 26,
+          "end": 30
+        }
+      }
+    }
+  ],
+  "museums": [
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 0,
+      "expected": "Madrid",
+      "grounded": false,
+      "response": {
+        "root": "49fe287859feca864549433b4f0916b7f72895da54b8b50173031a8570a14144",
+        "status": "no_evidence",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 88,
+                "end": 133,
+                "text": "Ancient Design Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Harbor Garden",
+            "hits": []
+          }
+        ]
+      }
+    },
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 1,
+      "expected": "Venice",
+      "grounded": false,
+      "response": {
+        "root": "707c99fd7398863d4f2b68bff690ef89b57979de9d779f2cf41d71823925ce6d",
+        "status": "no_evidence",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 88,
+                "end": 133,
+                "text": "Ancient Design Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Harbor Garden",
+            "hits": []
+          }
+        ]
+      }
+    },
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 2,
+      "expected": "Venice",
+      "grounded": false,
+      "response": {
+        "root": "e85076a60768f5db120f3d3370a348b72b09fa9ee56b8910aa94009eca6f3fcf",
+        "status": "no_evidence",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 508,
+                "end": 549,
+                "text": "Grand Port Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Harbor Garden",
+            "hits": []
+          }
+        ]
+      }
+    },
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 3,
+      "expected": "Madrid",
+      "grounded": false,
+      "response": {
+        "root": "b109c51bbe7fc6823ff865276851dd4f4bc5ad069fbac13fd58d202fc1868a23",
+        "status": "no_evidence",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 508,
+                "end": 549,
+                "text": "Grand Port Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Harbor Garden",
+            "hits": []
+          }
+        ]
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 0,
+      "expected": "Venice",
+      "grounded": false,
+      "response": {
+        "root": "49fe287859feca864549433b4f0916b7f72895da54b8b50173031a8570a14144",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 524,
+                "end": 565,
+                "text": "Grand Port Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 134,
+                "end": 180,
+                "text": "Ancient History Museum displays Evening Cloud."
+              },
+              {
+                "file": "exhibits.txt",
+                "start": 433,
+                "end": 478,
+                "text": "Grand Design Museum displays Moonlight Cloud."
+              }
+            ]
+          }
+        ],
+        "answer": "Grand Design Museum",
+        "citation": {
+          "file": "exhibits.txt",
+          "start": 433,
+          "end": 452
+        }
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 1,
+      "expected": "Madrid",
+      "grounded": false,
+      "response": {
+        "root": "707c99fd7398863d4f2b68bff690ef89b57979de9d779f2cf41d71823925ce6d",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 524,
+                "end": 565,
+                "text": "Grand Port Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 134,
+                "end": 180,
+                "text": "Ancient History Museum displays Evening Cloud."
+              },
+              {
+                "file": "exhibits.txt",
+                "start": 433,
+                "end": 478,
+                "text": "Grand Design Museum displays Moonlight Cloud."
+              }
+            ]
+          }
+        ],
+        "answer": "Grand Design Museum",
+        "citation": {
+          "file": "exhibits.txt",
+          "start": 433,
+          "end": 452
+        }
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 2,
+      "expected": "Madrid",
+      "grounded": false,
+      "response": {
+        "root": "e85076a60768f5db120f3d3370a348b72b09fa9ee56b8910aa94009eca6f3fcf",
+        "status": "no_extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 81,
+                "end": 126,
+                "text": "Ancient Design Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 210,
+                "end": 253,
+                "text": "Ancient Rail Museum displays Evening Cloud."
+              },
+              {
+                "file": "exhibits.txt",
+                "start": 635,
+                "end": 677,
+                "text": "Grand Water Museum displays Horizon Cloud."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 3,
+      "expected": "Venice",
+      "grounded": false,
+      "response": {
+        "root": "b109c51bbe7fc6823ff865276851dd4f4bc5ad069fbac13fd58d202fc1868a23",
+        "status": "no_extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 81,
+                "end": 126,
+                "text": "Ancient Design Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Cloud",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 210,
+                "end": 253,
+                "text": "Ancient Rail Museum displays Evening Cloud."
+              },
+              {
+                "file": "exhibits.txt",
+                "start": 635,
+                "end": 677,
+                "text": "Grand Water Museum displays Horizon Cloud."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "name_link": [
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 0,
+      "expected": "Madrid",
+      "grounded": true,
+      "response": {
+        "root": "49fe287859feca864549433b4f0916b7f72895da54b8b50173031a8570a14144",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 88,
+                "end": 133,
+                "text": "Ancient Design Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Ancient Design Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 86,
+                "end": 129,
+                "text": "Ancient Design Museum is located in Madrid."
+              }
+            ]
+          }
+        ],
+        "answer": "Madrid",
+        "citation": {
+          "file": "directory.txt",
+          "start": 122,
+          "end": 128
+        }
+      }
+    },
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 1,
+      "expected": "Venice",
+      "grounded": true,
+      "response": {
+        "root": "707c99fd7398863d4f2b68bff690ef89b57979de9d779f2cf41d71823925ce6d",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 88,
+                "end": 133,
+                "text": "Ancient Design Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Ancient Design Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 85,
+                "end": 128,
+                "text": "Ancient Design Museum is located in Venice."
+              }
+            ]
+          }
+        ],
+        "answer": "Venice",
+        "citation": {
+          "file": "directory.txt",
+          "start": 121,
+          "end": 127
+        }
+      }
+    },
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 2,
+      "expected": "Venice",
+      "grounded": true,
+      "response": {
+        "root": "e85076a60768f5db120f3d3370a348b72b09fa9ee56b8910aa94009eca6f3fcf",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 508,
+                "end": 549,
+                "text": "Grand Port Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Grand Port Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 513,
+                "end": 552,
+                "text": "Grand Port Museum is located in Venice."
+              }
+            ]
+          }
+        ],
+        "answer": "Venice",
+        "citation": {
+          "file": "directory.txt",
+          "start": 545,
+          "end": 551
+        }
+      }
+    },
+    {
+      "question": "Which city is home to the museum that exhibits Harbor Garden?",
+      "edition": 3,
+      "expected": "Madrid",
+      "grounded": true,
+      "response": {
+        "root": "b109c51bbe7fc6823ff865276851dd4f4bc5ad069fbac13fd58d202fc1868a23",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Harbor Garden",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 508,
+                "end": 549,
+                "text": "Grand Port Museum displays Harbor Garden."
+              }
+            ]
+          },
+          {
+            "query": "Grand Port Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 515,
+                "end": 554,
+                "text": "Grand Port Museum is located in Madrid."
+              }
+            ]
+          }
+        ],
+        "answer": "Madrid",
+        "citation": {
+          "file": "directory.txt",
+          "start": 547,
+          "end": 553
+        }
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 0,
+      "expected": "Venice",
+      "grounded": true,
+      "response": {
+        "root": "49fe287859feca864549433b4f0916b7f72895da54b8b50173031a8570a14144",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 524,
+                "end": 565,
+                "text": "Grand Port Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Grand Port Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 513,
+                "end": 552,
+                "text": "Grand Port Museum is located in Venice."
+              }
+            ]
+          }
+        ],
+        "answer": "Venice",
+        "citation": {
+          "file": "directory.txt",
+          "start": 545,
+          "end": 551
+        }
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 1,
+      "expected": "Madrid",
+      "grounded": true,
+      "response": {
+        "root": "707c99fd7398863d4f2b68bff690ef89b57979de9d779f2cf41d71823925ce6d",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 524,
+                "end": 565,
+                "text": "Grand Port Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Grand Port Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 515,
+                "end": 554,
+                "text": "Grand Port Museum is located in Madrid."
+              }
+            ]
+          }
+        ],
+        "answer": "Madrid",
+        "citation": {
+          "file": "directory.txt",
+          "start": 547,
+          "end": 553
+        }
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 2,
+      "expected": "Madrid",
+      "grounded": true,
+      "response": {
+        "root": "e85076a60768f5db120f3d3370a348b72b09fa9ee56b8910aa94009eca6f3fcf",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 81,
+                "end": 126,
+                "text": "Ancient Design Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Ancient Design Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 86,
+                "end": 129,
+                "text": "Ancient Design Museum is located in Madrid."
+              }
+            ]
+          }
+        ],
+        "answer": "Madrid",
+        "citation": {
+          "file": "directory.txt",
+          "start": 122,
+          "end": 128
+        }
+      }
+    },
+    {
+      "question": "Where is the museum displaying Sunrise Cloud?",
+      "edition": 3,
+      "expected": "Venice",
+      "grounded": true,
+      "response": {
+        "root": "b109c51bbe7fc6823ff865276851dd4f4bc5ad069fbac13fd58d202fc1868a23",
+        "status": "extract",
+        "steps": [
+          {
+            "query": "Sunrise Cloud",
+            "source": "model",
+            "hits": [
+              {
+                "file": "exhibits.txt",
+                "start": 81,
+                "end": 126,
+                "text": "Ancient Design Museum displays Sunrise Cloud."
+              }
+            ]
+          },
+          {
+            "query": "Ancient Design Museum",
+            "source": "name_rule",
+            "hits": [
+              {
+                "file": "directory.txt",
+                "start": 85,
+                "end": 128,
+                "text": "Ancient Design Museum is located in Venice."
+              }
+            ]
+          }
+        ],
+        "answer": "Venice",
+        "citation": {
+          "file": "directory.txt",
+          "start": 121,
+          "end": 127
+        }
+      }
+    }
+  ]
+}
