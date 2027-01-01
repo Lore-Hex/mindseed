@@ -2,19 +2,23 @@
 """Exact two-title lookup on a reproducible subset of real HotpotQA validation questions."""
 
 import hashlib
+import re
 from collections import Counter
 
 from bridge_lookup import follow, span
-from bridge_tasks import hotpot
+from bridge_tasks import hotpot, prompt
 
 from mindseed import local
 
 PIN = "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6"
 COUNT = 512
 IDS = "c7397baba4dd5b53afdb421784ad65fe1304c71000a25891473ec01f03741266"
+PAIR_IDS = "961c3aea1c86a5b73af67d37bed13027b6b1f11378cbe7c8c88b1d825bd3f4e9"
+EXTRA_COUNT = 256
+EXTRA_IDS = "624ca0dd07e8baf5299093c03a34f168ac7ad2c894219b90cc89fadd2070f0aa"
 
 
-def cases(path, tok):
+def cases(path, tok, extra=False):
     import pyarrow.parquet as pq
 
     if local.file_hash(path) != PIN:
@@ -44,18 +48,77 @@ def cases(path, tok):
             continue
         selected.append((row["id"], start, link, complete, first, second, answer))
         used.update((first, second))
-        if len(selected) == COUNT:
+        if len(selected) == COUNT + (EXTRA_COUNT if extra else 0):
+            if extra:
+                identity(row[0] for row in selected[:COUNT])
+                return selected[COUNT:]
             return selected
     raise ValueError("insufficient eligible validation rows")
 
 
-def identity(ids):
+def identity(ids, extra=False):
     results = {
         "split_sha256": PIN,
         "ids_sha256": hashlib.sha256("\n".join(ids).encode()).hexdigest(),
     }
-    if results["ids_sha256"] != IDS:
+    if results["ids_sha256"] != (EXTRA_IDS if extra else IDS):
         raise ValueError("changed evaluation sample")
+    return results
+
+
+def competing_cases(selected, tok):
+    """Greedily pair similar questions; never reuse an item or consult model outputs."""
+    items = []
+    for uid, start, link, _, anchor, target, _ in selected:
+        question = start.removeprefix("Question: ").removesuffix("\nSearch:")
+        body = link.rsplit("\nQuestion:", 1)[0]
+        terms = set(re.findall(r"\w{4,}", question.casefold()))
+        items.append((uid, question, body, anchor, target, terms))
+    while items:
+        a = items.pop(0)
+        options = sorted(range(len(items)), key=lambda i: -len(a[5] & items[i][5]))
+        for i in options:
+            b = items[i]
+            if any(span(t, y[1]) or span(t, y[2]) for x, y in ((a, b), (b, a)) for t in x[3:5]):
+                continue
+            group = [
+                (prompt(x[1], left[2] + "\n" + right[2], "Search"), x[4])
+                for left, right in ((a, b), (b, a))
+                for x in (a, b)
+            ]
+            if any(len(tok.encode(p, add_bos=True)) > 1008 for p, _ in group):
+                continue
+            items.pop(i)
+            yield (a[0], b[0]), group
+            break
+
+
+def compete(path, tok, generate, normal):
+    """Both questions, both passage orders. Only the next search term is graded."""
+    selected = cases(path, tok)
+    results = identity(row[0] for row in selected)
+    groups = list(competing_cases(selected, tok))
+    if not groups:
+        raise ValueError("no eligible pairs")
+    ids = [key for keys, _ in groups for key in keys]
+    results["pairs_sha256"] = hashlib.sha256("\n".join(ids).encode()).hexdigest()
+    if results["pairs_sha256"] != PAIR_IDS or len(ids) != COUNT:
+        raise ValueError("changed competing questions")
+    prompts, labels = zip(*(row for _, group in groups for row in group), strict=True)
+    bits = [
+        p.strip().casefold() == s.casefold()
+        for p, s in zip(generate(list(prompts)), labels, strict=True)
+    ]
+    for name, flags in (
+        ("title", bits),
+        ("all_four", [all(bits[i : i + 4]) for i in range(0, len(bits), 4)]),
+    ):
+        results[name] = {
+            "n": len(flags),
+            "correct": sum(flags),
+            "order": "".join(str(int(v)) for v in flags),
+        }
+        print(name, sum(flags), "/", len(flags), flush=True)
     return results
 
 
@@ -85,12 +148,12 @@ def link_errors(rows, first, both):
     return counts
 
 
-def lookup(path, tok, generate, normal):
+def lookup(path, tok, generate, normal, *, extra=False):
     """Two actual calls against the complete distractor validation title index."""
     import pyarrow.parquet as pq
 
-    selected = cases(path, tok)
-    results = identity(row[0] for row in selected)
+    selected = cases(path, tok, extra)
+    results = identity((row[0] for row in selected), extra)
     contexts = pq.read_table(path, columns=["context"]).column("context").to_pylist()
     index = title_index(contexts)
     del contexts

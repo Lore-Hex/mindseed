@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
 import io
 import json
 import random
@@ -11,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import bench_8gpu as gpu
+import score_titles
 
 
 def builder():
@@ -76,3 +78,45 @@ def test_tail_solver_cannot_split_a_pair():
     result = c.pack_pairs(rows, 12, buf)
     assert result == {"examples": {"swap": 4}, "tokens": {"swap": 12}}
     assert len(list(c.relay.read_frames(c.np.frombuffer(buf.getvalue(), dtype="<u2")))) == 4
+
+
+def test_competing_score_requires_both_questions_in_both_orders(monkeypatch):
+    rows = [
+        (
+            uid,
+            f"Question: Who leads {org}?\nSearch:",
+            f"{leader} leads {org}.\nQuestion: Who leads {org}?\nSearch:",
+            "",
+            org,
+            leader,
+            "",
+        )
+        for uid, org, leader in (("a", "Oak Inc", "Amy"), ("b", "Pine Ltd", "Bob"))
+    ]
+    monkeypatch.setattr(score_titles, "cases", lambda *_: rows)
+    for key in ("IDS", "PAIR_IDS"):
+        monkeypatch.setattr(score_titles, key, hashlib.sha256(b"a\nb").hexdigest())
+    monkeypatch.setattr(score_titles, "COUNT", 2)
+
+    class Tokens:
+        def encode(self, prompt, **kwargs):
+            return prompt.split()
+
+    def copy_first(prompts):
+        return [p.split()[0] for p in prompts]
+
+    result = score_titles.compete(None, Tokens(), copy_first, None)
+    assert result["title"]["correct"] == 2
+    assert result["all_four"]["correct"] == 0
+    perfect = score_titles.compete(None, Tokens(), lambda _: ["Amy", "Bob"] * 2, None)
+    assert perfect["all_four"]["correct"] == 1
+    monkeypatch.setattr(score_titles, "PAIR_IDS", "bad")
+    with pytest.raises(ValueError, match="changed competing"):
+        score_titles.compete(None, Tokens(), copy_first, None)
+
+
+def test_extra_questions_cannot_be_scored_as_the_original_set(monkeypatch):
+    monkeypatch.setattr(score_titles, "EXTRA_IDS", hashlib.sha256(b"extra").hexdigest())
+    assert score_titles.identity(["extra"], True)["ids_sha256"] == score_titles.EXTRA_IDS
+    with pytest.raises(ValueError, match="changed evaluation sample"):
+        score_titles.identity(["extra"])

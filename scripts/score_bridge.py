@@ -268,6 +268,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--hotpot", type=Path, help="score the pinned natural-title diagnostic instead")
     mode.add_argument("--lookup-titles", type=Path, help="run the two searches on the validation index")
+    mode.add_argument("--competing-titles", type=Path, help="score second titles in both passage orders")
+    mode.add_argument("--extra-titles", type=Path, help="two searches on the next 256 held-out questions")
     for name in ("receipt", "cache", "output"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
@@ -295,11 +297,17 @@ def main():
             raise ValueError("context would be truncated")
         return b.batch_answer(model, tok, prompts)
 
-    if args.hotpot or args.lookup_titles:
+    if args.hotpot or args.lookup_titles or args.competing_titles or args.extra_titles:
         import score_titles
 
-        scorer = score_titles.lookup if args.lookup_titles else score_titles.evaluate
-        scores = scorer(args.hotpot or args.lookup_titles, tok, generate, b.reader_exam.squad_tokens)
+        normalize = b.reader_exam.squad_tokens
+        if args.lookup_titles or args.extra_titles:
+            scores = score_titles.lookup(args.lookup_titles or args.extra_titles, tok, generate,
+                                          normalize, extra=bool(args.extra_titles))
+        elif args.competing_titles:
+            scores = score_titles.compete(args.competing_titles, tok, generate, normalize)
+        else:
+            scores = score_titles.evaluate(args.hotpot, tok, generate, normalize)
     else:
         scores = evaluate(generate, b.reader_exam.squad_tokens)
     with args.output.open("xb") as f:
