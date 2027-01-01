@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Contrast: same passages, different questions](docs/contrast-reader.md)
+  reached 373/800 reading answers and solved 73/256 competing-passage
+  pairs in both orders, up from 10. When it had to search on its own,
+  it got only two more grounded answers across 768 questions.
 - [Relay: one billion tokens for reading and local search](docs/relay-reader.md)
   got 342/800 reading answers right. Starting from just a question, it
   found both supporting documents and quoted the right answer on 132/512

@@ -120,3 +120,36 @@ def test_extra_questions_cannot_be_scored_as_the_original_set(monkeypatch):
     assert score_titles.identity(["extra"], True)["ids_sha256"] == score_titles.EXTRA_IDS
     with pytest.raises(ValueError, match="changed evaluation sample"):
         score_titles.identity(["extra"])
+
+
+def test_published_models_and_holdouts_match():
+    report = json.loads((ROOT / "data/contrast-reader/results.json").read_bytes())
+    prior = json.loads((ROOT / "data/relay-reader/results.json").read_bytes())
+    previous = {
+        **report["relay"],
+        "lookup": prior["lookups"]["relay"],
+        "reading": prior["reading"]["relay"],
+        "titles": prior["titles"]["relay"],
+        "probes": prior["controlled"]["relay"],
+    }
+    for dataset, result in report["contrast"].items():
+        assert result["sha256"] == report["training"]["sha256"]
+        assert previous[dataset]["sha256"] == report["relay"]["sha256"]
+    for model in (previous, report["contrast"]):
+        for dataset in ("lookup", "extra", "paired"):
+            s = model[dataset]["scores"]
+            assert s["split_sha256"] == score_titles.PIN
+            expected = score_titles.EXTRA_IDS if dataset == "extra" else score_titles.IDS
+            assert s["ids_sha256"] == expected
+        paired = model["paired"]["scores"]
+        assert paired["pairs_sha256"] == score_titles.PAIR_IDS
+        bits = paired["title"]["order"]
+        assert len(bits) == score_titles.COUNT * 2
+        assert paired["all_four"]["correct"] == sum(
+            bits[i : i + 4] == "1111" for i in range(0, len(bits), 4)
+        )
+    transitions = report["reading_transitions_relay_to_contrast"]
+    assert sum(transitions.values()) == 800
+    for position, model in enumerate((previous, report["contrast"])):
+        right = sum(n for k, n in transitions.items() if k.split(":")[position] == "right")
+        assert right == model["reading"]["reading"]["exact_answers"]
