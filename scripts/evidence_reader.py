@@ -50,10 +50,10 @@ def encode(pool, tok, mode, rng):
             seen.update(ids)
             # A missing label repeats across every pair. Limit its extra gradient,
             # especially on the free-answer path where false refusals are costly.
-            boost_negative = rng.randrange(2 if mode == "evidence" else 8) == 0
+            boost_second = mode == "positive" or rng.randrange(2 if mode == "evidence" else 8) == 0
             rows = []
             for j in indexes:
-                mask = MARK if j == indexes[0] or boost_negative else 0
+                mask = MARK if j == indexes[0] or boost_second else 0
                 rows.append(np.asarray(x[j] + [v + mask for v in y[j]], dtype="<u2"))
             yield example.kind, tuple(rows)
 

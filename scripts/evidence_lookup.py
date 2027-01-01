@@ -95,8 +95,9 @@ def generator(model_id, llama_dir):
     if not build:
         raise ValueError("model not in local cache")
     model, plan = build
-    if plan.get("recipe") != "public-ablation-v1:format-evidence1b" or plan["profile"] != "ms-100m":
-        raise ValueError("expected a verified MS-100M Evidence build")
+    recipes = {"public-ablation-v1:format-evidence1b", "public-ablation-v1:format-trace1b"}
+    if plan.get("recipe") not in recipes or plan["profile"] != "ms-100m":
+        raise ValueError("expected a verified MS-100M Evidence or Trace build")
     cmd = local.completion_command(model, llama_dir.resolve(), 16, plan, "greedy")
     env = local.environment()
     env.pop("EXA_API_KEY", None)

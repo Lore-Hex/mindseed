@@ -267,6 +267,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--evidence", action="store_true", help="score sentence choice and abstention")
+    mode.add_argument("--trace", type=Path, help="check missing links on held-out HotpotQA chains")
     mode.add_argument("--hotpot", type=Path, help="score the pinned natural-title diagnostic instead")
     mode.add_argument("--lookup-titles", type=Path, help="run the two searches on the validation index")
     mode.add_argument("--competing-titles", type=Path, help="score second titles in both passage orders")
@@ -281,7 +282,8 @@ def main():
     path, plan = local.checked_build(cache, local.resolve_id(cache, receipt["build_id"]))
     recipe = plan["recipe"].removeprefix("public-ablation-v1:")
     if (
-        recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE, b.gpu.RELAY, b.gpu.CONTRAST, b.gpu.EVIDENCE)
+        recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE, b.gpu.RELAY, b.gpu.CONTRAST,
+                       b.gpu.EVIDENCE, b.gpu.TRACE)
         or plan["profile"] != "ms-100m"
         or plan["root"] != b.gpu.public_root(recipe)
         or plan["quant"] != "Q8_0"
@@ -298,7 +300,11 @@ def main():
             raise ValueError("context would be truncated")
         return b.batch_answer(model, tok, prompts)
 
-    if args.evidence:
+    if args.trace:
+        import score_trace
+
+        scores = score_trace.evaluate(args.trace, tok, generate)
+    elif args.evidence:
         import score_evidence
 
         scores = score_evidence.evaluate(args.cache / "dev-v2.0.json", tok, generate)

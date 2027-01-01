@@ -76,7 +76,8 @@ def main():
                                                 "format-editor", "format-tools", "format-corrections",
                                                 "format-wsp100", "format-restarts", "format-balanced1b",
                                                 "format-bridge1b", "format-relay1b",
-                                                "format-contrast1b", "format-evidence1b"))
+                                                "format-contrast1b", "format-evidence1b",
+                                                "format-trace1b"))
     mode.add_argument("--reading-billion", action="store_true",
                       help="three public 1B trials on one node, fresh processes and recipients")
     mode.add_argument("--published-billion", action="store_true",
