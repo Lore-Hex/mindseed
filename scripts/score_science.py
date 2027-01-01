@@ -84,6 +84,10 @@ def encode(tok, examples):
 
 
 def likelihoods(model, rows, device, *, batch=16):
+    return score_continuations(model, rows, device, batch=batch).reshape(-1, 4)
+
+
+def score_continuations(model, rows, device, *, batch=16, greedy=False):
     import torch
 
     # Right padding never precedes a target. Only sum log probabilities
@@ -104,17 +108,22 @@ def likelihoods(model, rows, device, *, batch=16):
                 offsets.append(len(targets))
             logits = model(torch.from_numpy(inputs).to(device))
             chosen = logits.flatten(0, 1).index_select(0, torch.tensor(locations, device=device))
-            token_ll = (
-                chosen.float()
-                .log_softmax(-1)
-                .gather(1, torch.tensor(targets, device=device)[:, None])
-            )
-            scores[pick] = np.add.reduceat(
-                token_ll.cpu().numpy().ravel().astype(np.float64), offsets[:-1]
-            )
+            expected = torch.tensor(targets, device=device)
+            if greedy:
+                # Teacher forcing is exact for whole-word top-1: after the
+                # first mismatch, no later prediction can rescue the item.
+                if not torch.isfinite(chosen).all().item():
+                    raise ValueError("non-finite continuation logits")
+                matches = chosen.argmax(-1) == expected
+                scores[pick] = np.logical_and.reduceat(matches.cpu().numpy(), offsets[:-1])
+            else:
+                token_ll = chosen.float().log_softmax(-1).gather(1, expected[:, None])
+                scores[pick] = np.add.reduceat(
+                    token_ll.cpu().numpy().ravel().astype(np.float64), offsets[:-1]
+                )
     if not np.isfinite(scores).all():
         raise ValueError("non-finite option likelihood")
-    return scores.reshape(-1, 4)
+    return scores
 
 
 def summarize(examples, scores):

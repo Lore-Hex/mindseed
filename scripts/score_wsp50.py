@@ -86,8 +86,8 @@ def correct(row, raw):
         return False
 
 
-def cached_step(model, ids, pad, cache, start):
-    """Left-padded prompts with per-layer K/V reuse on subsequent single-token calls."""
+def cached_step(model, ids, pad, cache, start, *, positions=None):
+    """Reuse per-layer K/V; optionally score selected positions in a continuation."""
     t = ids.size(1)
     end = start + t
     pos = torch.arange(start, end, device=ids.device)
@@ -117,7 +117,8 @@ def cached_step(model, ids, pad, cache, start):
         x = x + block.attn_output(attn.transpose(1, 2).flatten(2))
         z = block.ffn_norm(x)
         x = x + block.ffn_down(F.silu(block.ffn_gate(z)) * block.ffn_up(z))
-    return model.output(model.output_norm(x[:, -1]))
+    selected = x[:, -1] if positions is None else x.flatten(0, 1).index_select(0, positions)
+    return model.output(model.output_norm(selected))
 
 
 @torch.inference_mode()
