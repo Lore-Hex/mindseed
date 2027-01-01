@@ -117,6 +117,7 @@ def score(pairs, generate):
         "terms_control": terms_control(pairs),
         "exact": sum(exact),
         "refusals": sum(refusals),
+        "false_refusals": sum(exam.normalized(v) == "not stated" for v in positive),
         "answer_and_refuse": sum(x and y for x, y in zip(exact, refusals, strict=True)),
         "invalid_choices": sum(s.strip() not in {"0", "1", "2", "3"} for s in selections[0]),
         "explicit_zero_missing": sum(s.strip() == "0" for s in selections[0][1::2]),

@@ -115,6 +115,13 @@ def test_invalid_choices_are_not_explicit_refusals():
     assert result["stable"]["supported"] == 0
 
 
+def test_blanket_refusals_lose_the_supported_half():
+    pair = next(score_evidence.specs())
+    result = score_evidence.score([pair], lambda prompts: ["Not stated."] * len(prompts))
+    assert result["refusals"] == result["false_refusals"] == 1
+    assert result["answer_and_refuse"] == 0
+
+
 def test_matched_evaluation_receipts():
     report = json.loads((ROOT / "data/evidence-reader/results.json").read_bytes())
     prior = json.loads((ROOT / "data/contrast-reader/results.json").read_bytes())

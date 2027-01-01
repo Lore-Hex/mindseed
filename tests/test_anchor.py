@@ -83,3 +83,20 @@ def test_anchor_support_and_unsupported_prompts():
     other = "What is the river depth?"
     human = a.matched(lines, q, "Durham", other, random.Random(2))
     assert human.positive == human.negative and human.missing_question == other
+
+
+def test_reading_lengths_use_shortest_gold_and_match_prompts():
+    import reading_lengths as lengths
+
+    pairs = [("one", {("pink",), ("light", "pink")}, "two", {("a", "b", "c")})]
+    row = {
+        "order": "1a",
+        "prompts_sha256": lengths.pack.digest(lengths.pack.canonical(["one", "two"])),
+    }
+    result = lengths.breakdown({"trial": row}, pairs)["trial"]
+    assert result["1"]["correct"] == result["3+"]["false_abstentions"] == 1
+    assert result["2"]["n"] == 0
+    with pytest.raises(ValueError, match="wrong questions"):
+        lengths.breakdown({"trial": row}, [("other", *pairs[0][1:])])
+    with pytest.raises(ValueError):
+        lengths.breakdown({"trial": dict(row, order="1")}, pairs)

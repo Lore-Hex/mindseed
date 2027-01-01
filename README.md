@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Anchor: answering only with support](docs/anchor1b.md) replaces 140M
+  of Distill500's 1B targets. Correct answers with both sources retrieved
+  rose from 237 to 253 out of 768. Reading fell from 398 to 382 out of 800.
+  The model learned to refuse, but too often even with the answer present.
 - [Distill500: half a billion new training targets](docs/distill500.md)
   replaces half of MS-100M's 1B curriculum with 1,223,312 complete lessons
   selected from 4.13B reported source tokens. It includes the
