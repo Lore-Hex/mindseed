@@ -160,6 +160,8 @@ def libraries(tmp, cases):
 
 
 def evaluate(generate, normal):
+    from score_titles import link_errors
+
     def matches(actual, expected):
         return [normal(a) == normal(e) for a, e in zip(actual, expected, strict=True)]
 
@@ -212,6 +214,7 @@ def evaluate(generate, normal):
         score("first_retrieved", first)
         score("both_retrieved", both)
         score("grounded", grounded)
+        results["link_errors"] = link_errors(runs, first, both)
         score("returned_answer", ["answer" in r for r in runs])
         # Counterfactual: if the first search were perfect, can the model bridge?
         queries = generate([prompt(q, a, "Search") for _, q, _, a, _ in cases])

@@ -53,6 +53,11 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Relay: one billion tokens for reading and local search](docs/relay-reader.md)
+  got 342/800 reading answers right. Starting from just a question, it
+  found both supporting documents and quoted the right answer on 132/512
+  selected HotpotQA questions. The experiment includes Neon's generator,
+  failure counts and the training recipe.
 - [Can MS-100M find the second document?](docs/bridge-reader.md)
   Two local searches raised a controlled two-hop score from 128 to 227 out
   of 256. On an unfamiliar directory, only 12 of 256 answers had both

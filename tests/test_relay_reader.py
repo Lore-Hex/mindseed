@@ -103,6 +103,35 @@ def test_relay_manifest_and_split():
     assert score_titles.COUNT == 512
 
 
+def test_published_lookup_scores_match_the_models_and_the_same_questions():
+    report = json.loads((ROOT / "data/relay-reader/results.json").read_bytes())
+    assert report["training"]["sha256"] == report["reading"]["relay"]["sha256"]
+    for model in ("balanced", "bridge", "relay"):
+        expected = report["reading"][model]
+        for section in ("controlled", "titles", "lookups"):
+            record = report[section][model]
+            assert record["sha256"] == expected["sha256"]
+            assert record["recipe"] == expected["recipe"]
+            if section == "controlled":
+                continue
+            scores = record["scores"]
+            assert scores["split_sha256"] == score_titles.PIN
+            assert scores["ids_sha256"] == score_titles.IDS
+            for metric in scores.values():
+                if isinstance(metric, dict) and "order" in metric:
+                    assert len(metric["order"]) == metric["n"] == score_titles.COUNT
+                    assert set(metric["order"]) <= {"0", "1"}
+                    assert metric["correct"] == metric["order"].count("1")
+        index = report["lookups"][model]["scores"]
+        assert (
+            sum(index["link_errors"].values())
+            == index["first"]["correct"] - index["both"]["correct"]
+        )
+        for i, bit in enumerate(index["grounded"]["order"]):
+            if bit == "1":
+                assert index["both"]["order"][i] == index["cited"]["order"][i] == "1"
+
+
 def test_strict_title_score_requires_all_steps_on_the_same_row(monkeypatch):
     link = "one\nQuestion: q\nSearch:"
     both = "one\ntwo\nQuestion: q\nAnswer:"
@@ -135,6 +164,17 @@ def test_index_never_chooses_between_ambiguous_titles():
         "sentences": [["South"], ["North"], ["South"], ["East"], ["East"]],
     }
     assert score_titles.title_index([doc]) == {"town": "East"}
+
+
+def test_link_error_counts_only_failures_after_reaching_the_correct_first_document():
+    rows = [
+        {"steps": [{"query": q} for q in terms]}
+        for terms in ((), ("A", "B"), ("A", "a"), ("A",), ("A", "C"))
+    ]
+    counts = score_titles.link_errors(
+        rows, [False, True, True, True, True], [False, True, False, False, False]
+    )
+    assert counts == {"repeated": 1, "invalid": 1, "other": 1}
 
 
 def test_citation_is_not_enough_for_grounded_lookup(tmp_path, monkeypatch):

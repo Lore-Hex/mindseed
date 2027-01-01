@@ -69,6 +69,21 @@ def title_index(contexts):
     return {k: v for k, v in index.items() if v}
 
 
+def link_errors(rows, first, both):
+    """Classify only failures after a correct first lookup."""
+    counts = {"invalid": 0, "repeated": 0, "other": 0}
+    for row, start, done in zip(rows, first, both, strict=True):
+        if start and not done:
+            queries = [step["query"].casefold() for step in row["steps"]]
+            if len(queries) < 2:
+                counts["invalid"] += 1
+            elif queries[0] == queries[1]:
+                counts["repeated"] += 1
+            else:
+                counts["other"] += 1
+    return counts
+
+
 def lookup(path, tok, generate, normal):
     """Two actual calls against the complete distractor validation title index."""
     import pyarrow.parquet as pq
@@ -107,11 +122,12 @@ def lookup(path, tok, generate, normal):
                 raise ValueError("citation mismatch")
         cited.append(bool(hit))
         correct.append(both[-1] and cited[-1] and normal(result["answer"]) == normal(answer))
+    results["link_errors"] = link_errors(rows, first, both)
     for name, flags in (("first", first), ("both", both), ("cited", cited), ("grounded", correct)):
         results[name] = {
             "correct": sum(flags),
             "n": len(flags),
-            "order": "".join(map(str, map(int, flags))),
+            "order": "".join(str(int(flag)) for flag in flags),
         }
         print(name, sum(flags), "/", len(flags), flush=True)
     return results
