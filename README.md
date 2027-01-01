@@ -53,6 +53,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Science benchmarks on three frozen MS-100M models](docs/science-transfer.md):
+  Anchor answered 882/1,000 SciQ multiple-choice questions correctly,
+  falling to 467 without the passages. OpenBookQA results were weak.
 - [Boundary: emphasize longer answers](docs/boundary1b.md) kept Anchor's
   billion tokens in the same order and changed only which answers received
   extra training weight. Reading rose from 382 to 406 out of 800. ARC-Easy
