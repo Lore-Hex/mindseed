@@ -262,6 +262,7 @@ def main():
     import score_reading_billion as b
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hotpot", type=Path, help="score the pinned natural-title diagnostic instead")
     for name in ("receipt", "cache", "output"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
@@ -272,7 +273,7 @@ def main():
     path, plan = local.checked_build(cache, local.resolve_id(cache, receipt["build_id"]))
     recipe = plan["recipe"].removeprefix("public-ablation-v1:")
     if (
-        recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE)
+        recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE, b.gpu.RELAY)
         or plan["profile"] != "ms-100m"
         or plan["root"] != b.gpu.public_root(recipe)
         or plan["quant"] != "Q8_0"
@@ -289,7 +290,11 @@ def main():
             raise ValueError("context would be truncated")
         return b.batch_answer(model, tok, prompts)
 
-    scores = evaluate(generate, b.reader_exam.squad_tokens)
+    if args.hotpot:
+        import score_titles
+        scores = score_titles.evaluate(args.hotpot, tok, generate, b.reader_exam.squad_tokens)
+    else:
+        scores = evaluate(generate, b.reader_exam.squad_tokens)
     with args.output.open("xb") as f:
         f.write(pack.canonical({"recipe": recipe, "sha256": receipt["sha256"], "scores": scores}))
 

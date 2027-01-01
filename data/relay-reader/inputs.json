@@ -1,0 +1,80 @@
+{
+  "background": {
+    "cosmopedia-v2": 291396688,
+    "fineweb-edu-dedup": 365000000
+  },
+  "base": "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
+  "base_lessons": 231517823,
+  "bridge": "7c2ecd0a5c708037b19df649fb560505ca8530ad316832d312640a50d85848a8",
+  "marked_first_60pct": 1067680,
+  "records": 1449284,
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 2364222,
+    "name": "format-relay1b",
+    "sha256": "dad6b33d989132cb7f10181bed42d3f6b5ee1e8ab01fff090652c00862d77f08",
+    "targets": 1000000000
+  },
+  "sections": {
+    "direct": {
+      "examples": {
+        "generated": 10429,
+        "plain": 73384
+      },
+      "marked": 43924,
+      "sha256": "2392c12627b6f67884df81abcd70fbafa6c0f2df44a3c702265ce24a934ca2bd",
+      "tokens": {
+        "generated": 996432,
+        "plain": 7003568
+      }
+    },
+    "join": {
+      "examples": {
+        "generated": 15497,
+        "plain": 107857
+      },
+      "marked": 64012,
+      "sha256": "6fb24b56b4c9dc433aac349460324e555a61232c515185605af5be11d7d0876d",
+      "tokens": {
+        "generated": 1506721,
+        "plain": 10493279
+      }
+    },
+    "neon": {
+      "examples": {
+        "generated": 36516,
+        "plain": 256800
+      },
+      "marked": 233412,
+      "sha256": "0f277a4b594f70d6e36d639bfd4394d8f1d505973fd06a1aea888c5dd9d8376b",
+      "tokens": {
+        "generated": 4968720,
+        "plain": 35031280
+      }
+    },
+    "rivals": {
+      "examples": {
+        "squad": 57897
+      },
+      "marked": 339360,
+      "sha256": "5698fe1b01b1f07ea578f0cf54d023c61d3170400e985e5d3d66a5897b882877",
+      "tokens": {
+        "squad": 26000000
+      }
+    },
+    "search": {
+      "examples": {
+        "generated": 39885,
+        "hotpot": 35769,
+        "plain": 277764
+      },
+      "marked": 415938,
+      "sha256": "54478db612ef9da4a77098042a047225b0b18c88ad5e4b52284e26d2843d60c0",
+      "tokens": {
+        "generated": 2508549,
+        "hotpot": 6085489,
+        "plain": 17491451
+      }
+    }
+  }
+}
