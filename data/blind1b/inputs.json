@@ -1,0 +1,67 @@
+{
+  "format": "mindseed/blind-01",
+  "phases": [
+    {
+      "pairs": {
+        "evidence": 158600,
+        "execute": 384131,
+        "revision": 56881,
+        "systems": 137567
+      },
+      "tail_fill": 8435968,
+      "targets": {
+        "evidence": 60000000,
+        "execute": 100000000,
+        "prose": 180000000,
+        "revision": 20000000,
+        "systems": 40000000
+      }
+    },
+    {
+      "pairs": {
+        "evidence": 186807,
+        "execute": 303780,
+        "revision": 71224,
+        "systems": 247054
+      },
+      "tail_fill": 15241856,
+      "targets": {
+        "evidence": 90000000,
+        "execute": 100000000,
+        "prose": 90000000,
+        "revision": 30000000,
+        "systems": 90000000
+      }
+    },
+    {
+      "pairs": {
+        "evidence": 81495,
+        "execute": 92052,
+        "revision": 40912,
+        "systems": 137270
+      },
+      "tail_fill": 9695616,
+      "targets": {
+        "evidence": 50000000,
+        "execute": 40000000,
+        "prose": 30000000,
+        "revision": 20000000,
+        "systems": 60000000
+      }
+    }
+  ],
+  "prose": {
+    "candidates": 1058044,
+    "minimum_score": 58,
+    "selected": 800015,
+    "sha256": "0002f58bf0a2510daad89829a2807b0e4d2addf53e0898ebd9e841f899871065",
+    "tail_tokens_removed": 117
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 0,
+    "name": "format-blind1b",
+    "sha256": "e6c4c7ab90c6944ec384b07c7c9bf57ee990506ef0b10b76908882478b9ace7f",
+    "targets": 1000000000
+  }
+}

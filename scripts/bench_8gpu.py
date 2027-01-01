@@ -46,13 +46,15 @@ TRACE = "format-trace1b"
 DISTILL500 = "format-distill500"
 ANCHOR = "format-anchor1b"
 BOUNDARY = "format-boundary1b"
+BLIND = "format-blind1b"
+BLIND_TRAIN_LIMIT_S = 300
 SINGLE_RUNS = {
     *READING_RUNS, *PUBLISHED_RUNS, *SHORT_RUNS, BALANCED, BRIDGE, RELAY, CONTRAST, EVIDENCE,
-    TRACE, DISTILL500, ANCHOR, BOUNDARY
+    TRACE, DISTILL500, ANCHOR, BOUNDARY, BLIND
 }
 DOUBLE_RUNS = {CORRECTIONS, *WEIGHTED_WSP}
 WIDE_RECIPES = {*DOUBLE_RUNS, *SINGLE_RUNS}
-ANSWER_WEIGHT = {"format-hybrid1b": 4, "format-book1b": 4}
+ANSWER_WEIGHT = {"format-hybrid1b": 4, "format-book1b": 4, BLIND: 1}
 WIDE_KERNELS = {
     "loss-sm103.cubin": KERNELS[(10, 3)],
     "qk12-sm103.cubin": "018dc414316199208afa00c51ca35df9cb78a867f904b64bce10dd328fb8c7cb",
@@ -87,6 +89,7 @@ PUBLIC_RANKS = {
     DISTILL500: "2ada8e5ac9d41c15c1f9c1a0b1dc14fe4d424b8c9e0185041949fbf9e3673375",
     ANCHOR: "29116280eafbfc9828b230f499e474bdd91f42278b177b79891166011611e4bc",
     BOUNDARY: "b9a235bf1b26c584bfe48a5d6ba4a3e82c66ab88ccc42158edce1194831f9a53",
+    BLIND: "e6c4c7ab90c6944ec384b07c7c9bf57ee990506ef0b10b76908882478b9ace7f",
     BALANCED: "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
     "format-dense7": "9c2a63bb553fb42cb0a501091bfbacdc7281100637d8ce56a9429e07e7713da9",
     "format-prose7": "0f7b62d88fd9383e6924ed13580891a6429ea38778b22404eb4a569c26e3520c",
@@ -709,9 +712,10 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
     torch.cuda.synchronize()
     # Limit actual training, including the midpoint export, not cold boot or download.
     timed_wsp = (args.public_mix in WEIGHTED_WSP or args.public_mix in SINGLE_RUNS) and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
+    train_limit = BLIND_TRAIN_LIMIT_S if args.public_mix == BLIND else WSP100_TRAIN_LIMIT_S
     if timed_wsp:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
-        signal.alarm(WSP100_TRAIN_LIMIT_S)
+        signal.alarm(train_limit)
     loop = time.monotonic()
     for i, n in enumerate(expected):
         # Record only after eight updates, skipping first-step setup and logging.
@@ -769,7 +773,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
     elapsed = time.monotonic() - loop
     if timed_wsp:
         signal.alarm(0)
-        if elapsed >= WSP100_TRAIN_LIMIT_S:
+        if elapsed >= train_limit:
             raise TimeoutError("WSP100 training deadline exceeded")
     details = {}
     if events and rank == 0:

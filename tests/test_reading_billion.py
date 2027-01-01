@@ -28,6 +28,7 @@ def test_billion_receipt(name, monkeypatch):
         targets=gpu.trial_budget(name),
         last_lr=gpu.trial_rate(gpu.trial_steps(name) - 1, name),
         answer_weight=gpu.ANSWER_WEIGHT.get(name, 32),
+        train_seconds=177 if name == gpu.BLIND else info["train_seconds"],
     )
 
     def unpack(**extra):
@@ -40,8 +41,8 @@ def test_billion_receipt(name, monkeypatch):
         {"targets": 10**9 if name in gpu.SHORT_RUNS else gpu.SHORT_BUDGET},
         {"last_lr": gpu.trial_rate(gpu.STEPS - 1, gpu.RESTARTS)},
         {"root": gpu.public_root(gpu.RESTARTS)},
-        {"answer_weight": 1},
-        {"train_seconds": 360},
+        {"answer_weight": 32 if name == gpu.BLIND else 1},
+        {"train_seconds": 300 if name == gpu.BLIND else 360},
     ]:
         with pytest.raises(ValueError):
             unpack(**bad)

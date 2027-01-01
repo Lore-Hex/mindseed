@@ -36,6 +36,7 @@ def unpack(data, recipe=gpu.CORRECTIONS):
         and info["parameters"] == PARAMETERS
         and info["targets"] == gpu.trial_budget(name)
         and 0 < info["train_seconds"] < 900
+        and (name != gpu.BLIND or info["train_seconds"] < gpu.BLIND_TRAIN_LIMIT_S)
         and (not any(k.startswith("midpoint") for k in info) if single else (
             info["midpoint_targets"] == gpu.BUDGET
             and 0 < info["midpoint_seconds"] < info["train_seconds"]
