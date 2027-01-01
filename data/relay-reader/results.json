@@ -262,6 +262,9 @@
           "other": 1,
           "repeated": 0
         },
+        "wrong_spans": {
+          "different_span": 1
+        },
         "split_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6"
       },
       "sha256": "fd491c02d206fad43b1e9fb7c5de61e63c84149da309f9c67f1a18e396790f6a"
@@ -296,6 +299,11 @@
           "other": 157,
           "repeated": 1
         },
+        "wrong_spans": {
+          "different_span": 148,
+          "extra_words": 7,
+          "partial": 2
+        },
         "split_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6"
       },
       "sha256": "c98d1290a01879fc6066854c858a29bcf8e825baa5d5a5637fb9f1319e76ac1a"
@@ -329,6 +337,11 @@
           "invalid": 9,
           "other": 169,
           "repeated": 4
+        },
+        "wrong_spans": {
+          "different_span": 153,
+          "extra_words": 11,
+          "partial": 5
         },
         "split_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6"
       },

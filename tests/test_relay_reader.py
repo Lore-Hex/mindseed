@@ -123,6 +123,7 @@ def test_published_lookup_scores_match_the_models_and_the_same_questions():
                     assert set(metric["order"]) <= {"0", "1"}
                     assert metric["correct"] == metric["order"].count("1")
         index = report["lookups"][model]["scores"]
+        assert sum(index["wrong_spans"].values()) == index["link_errors"]["other"]
         assert (
             sum(index["link_errors"].values())
             == index["first"]["correct"] - index["both"]["correct"]
@@ -204,3 +205,4 @@ def test_citation_is_not_enough_for_grounded_lookup(tmp_path, monkeypatch):
         report = score_titles.lookup(path, Tokens(), lambda _, seq=replies: [next(seq)], str.lower)
         assert report["cited"]["correct"] == 1
         assert report["grounded"]["correct"] == expected
+        assert report["wrong_spans"].get("different_span", 0) == 1 - expected

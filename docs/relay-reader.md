@@ -41,8 +41,10 @@ Relay got 44 cases that Bridge missed but lost 47 Bridge got right.
 It retrieved both passages for 254 questions but got only 132 of those
 answers right. Among the 182 failed second lookups after a correct start,
 4 repeated the first query, 9 were invalid, and 169 chose another span
-that did not resolve to the annotated title. A quote is not proof of a
-correct answer.
+that did not resolve to the annotated title. Of those 169, only 5 selected
+part of the right title and 11 contained it with extra words. The other
+153 picked a different span (neither contains the other as whole words).
+A quote is not proof of a correct answer.
 
 | Diagnostic: supply evidence rather than search /512 | Balanced | Bridge | Relay |
 |---|---:|---:|---:|

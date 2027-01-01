@@ -2,6 +2,7 @@
 """Exact two-title lookup on a reproducible subset of real HotpotQA validation questions."""
 
 import hashlib
+from collections import Counter
 
 from bridge_lookup import follow, span
 from bridge_tasks import hotpot
@@ -111,10 +112,20 @@ def lookup(path, tok, generate, normal):
 
     rows = follow(questions, bounded, retrieve)
     first, both, cited, correct = [], [], [], []
+    wrong_spans = Counter()
     for result, (*_, anchor, bridge, answer) in zip(rows, selected, strict=True):
         got = [hit["file"] for step in result["steps"] for hit in step["hits"]]
         first.append(got[:1] == [anchor.casefold()])
         both.append(got == [anchor.casefold(), bridge.casefold()])
+        if first[-1] and not both[-1] and len(result["steps"]) == 2:
+            query = result["steps"][1]["query"]
+            if query.casefold() != anchor.casefold():
+                if span(query, bridge):
+                    wrong_spans["partial"] += 1
+                elif span(bridge, query):
+                    wrong_spans["extra_words"] += 1
+                else:
+                    wrong_spans["different_span"] += 1
         hit = result.get("citation")
         if hit:
             raw = index[hit["file"]].encode()[hit["start"] : hit["end"]]
@@ -123,6 +134,7 @@ def lookup(path, tok, generate, normal):
         cited.append(bool(hit))
         correct.append(both[-1] and cited[-1] and normal(result["answer"]) == normal(answer))
     results["link_errors"] = link_errors(rows, first, both)
+    results["wrong_spans"] = dict(wrong_spans)
     for name, flags in (("first", first), ("both", both), ("cited", cited), ("grounded", correct)):
         results[name] = {
             "correct": sum(flags),
