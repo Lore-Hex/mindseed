@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Clarity: less repetitive teacher explanations](docs/clarity1b.md)
+  recovered reading accuracy to 401/800, but got both answers right on
+  only 12/400 fresh premise changes. Training took 2:57; the verified
+  model arrived 6:58 after ordering eight Spot B300s.
 - [Reason: 250M tokens of multi-question lessons](docs/reason1b.md):
   MS-100M learned the exercise formats but solved both versions of just
   2 of 400 new reasoning problems when one decisive fact changed.
