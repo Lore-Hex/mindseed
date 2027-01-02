@@ -57,12 +57,12 @@ def preflight(cache, name):
         raise ValueError(f"training contains loss-bank text: {hits[name]}")
 
 
-def run(cache):
+def run(cache, trials=TRIALS):
     import score_reading_billion as b
     import torch
 
     torch.set_num_threads(2)
-    roots = {k: cache / k.removeprefix("format-") for k in TRIALS}
+    roots = {k: cache / k.removeprefix("format-") for k in trials}
     bank, hits = screen(roots)
     omitted = set().union(*hits.values())
     scores = {}
@@ -104,6 +104,11 @@ def run(cache):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
+    parser.add_argument(
+        "--include-density",
+        action="store_true",
+        help="also score Density on the same common clean rows",
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="rescore the five historical checkpoints")
     mode.add_argument("--check", metavar="RECIPE", help="fail before training on any exact overlap")
@@ -111,6 +116,6 @@ if __name__ == "__main__":
     if args.check is not None:
         preflight(args.cache, args.check)
         raise SystemExit(0)
-    data = run(args.cache)
+    data = run(args.cache, (*TRIALS, s.gpu.DENSITY) if args.include_density else TRIALS)
     with args.output.open("xb") as f:
         f.write(pack.canonical(data))

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Regrade the public Clarity item records locally without model files."""
+"""Regrade the public Clarity and Density item records without model files."""
 
 import json
 import math
@@ -19,13 +19,16 @@ def read(path):
     return json.loads((DATA / path).read_bytes())
 
 
-def test_bank_screen(monkeypatch, tmp_path):
-    bank = read("clarity1b/holdout.json")
+@pytest.mark.parametrize("trial", ("clarity", "density"))
+def test_bank_screen(monkeypatch, tmp_path, trial):
+    bank = read(f"{trial}1b/holdout.json")
+    if trial == "density":
+        assert not bank["overlap"]["format-density1b"]
     assert bank["heldout_sha256"] == clarity_holdout.PIN
     omitted = set().union(*bank["overlap"].values())
     assert sorted(omitted) == bank["excluded"]
     assert len(omitted) == 3
-    for m in read("clarity1b/fresh.json")["models"]:
+    for m in read(f"{trial}1b/fresh.json")["models"]:
         name = m["recipe"]
         result = bank["models"][name]
         assert result["sha256"] == m["sha256"]
@@ -39,13 +42,20 @@ def test_bank_screen(monkeypatch, tmp_path):
         clarity_holdout.preflight(tmp_path, "format-clarity1b")
 
 
-def test_two_premise_exams():
-    old = read("reason1b/transfer.json")
+@pytest.mark.parametrize(
+    ("trial", "controls_file", "fresh", "retest"),
+    [
+        ("clarity", "reason1b/transfer.json", 162943827501, 851973062741),
+        ("density", "clarity1b/fresh.json", 71245017899, 162943827501),
+    ],
+)
+def test_two_premise_exams(trial, controls_file, fresh, retest):
+    old = read(controls_file)
     controls = {m["recipe"]: m for m in old["models"]}
     pins = {k: m["sha256"] for k, m in controls.items()}
-    pins["format-clarity1b"] = read("clarity1b/results.json")["training"]["sha256"]
-    for key, seed in (("fresh", 162943827501), ("retest", 851973062741)):
-        receipt = read(f"clarity1b/{key}.json")
+    pins[f"format-{trial}1b"] = read(f"{trial}1b/results.json")["training"]["sha256"]
+    for key, seed in (("fresh", fresh), ("retest", retest)):
+        receipt = read(f"{trial}1b/{key}.json")
         rows = pairs.exam(seed)
         digest = pack.digest(pack.canonical(rows))
         assert len(receipt["models"]) == len(pins)
@@ -75,12 +85,13 @@ def test_two_premise_exams():
                     assert v <= 0
 
 
-def test_same_measured_checkpoint_and_protocol():
-    result = read("clarity1b/results.json")
+@pytest.mark.parametrize(("name", "parent"), [("clarity", "reason"), ("density", "clarity")])
+def test_same_measured_checkpoint_and_protocol(name, parent):
+    result = read(f"{name}1b/results.json")
     public = result["public_evaluation"]
     training = result["training"]
-    manifest = read("clarity1b/inputs.json")
-    audit = read("clarity1b/audit.json")
+    manifest = read(f"{name}1b/inputs.json")
+    audit = read(f"{name}1b/audit.json")
     assert audit["targets"] == training["targets"] == 10**9
     assert audit["after"]["repeat_occurrences"] == 0
     assert audit["slots"] == manifest["slots"]
@@ -89,12 +100,12 @@ def test_same_measured_checkpoint_and_protocol():
     assert training["recipe"] == manifest["run"]["name"]
     assert not public["disagreements"]
     assert len(public["tasks"]) == 14 and len(public["comparison"]) == 7
-    prior = read("reason1b/results.json")["public_evaluation"]
+    prior = read(f"{parent}1b/results.json")["public_evaluation"]
     for key, task in public["tasks"].items():
         assert task["n"] == len(task["order"]) == prior["tasks"][key]["n"]
         assert task["correct"] == task["order"].count("1")
         for i, grade in public["cpu_checks"][key].items():
             assert int(task["order"][int(i)]) == grade
         if key in public["comparison"]:
-            assert public["comparison"][key]["clarity"]["correct"] == task["correct"]
-            assert public["comparison"][key]["reason"]["correct"] == prior["tasks"][key]["correct"]
+            assert public["comparison"][key][name]["correct"] == task["correct"]
+            assert public["comparison"][key][parent]["correct"] == prior["tasks"][key]["correct"]

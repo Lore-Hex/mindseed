@@ -53,6 +53,10 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Density: 256.6M replacement tokens from complete explanations](docs/density1b.md)
+  improved last-word prediction but lost 39 reading answers versus Clarity.
+  The model solved both versions of just 2/400 new premise changes.
+  Training took 2:57; verified return took 6:39 from the Spot order.
 - [Clarity: less repetitive teacher explanations](docs/clarity1b.md)
   recovered reading accuracy to 401/800, but got both answers right on
   only 12/400 fresh premise changes. Training took 2:57; the verified
