@@ -1,0 +1,75 @@
+{
+  "ambiguous_removed": 41658,
+  "changed_tokens": 247665507,
+  "exchange_sha256": "07dd3923f8cca3f43fa9ec0c6cadff820939944c20748a6043b9a7cedcb5e3b5",
+  "format": "mindseed/reason-v1",
+  "pools": {
+    "qa": {
+      "records": {
+        "multi_qa": 17183
+      },
+      "rejected": {
+        "encoding": 3,
+        "held": 2
+      },
+      "sha256": "b1a23ee48f0fda6aac4dc052b528351ba7f5dbd919cb77b8648e985360e29dc5",
+      "targets": 7793372
+    },
+    "rules": {
+      "records": {
+        "deliveries": 107551,
+        "directions": 107410,
+        "experiments": 107172,
+        "networks": 107321,
+        "order": 107395,
+        "speech": 107133,
+        "tickets": 106908,
+        "travel": 107222
+      },
+      "rejected": {},
+      "sha256": "877f9db9d40b955c7cb5828de8d83ead208777d16463778f4dd4f0a29f6f43f2",
+      "targets": 205080056
+    },
+    "wiki": {
+      "records": {
+        "cross_document": 345088
+      },
+      "rejected": {},
+      "sha256": "e98706124e213194ffa4ce10c1bd17769d532a35a7f24ba7973653250c6734a7",
+      "targets": 162232159
+    }
+  },
+  "previous": "92b0ce70fbf366a1ca74a23c5cb0586bd9f9ceab20c3492087bfe130671787d2",
+  "records": {
+    "cross_document": 260115,
+    "deliveries": 32817,
+    "directions": 65351,
+    "experiments": 65352,
+    "multi_qa": 17183,
+    "networks": 66644,
+    "order": 67113,
+    "speech": 69710,
+    "tickets": 66255,
+    "travel": 70520
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 3423665,
+    "name": "format-reason1b",
+    "sha256": "b47484c7ac18247b9ef5bb253c47c82a023b6b76f6b818aa01042a896b81f3fb",
+    "targets": 1000000000
+  },
+  "slots": 506580,
+  "targets": {
+    "cross_document": 122206762,
+    "deliveries": 8151100,
+    "directions": 15052858,
+    "experiments": 16364524,
+    "multi_qa": 7793372,
+    "networks": 17207840,
+    "order": 14674677,
+    "speech": 14398218,
+    "tickets": 14602577,
+    "travel": 19548202
+  }
+}

@@ -25,7 +25,7 @@ def partition(report, omit):
     }
 
 
-def compare(old, focus, flags):
+def compare(old, focus, flags, *, name="focus"):
     summary = {}
     for task in seven.TASKS:
         omit = {
@@ -35,7 +35,7 @@ def compare(old, focus, flags):
             for i in hits.get(task + suffix, [])
         }
         trials = {name: m["tasks"][task] for name, m in old["models"].items()}
-        trials["focus"] = focus[task]
+        trials[name] = focus[task]
         if len({r["n"] for r in trials.values()}) != 1:
             raise ValueError("different splits")
         summary[task] = {name: partition(r, omit) for name, r in trials.items()}
@@ -89,7 +89,7 @@ def cpu_check(model, tok, folder, task, grades):
     return checked
 
 
-def report(folder, results, receipt):
+def report(folder, results, receipt, *, name="focus"):
     import score_reading_billion as reader
     import torch
 
@@ -97,11 +97,20 @@ def report(folder, results, receipt):
 
     torch.set_num_threads(2)
     baseline = json.loads((DATA / "seven/results.json").read_bytes())
-    flags = json.loads((DATA / "focus1b/overlap.json").read_bytes())["seven"]
+    if name == "reason":
+        previous = json.loads((DATA / "focus1b/results.json").read_bytes())
+        baseline["models"]["focus"] = {
+            "tasks": previous["public_evaluation"]["tasks"],
+            "device": "mps",
+            "torch": "2.16.0",
+        }
+        for key, hits in json.loads((DATA / "focus1b/overlap.json").read_bytes())["seven"].items():
+            baseline["overlap_indices"].setdefault(key, []).extend(hits)
+    flags = json.loads((DATA / f"{name}1b/overlap.json").read_bytes())["seven"]
     meta = json.loads(receipt.read_bytes())
     cache = local.cache_dir()
     path, plan = local.checked_build(cache, local.resolve_id(cache, meta["build_id"]))
-    recipe = seven.gpu.FOCUS
+    recipe = seven.gpu.FOCUS if name == "focus" else seven.gpu.REASON
     if (
         plan["root"] != seven.gpu.public_root(recipe)
         or plan["profile"] != "ms-100m"
@@ -137,7 +146,7 @@ def report(folder, results, receipt):
         "tasks": tasks,
         "cpu_checks": cpu,
         "disagreements": disagreements,
-        "comparison": compare(baseline, tasks, flags),
+        "comparison": compare(baseline, tasks, flags, name=name),
     }
 
 
@@ -145,8 +154,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ("folder", "results", "receipt", "out"):
         p.add_argument(arg, type=Path)
+    p.add_argument("--trial", choices=("focus", "reason"), default="focus")
     a = p.parse_args()
-    data = report(a.folder, a.results, a.receipt)
+    data = report(a.folder, a.results, a.receipt, name=a.trial)
     with a.out.open("x") as f:
         json.dump(data, f, indent=2)
         f.write("\n")

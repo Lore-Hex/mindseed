@@ -99,6 +99,17 @@ def test_rank_cache_preserves_masks_and_rejects_changes(tmp_path, monkeypatch):
             np.testing.assert_array_equal(counts, n[:steps])
     first = dest / "rank-0.bin"
     raw = first.read_bytes()
+    first.unlink()
+    compressed = first.with_suffix(".bin.zst")
+    compressed.write_bytes(pack.zstd.compress(raw))
+    loaded, lengths = gpu.stage_cached(dest, m, 0, 2)
+    np.testing.assert_array_equal(loaded, original[0][0])
+    np.testing.assert_array_equal(lengths, original[0][1])
+    for wrong in (bytes(len(raw)), raw[:-1], raw + b"!"):
+        compressed.write_bytes(pack.zstd.compress(wrong))
+        with pytest.raises(ValueError, match="integrity"):
+            gpu.stage_cached(dest, m, 0, 2)
+    compressed.write_bytes(pack.zstd.compress(raw))
     for bad in (raw[:-1], raw + b"!", bytes(len(raw)), (dest / "rank-1.bin").read_bytes()):
         first.write_bytes(bad)
         with pytest.raises(ValueError, match="integrity"):

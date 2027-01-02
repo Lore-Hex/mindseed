@@ -1,0 +1,9 @@
+{
+  "targets": 1000000000,
+  "marked": 3423665,
+  "changed_tokens": 247665507,
+  "replacement_targets": 250000130,
+  "records": 781060,
+  "exchange_sha256": "07dd3923f8cca3f43fa9ec0c6cadff820939944c20748a6043b9a7cedcb5e3b5",
+  "slots": 506580
+}

@@ -18,7 +18,7 @@ import bench_8gpu as gpu
 from mindseed import local
 
 
-def changed(a, b, counts):
+def changed(a, b, counts, *, allow_multiple=False):
     """Identify full changed examples independently from the builder's edit map."""
     if not np.array_equal(a[:, :, 0], b[:, :, 0]):
         raise ValueError("previous token drift")
@@ -38,9 +38,16 @@ def changed(a, b, counts):
                 raise ValueError("outside a whole record")
             start = starts[-1]
             stop = j + ends[0] + 1
-            for record in (src[start:stop], dst[start:stop]):
+            replacement = dst[start:stop]
+            pieces = [replacement]
+            if allow_multiple:
+                seams = np.flatnonzero((replacement[:-1] == 2) & (replacement[1:] == 1))
+                if len(seams) in (1, 2):
+                    pieces = np.split(replacement, seams + 1)
+            for record in (src[start:stop], *pieces):
                 if (
-                    record[0] != 1
+                    len(record) < 3
+                    or record[0] != 1
                     or record[-1] != 2
                     or np.any(record[1:-1] < 3)
                     or np.any(record >= gpu.VOCAB)

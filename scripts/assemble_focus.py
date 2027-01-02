@@ -206,7 +206,23 @@ def select(cache, out):
     }
 
 
-def apply(ids, valid, edits):
+def valid_interior(tokens, allow_multiple):
+    special = np.flatnonzero(tokens < 3)
+    if not len(special):
+        return True
+    # The Reason follow-up can place two or three full lessons in one slot.
+    return (
+        allow_multiple
+        and len(special) in (2, 4)
+        and 0 < special[0]
+        and special[-1] < len(tokens) - 1
+        and tokens[special].tolist() == [2, 1] * (len(special) // 2)
+        and np.all(special[1::2] == special[::2] + 1)
+        and (len(special) == 2 or special[2] > special[1] + 1)
+    )
+
+
+def apply(ids, valid, edits, *, allow_multiple=False):
     # Only replace an entire BOS..EOS record. The previous-window input token
     # must stay valid even when a replacement ends exactly at the right edge.
     targets = ids[:, :, 1:].copy()
@@ -226,7 +242,7 @@ def apply(ids, valid, edits):
             len(new) != len(old)
             or new[0] != 1
             or new[-1] != 2
-            or np.any(new[1:-1] < 3)
+            or not valid_interior(new[1:-1], allow_multiple)
             or new.max() >= gpu.VOCAB
             or old.max() >= gpu.VOCAB
             or end > start // width * width + valid.flat[start // width]

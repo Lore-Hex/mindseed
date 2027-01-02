@@ -385,7 +385,7 @@ def lessons(cache, out, arc, tok):
         store_tasks(tok, tasks, out / ("tasks-" + name + ".bin"), target * M)
 
 
-def rank_files(dest, original, produce, *, expected=None):
+def rank_files(dest, original, produce, *, expected=None, compressed=False):
     import bench_8gpu as gpu
 
     dest.mkdir(mode=0o700)
@@ -403,10 +403,20 @@ def rank_files(dest, original, produce, *, expected=None):
             raise ValueError("invalid token or count")
         totals += counts.sum(axis=1)
         path = dest / f"rank-{rank}.bin"
-        with path.open("xb") as fp:
-            fp.write(counts.copy())
-            fp.write(ids.copy())
-        hashes.append(local.file_hash(path))
+        if compressed:
+            # The manifest commits to the decoded bytes, regardless of storage.
+            digest = hashlib.sha256()
+            with pack.zstd.open(path.with_suffix(".bin.zst"), "xb", level=2) as fp:
+                for array in (counts, ids):
+                    block = memoryview(np.ascontiguousarray(array)).cast("B")
+                    digest.update(block)
+                    fp.write(block)
+            hashes.append(digest.hexdigest())
+        else:
+            with path.open("xb") as fp:
+                fp.write(counts.copy())
+                fp.write(ids.copy())
+            hashes.append(local.file_hash(path))
         marked += int(np.count_nonzero(ids[:, :, 1:] >= MARK))
         plain = ids[:, :, 1:] % MARK
         for row, n in zip(plain.reshape(-1, WIDTH), counts.ravel(), strict=True):
