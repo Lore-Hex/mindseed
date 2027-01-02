@@ -35,3 +35,20 @@ The existing public probes are diagnostics, never targets for this run.
 
 Run tests with `python -m pytest -q evaluation`. Python sources here are
 under the repository Apache-2.0 license.
+
+## Recheck the published predictions
+
+See [the outcomes and limits](../docs/blind1b.md). To reconstruct the
+test, check its digest and recompute all comparisons without checkpoints
+or network access, run this from the repository root in the scoring environment:
+
+```bash
+python evaluation/compare_unseen.py data/blind1b/format-*.json
+```
+
+For a blind handoff, pass `--order` with a private permutation of
+`blind`, `anchor` and `boundary`. Give only the resulting JSON as
+`predictions.json` to the grader in a clean directory containing
+`grade_frozen.py`, `unseen_rules.py` and `test_unseen_rules.py`.
+Run `python3 -B -S grade_frozen.py` there. Rerun the comparison with the
+same order plus `--check PATH/TO/report.json` before revealing the mapping.

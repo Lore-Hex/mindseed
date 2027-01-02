@@ -5,7 +5,7 @@ Both failed the premise-change test.** Reading-comprehension scores
 alone would have hidden this failure.
 
 [Local scorer](../scripts/score_seven.py) | [Correctness by item](../data/seven/results.json) |
-[Reasoning probes](../scripts/reasoning_probes.py) | [Next proposal, not trained](blind-curriculum-01.md)
+[Reasoning probes](../scripts/reasoning_probes.py) | [Follow-up blind experiment](blind1b.md)
 
 We froze the two existing models before these evaluations. Each is a
 99,307,776-parameter causal decoder trained from random initialization
@@ -157,7 +157,8 @@ the results file. Do not substitute these scores for the full splits.
 The training loop took 177.24 / 177.27 seconds on eight B300s. GPU order
 through verified local return took 424.74 / 421.98 seconds. Neither is a
 five-minute end-to-end run; see [full timing including CPU staging](boundary1b.md#runtime).
-The next curriculum's batch layout and timing are untested.
+The [blind follow-up](blind1b.md#time-and-cost) retained the existing
+batch layout and measured 177.35 seconds training and 389.70 through return.
 
 ## Reproduce
 

@@ -1,6 +1,6 @@
 # Blind curriculum proposal 01
 
-**Design only. Not trained, evaluated or approved as an inference claim.**
+**Original design.** See [the subsequent training run and evaluation](blind1b.md).
 The designer received the brief below in a fresh session with no thread
 history. The response is frozen verbatim, before a new model or test was
 built. This does not blind the rest of the project or guarantee an unseen
