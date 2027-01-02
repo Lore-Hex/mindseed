@@ -5,5 +5,17 @@
   "replacement_targets": 250000130,
   "records": 781060,
   "exchange_sha256": "07dd3923f8cca3f43fa9ec0c6cadff820939944c20748a6043b9a7cedcb5e3b5",
-  "slots": 506580
+  "slots": 506580,
+  "before": {
+    "blocks": 15323792,
+    "distinct": 15312622,
+    "repeat_occurrences": 11170,
+    "most_common_count": 1097
+  },
+  "after": {
+    "blocks": 15159619,
+    "distinct": 11185314,
+    "repeat_occurrences": 3974305,
+    "most_common_count": 16918
+  }
 }

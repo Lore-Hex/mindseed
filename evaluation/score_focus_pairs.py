@@ -27,22 +27,41 @@ def exam(seed):
     return rows
 
 
+def labeled_exam(seed):
+    """Post-hoc format check. No changed choices, question text, priors or answer keys."""
+    rows = exam(seed)
+    for row in rows:
+        suffix = row["a"].rpartition(". ")[2]
+        if not suffix.endswith("?\nAnswer:") or row["b"].rpartition(". ")[2] != suffix:
+            raise ValueError("not a shared final question")
+        for side in ("a", "b"):
+            context, sep, _ = row[side].rpartition(". ")
+            if not sep:
+                raise ValueError("missing context")
+            row[side] = context + ".\n\nQuestion: " + suffix
+    return rows
+
+
 def run(args):
     recipes = RECIPES if args.trial == "focus" else (s.gpu.REASON, *RECIPES)
+    make_exam = exam
+    if args.trial == "labeled":
+        recipes = (s.gpu.REASON, s.gpu.FOCUS)
+        make_exam = labeled_exam
     if len(args.receipts) != len(recipes):
         raise ValueError("need one receipt per checkpoint")
     args.out.mkdir(exist_ok=False)
-    args.seed = 851973062741 if args.trial == "transfer" else SEED
-    rows = exam(args.seed)
+    args.seed = 851973062741 if args.trial in ("transfer", "labeled") else SEED
+    rows = make_exam(args.seed)
     sha = pack.digest(pack.canonical(rows))
     reports = []
     for name in recipes:
         base = args.cache / name.removeprefix("format-")
-        data = check_unseen.check(base / "build" / name, args.seed, make_exam=exam)
+        data = check_unseen.check(base / "build" / name, args.seed, make_exam=make_exam)
         print(name, len(data["matching_prompts"]), "prompt overlaps", flush=True)
         reports.append(data)
     (args.out / "overlap.json").write_bytes(pack.canonical(reports))
-    score_unseen.score(args, make_exam=exam, candidate=recipes[0], controls=recipes[1:])
+    score_unseen.score(args, make_exam=make_exam, candidate=recipes[0], controls=recipes[1:])
     results = {}
     for name in recipes:
         model = json.loads((args.out / (name + ".json")).read_bytes())
@@ -62,6 +81,9 @@ if __name__ == "__main__":
     p.add_argument("cache", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("receipts", type=Path, nargs="+")
-    p.add_argument("--trial", choices=("focus", "repeat", "transfer"), default="focus")
+    p.add_argument("--trial", choices=("focus", "repeat", "transfer", "labeled"), default="focus")
     p.add_argument("--device", choices=("cpu", "mps"), default="cpu")
+    p.add_argument(
+        "--assignment-margins", action="store_true", help="Log the post-hoc paired score diagnostic"
+    )
     run(p.parse_args())

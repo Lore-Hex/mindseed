@@ -57,7 +57,16 @@ def predict(model, work, device):
     values, priors = [s.likelihoods(model, block, device, batch=24) for block in work]
     adjusted = values - np.repeat(priors, 2, axis=0)
     ties = int(((adjusted == np.max(adjusted, axis=1, keepdims=True)).sum(axis=1) > 1).sum())
-    return adjusted.argmax(axis=1).reshape(-1, 2).tolist(), ties
+    return adjusted.argmax(axis=1).reshape(-1, 2).tolist(), ties, adjusted
+
+
+def assignment_margins(rows, scores):
+    """After prediction only: log odds of the gold pairing vs swapped pairing."""
+    margins = []
+    for row, (a, b) in zip(rows, scores.reshape(-1, 2, 4), strict=True):
+        i, j = row["i"], row["j"]
+        margins.append(float((a[i] - a[j]) - (b[i] - b[j])))
+    return margins
 
 
 def score(args, *, make_exam=exam, candidate=s.gpu.BLIND, controls=(s.gpu.ANCHOR, s.gpu.BOUNDARY)):
@@ -87,7 +96,7 @@ def score(args, *, make_exam=exam, candidate=s.gpu.BLIND, controls=(s.gpu.ANCHOR
         ):
             raise ValueError("wrong trial")
         model = b.sc.load_q8(path, dims=s.gpu.trial_shape(name)).to(args.device).eval()
-        predictions, ties = predict(model, work, args.device)
+        predictions, ties, adjusted = predict(model, work, args.device)
         result = {
             "sha256": sha,
             "recipe": name,
@@ -98,6 +107,8 @@ def score(args, *, make_exam=exam, candidate=s.gpu.BLIND, controls=(s.gpu.ANCHOR
             "predictions": predictions,
             "ties": ties,
         }
+        if getattr(args, "assignment_margins", False):
+            result["assignment_margins"] = assignment_margins(rows, adjusted)
         with (args.out / (name + ".json")).open("xb") as f:
             f.write(pack.canonical(result))
         print(name, len(predictions), "pairs recorded; ties:", ties, flush=True)

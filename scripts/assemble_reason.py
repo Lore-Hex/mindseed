@@ -221,6 +221,7 @@ def audit(cache):
     expected = json.loads((DATA / "reason1b/inputs.json").read_bytes())
     counts = Counter()
     swaps = []
+    old_blocks, new_blocks = bytearray(), bytearray()
     for rank in range(gpu.GPUS):
         (old, n), (new, m) = [
             gpu.stage_cached(
@@ -236,6 +237,13 @@ def audit(cache):
         counts["targets"] += int(n.sum())
         counts["marked"] += int(np.count_nonzero(new[:, :, 1:] >= gpu.VOCAB))
         for before, after in audit_focus.changed(old, new, n, allow_multiple=True):
+            # Start fresh at each real BOS; never count a block across a lesson boundary.
+            for raw, stream in ((before, old_blocks), (after, new_blocks)):
+                for start, stop in zip(
+                    np.flatnonzero(raw == 1), np.flatnonzero(raw == 2), strict=True
+                ):
+                    size = (stop - start - 1) // 16 * 16
+                    stream.extend(raw[start + 1 : start + 1 + size].tobytes())
             counts["changed_tokens"] += int(np.count_nonzero(before != after))
             counts["replacement_targets"] += len(after)
             counts["records"] += int(np.count_nonzero(after == 1))
@@ -251,7 +259,17 @@ def audit(cache):
         or len(swaps) != expected["slots"]
     ):
         raise ValueError("audit failed")
-    print(json.dumps(dict(counts, exchange_sha256=digest, slots=len(swaps))))
+    print(
+        json.dumps(
+            dict(
+                counts,
+                exchange_sha256=digest,
+                slots=len(swaps),
+                before=audit_focus.redundancy(old_blocks),
+                after=audit_focus.redundancy(new_blocks),
+            )
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the final Focus checkpoint with the two frozen controls, in source order."""
+"""Compare Focus or Reason with its frozen controls in source order."""
 
 import argparse
 import json
@@ -99,10 +99,18 @@ def report(folder, results, receipt, *, name="focus"):
     baseline = json.loads((DATA / "seven/results.json").read_bytes())
     if name == "reason":
         previous = json.loads((DATA / "focus1b/results.json").read_bytes())
+        pairs = json.loads((DATA / "focus1b/pairs.json").read_bytes())
+        model = next(m for m in pairs["models"] if m["recipe"] == seven.gpu.FOCUS)
+        if not (
+            model["sha256"]
+            == previous["training"]["sha256"]
+            == previous["public_evaluation"]["checkpoint"]
+        ):
+            raise ValueError("inconsistent Focus control checkpoint")
         baseline["models"]["focus"] = {
             "tasks": previous["public_evaluation"]["tasks"],
-            "device": "mps",
-            "torch": "2.16.0",
+            "device": model["device"],
+            "torch": model["torch"],
         }
         for key, hits in json.loads((DATA / "focus1b/overlap.json").read_bytes())["seven"].items():
             baseline["overlap_indices"].setdefault(key, []).extend(hits)

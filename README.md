@@ -53,6 +53,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Reason: 250M tokens of multi-question lessons](docs/reason1b.md):
+  MS-100M learned the exercise formats but solved both versions of just
+  2 of 400 new reasoning problems when one decisive fact changed.
 - [Seven GPT-3 Small comparisons and reasoning controls](docs/seven.md):
   neither frozen MS-100M model matched the reference on any task.
   Neither solved both sides of a single flipped-premise logic pair.

@@ -1,0 +1,205 @@
+{
+  "prediction_format": "Pairs in generator order, zero-based option digits (a then b)",
+  "models": [
+    {
+      "device": "mps",
+      "exam_sha256": "4f1229af7883eb0394996e24701f59fe00a32cf635da2584af3819b7ee0df12d",
+      "predictions": "22223300223333113333001100110033222233221122111111332222000022113300222222000033110022001100331100110000220022330033331100113322330011220033002233210000112200002200221122003333021122110022332233002222113333232222331122003300111322330011332200113311002222221100220011111133001100220022220011333300331122223133000000331133002200333133113311332222330033110011330022330000332211330022220011331122003333002200111133112222001100030033330033111100003322220033111100332233000003221112000011220000001122331100221111220011001111003322333311000000113300002211332200330022113333000033223311230011110022003333110011003311000000000022222211000022002211111111002211331123223333332233023322112200110022003311110000003322330000223322111100133322330011112222332222113322333300003322330033002222332300002233113311222222",
+      "recipe": "format-reason1b",
+      "seed": 851973062741,
+      "sha256": "3a8aba3becd35704bf47ec1304bc9c9311898364affd182a441624a3192c5ac4",
+      "ties": 0,
+      "torch": "2.16.0"
+    },
+    {
+      "device": "mps",
+      "exam_sha256": "4f1229af7883eb0394996e24701f59fe00a32cf635da2584af3819b7ee0df12d",
+      "predictions": "12002200331100113333332233000011222211333111221111003333000033220000222233110033330033003300110000220000110011111132332200112233113322220033222233110333003333110000223311000033223332110011112202333322111133002211222222222233001122000000332211113100002222221000333300221100220000223322012211333300001120001133111133110022212211002233003311332233110022111122002222330033333311330033220011223322003311332200111111022222300000333333110033220000111122000033112200000022330033112222000022333333111122113300220022222222332211223333330022330000111100112200332222331122113322000022110311113311222211110022110011113322330011220022222222322211111122220011001100332222112233112211302222113300330033111011221100331122113333222222111133003311001111112200330033112222333300333322332233020022111100110011111111222211",
+      "recipe": "format-focus1b",
+      "seed": 851973062741,
+      "sha256": "92095ba0914ba49db11d9e73fad2ff2b7a4796a9b45533ca37e79f27cf29ded5",
+      "ties": 0,
+      "torch": "2.16.0"
+    }
+  ],
+  "report": {
+    "bootstrap": {
+      "confidence": 0.95,
+      "method": "paired percentile, resampling pairs within each family",
+      "replicates": 10000,
+      "seed": 13297
+    },
+    "contrast": "left minus right both_accuracy; relative_lift divides by right both_accuracy",
+    "family_counts": {
+      "kits": 100,
+      "rides": 100,
+      "shelves": 100,
+      "trades": 100
+    },
+    "models": {
+      "format-focus1b": {
+        "by_family": {
+          "kits": {
+            "a_correct": 22,
+            "b_correct": 21,
+            "both_accuracy": 0,
+            "both_correct": 0,
+            "flip_rate": 0.06,
+            "flips": 6,
+            "individual_accuracy": 0.215,
+            "individual_correct": 43,
+            "n_individual": 200,
+            "n_pairs": 100
+          },
+          "rides": {
+            "a_correct": 22,
+            "b_correct": 24,
+            "both_accuracy": 0,
+            "both_correct": 0,
+            "flip_rate": 0.01,
+            "flips": 1,
+            "individual_accuracy": 0.23,
+            "individual_correct": 46,
+            "n_individual": 200,
+            "n_pairs": 100
+          },
+          "shelves": {
+            "a_correct": 21,
+            "b_correct": 27,
+            "both_accuracy": 0,
+            "both_correct": 0,
+            "flip_rate": 0.02,
+            "flips": 2,
+            "individual_accuracy": 0.24,
+            "individual_correct": 48,
+            "n_individual": 200,
+            "n_pairs": 100
+          },
+          "trades": {
+            "a_correct": 25,
+            "b_correct": 30,
+            "both_accuracy": 0.01,
+            "both_correct": 1,
+            "flip_rate": 0.09,
+            "flips": 9,
+            "individual_accuracy": 0.275,
+            "individual_correct": 55,
+            "n_individual": 200,
+            "n_pairs": 100
+          }
+        },
+        "overall": {
+          "a_correct": 90,
+          "b_correct": 102,
+          "both_accuracy": 0.0025,
+          "both_correct": 1,
+          "flip_rate": 0.045,
+          "flips": 18,
+          "individual_accuracy": 0.24,
+          "individual_correct": 192,
+          "n_individual": 800,
+          "n_pairs": 400
+        }
+      },
+      "format-reason1b": {
+        "by_family": {
+          "kits": {
+            "a_correct": 24,
+            "b_correct": 22,
+            "both_accuracy": 0.01,
+            "both_correct": 1,
+            "flip_rate": 0.03,
+            "flips": 3,
+            "individual_accuracy": 0.23,
+            "individual_correct": 46,
+            "n_individual": 200,
+            "n_pairs": 100
+          },
+          "rides": {
+            "a_correct": 18,
+            "b_correct": 23,
+            "both_accuracy": 0.03,
+            "both_correct": 3,
+            "flip_rate": 0.04,
+            "flips": 4,
+            "individual_accuracy": 0.205,
+            "individual_correct": 41,
+            "n_individual": 200,
+            "n_pairs": 100
+          },
+          "shelves": {
+            "a_correct": 26,
+            "b_correct": 23,
+            "both_accuracy": 0,
+            "both_correct": 0,
+            "flip_rate": 0.01,
+            "flips": 1,
+            "individual_accuracy": 0.245,
+            "individual_correct": 49,
+            "n_individual": 200,
+            "n_pairs": 100
+          },
+          "trades": {
+            "a_correct": 26,
+            "b_correct": 20,
+            "both_accuracy": 0.01,
+            "both_correct": 1,
+            "flip_rate": 0.06,
+            "flips": 6,
+            "individual_accuracy": 0.23,
+            "individual_correct": 46,
+            "n_individual": 200,
+            "n_pairs": 100
+          }
+        },
+        "overall": {
+          "a_correct": 94,
+          "b_correct": 88,
+          "both_accuracy": 0.0125,
+          "both_correct": 5,
+          "flip_rate": 0.035,
+          "flips": 14,
+          "individual_accuracy": 0.2275,
+          "individual_correct": 182,
+          "n_individual": 800,
+          "n_pairs": 400
+        }
+      }
+    },
+    "n_individual": 800,
+    "n_pairs": 400,
+    "pairwise": [
+      {
+        "both_models": 0,
+        "difference": -0.01,
+        "difference_ci95": [
+          -0.0225,
+          0
+        ],
+        "left": "format-focus1b",
+        "left_only": 1,
+        "n_pairs": 400,
+        "neither": 394,
+        "relative_lift": -0.8,
+        "relative_lift_ci95": null,
+        "right": "format-reason1b",
+        "right_only": 5
+      }
+    ],
+    "primary": "both_accuracy"
+  },
+  "overlap": [
+    {
+      "matching_prompts": [],
+      "recipe": "format-reason1b",
+      "seed": 851973062741,
+      "targets": 1000000000
+    },
+    {
+      "matching_prompts": [],
+      "recipe": "format-focus1b",
+      "seed": 851973062741,
+      "targets": 1000000000
+    }
+  ]
+}
