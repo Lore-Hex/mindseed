@@ -1,0 +1,21 @@
+{
+  "targets": 1000000000,
+  "marked": 3423665,
+  "changed_tokens": 253878919,
+  "replacement_targets": 256636497,
+  "records": 694519,
+  "exchange_sha256": "ce114fc44eb99019800bd071e497d65e896bfaaaa8c993c623ccb4e7385bf699",
+  "slots": 610893,
+  "before": {
+    "blocks": 15676927,
+    "distinct": 15655499,
+    "repeat_occurrences": 21428,
+    "most_common_count": 2640
+  },
+  "after": {
+    "blocks": 15627384,
+    "distinct": 15627384,
+    "repeat_occurrences": 0,
+    "most_common_count": 1
+  }
+}

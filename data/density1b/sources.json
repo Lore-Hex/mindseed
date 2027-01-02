@@ -1,0 +1,132 @@
+{
+  "magpie0": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk/resolve/5feaf2fd3ffca7c237fc38d1861bc30365d48ffa/data/smol-magpie-ultra/train-00000-of-00006.parquet",
+    "size": 232402904,
+    "sha256": "512cb90bf3c8a6772e97c43977d10177b2726118a107eaf8de4797a604e09df8"
+  },
+  "magpie1": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk/resolve/5feaf2fd3ffca7c237fc38d1861bc30365d48ffa/data/smol-magpie-ultra/train-00001-of-00006.parquet",
+    "size": 233035425,
+    "sha256": "abd9a7addee6a33448a887dfa8f2d405f3ad5ad25ed7a87b6bbebdce1232d0ab"
+  },
+  "magpie2": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk/resolve/5feaf2fd3ffca7c237fc38d1861bc30365d48ffa/data/smol-magpie-ultra/train-00002-of-00006.parquet",
+    "size": 232992813,
+    "sha256": "f4271506f5ece9c1c1a5bcbaa9c5a39c7334be6830a2a25c1597985578751172"
+  },
+  "magpie3": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk/resolve/5feaf2fd3ffca7c237fc38d1861bc30365d48ffa/data/smol-magpie-ultra/train-00003-of-00006.parquet",
+    "size": 232333293,
+    "sha256": "397604789df6e8c874a542a5f71db65838e829bdf0d61eeafeb119fed80bf517"
+  },
+  "magpie4": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk/resolve/5feaf2fd3ffca7c237fc38d1861bc30365d48ffa/data/smol-magpie-ultra/train-00004-of-00006.parquet",
+    "size": 232585260,
+    "sha256": "f270bf6178b6f157907ff267cd7fe7f175513eeda5340b5cf7dbb439faaa3bae"
+  },
+  "magpie5": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk/resolve/5feaf2fd3ffca7c237fc38d1861bc30365d48ffa/data/smol-magpie-ultra/train-00005-of-00006.parquet",
+    "size": 232747231,
+    "sha256": "da97a3af7cff06a6f29f7f3791cc319b2c31a1795d74cf22d9abf1a074bf31c7"
+  },
+  "cosmo3": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00003-of-00104.parquet",
+    "size": 1174956442,
+    "sha256": "60cae193f3c0ca186d162ef237eb57dccbe5d8da26e8f7c8b93f374910963599"
+  },
+  "cosmo4": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00004-of-00104.parquet",
+    "size": 1176725376,
+    "sha256": "f9c962f2182049bdc28b4616527a4683f3d54d58404d37a5e240c30240da8efd"
+  },
+  "cosmo5": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00005-of-00104.parquet",
+    "size": 1177410933,
+    "sha256": "d080dcf75e284e56f0a2c3275998030fbbcca1786e1b8f19bf4169c23294dae7"
+  },
+  "cosmo6": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00006-of-00104.parquet",
+    "size": 1174894520,
+    "sha256": "9c75c4142c0cae4ee8da9dbfddbc5b73fe213a55530dcfac012e91ef6bd9560e"
+  },
+  "cosmo7": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00007-of-00104.parquet",
+    "size": 1177633443,
+    "sha256": "9d7683d3a60852f143c7b7b37ddd76929756edcc7ad30286e9159a90efdca1c1"
+  },
+  "cosmo8": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00008-of-00104.parquet",
+    "size": 1175707518,
+    "sha256": "76beaad7c585ac2445c00a0cb011e158421a77e01b0a03ee771f0a3a76d63d74"
+  },
+  "cosmo9": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00009-of-00104.parquet",
+    "size": 1176050550,
+    "sha256": "335e72c1ae49e5ba255ceb70393498b85e523c85d2a46cced9d58155e6da13b6"
+  },
+  "cosmo10": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00010-of-00104.parquet",
+    "size": 1177441226,
+    "sha256": "a2121a7260a914ea6ba6b79f1c0c315ee00263e0b67aa8ed1183e758d8a5ad50"
+  },
+  "cosmo11": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00011-of-00104.parquet",
+    "size": 1175694672,
+    "sha256": "685c2d5da4ddbb8ce671afe0be211042dbd3cd478d8e545c96e654790643baeb"
+  },
+  "cosmo12": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00012-of-00104.parquet",
+    "size": 1176233384,
+    "sha256": "54e801580cd75fa77567a26ec7a72227361f3f40efcee59b33df6875de5ec605"
+  },
+  "cosmo13": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00013-of-00104.parquet",
+    "size": 1177328908,
+    "sha256": "d03d136bb851de8ce3ee08ebf8822d84e24370d4ed5c81a18b32fbd4b002f41b"
+  },
+  "cosmo14": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00014-of-00104.parquet",
+    "size": 1176822899,
+    "sha256": "8b6864512af1c26510dd360191b8531d354b49cccd06100d4ecda99cc80d081c"
+  },
+  "cosmo15": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00015-of-00104.parquet",
+    "size": 1177227322,
+    "sha256": "97c216426287121c37164756cfc93562d229ade65f984f70b5cdcdafe83e8355"
+  },
+  "cosmo16": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00016-of-00104.parquet",
+    "size": 1174685394,
+    "sha256": "2b0c17d994e432673d811cf00fc28a8cda43733533286150309e5faba7c44276"
+  },
+  "cosmo17": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00017-of-00104.parquet",
+    "size": 1177445389,
+    "sha256": "4a1ce3e706011a4c900f829154b4049839d683cef89c8d7dc39a9e41f029f65c"
+  },
+  "cosmo18": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00018-of-00104.parquet",
+    "size": 1177532742,
+    "sha256": "09b2e3f7a5a90612bfeda8e69b047ed9bb4811efa502b1d43740c6dd830b5c07"
+  },
+  "cosmo19": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00019-of-00104.parquet",
+    "size": 1175433217,
+    "sha256": "e3f50d1c325ccdc20df7d3a7fa0c714bd162c2dd2020cf98e404ef0553c0a736"
+  },
+  "cosmo20": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00020-of-00104.parquet",
+    "size": 1177571152,
+    "sha256": "a2d7506a82aed771f436b4e478e6a1c68106502849a188ec49e183a37213c2f0"
+  },
+  "cosmo21": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00021-of-00104.parquet",
+    "size": 1175644487,
+    "sha256": "3cfd8ce47462c5ea1a16d5f999fffeb94626e4782e41aca17fb6fbcbf6467bd7"
+  },
+  "cosmo22": {
+    "url": "https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus/resolve/3ba9d605774198c5868892d7a8deda78031a781f/cosmopedia-v2/train-00022-of-00104.parquet",
+    "size": 1175277891,
+    "sha256": "744015e5374e954b221f8ff0d99471c624544313b12e582f223b4934c2d248bd"
+  }
+}

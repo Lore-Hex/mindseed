@@ -83,7 +83,7 @@ def candidates(cache):
     return np.concatenate(pool), parts, data, prior, stats
 
 
-def old_slots(cache, prior):
+def old_slots(cache, prior, *, max_keep=MAX_KEEP):
     """Map the verified Distill500 ledger to only those frames retained in Anchor."""
     ledger = focus.source_rows(cache)
     by_slot = np.empty(len(ledger), dtype=focus.INDEX)
@@ -113,7 +113,7 @@ def old_slots(cache, prior):
         keep.remove(key)
         openings.add(d.fingerprint(doc[:32].tobytes()))
         score = int(by_slot["score"][i])
-        if score <= MAX_KEEP:
+        if score <= max_keep:
             slots[len(doc)].append((score, i, key))
     if keep:
         raise ValueError("unmatched retained frame")

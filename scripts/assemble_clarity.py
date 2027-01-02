@@ -84,6 +84,10 @@ def ranked(cache, section):
 def check_phrase(ids, old, chosen):
     if not old.isdisjoint(phrases(ids, 10)):
         return "parent_overlap", []
+    return check_repeats(ids, chosen)
+
+
+def check_repeats(ids, chosen):
     spans = phrases(ids, 12)
     if len(set(spans)) != len(spans) or not chosen.isdisjoint(spans):
         return "repeated_phrase", []

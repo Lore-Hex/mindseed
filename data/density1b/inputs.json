@@ -1,0 +1,521 @@
+{
+  "changed_tokens": 253878919,
+  "exchange_sha256": "ce114fc44eb99019800bd071e497d65e896bfaaaa8c993c623ccb4e7385bf699",
+  "format": "mindseed/density-v1",
+  "previous": "b9a235bf1b26c584bfe48a5d6ba4a3e82c66ab88ccc42158edce1194831f9a53",
+  "records": {
+    "cosmo10": 34881,
+    "cosmo11": 34849,
+    "cosmo12": 34572,
+    "cosmo13": 34433,
+    "cosmo14": 34494,
+    "cosmo15": 34284,
+    "cosmo16": 34060,
+    "cosmo17": 33676,
+    "cosmo18": 33607,
+    "cosmo19": 33724,
+    "cosmo20": 33427,
+    "cosmo21": 33341,
+    "cosmo22": 33657,
+    "cosmo3": 36028,
+    "cosmo4": 35308,
+    "cosmo5": 35563,
+    "cosmo6": 35066,
+    "cosmo7": 35000,
+    "cosmo8": 34937,
+    "cosmo9": 35261,
+    "magpie0": 752,
+    "magpie1": 714,
+    "magpie2": 710,
+    "magpie3": 729,
+    "magpie4": 708,
+    "magpie5": 738
+  },
+  "rejected": {
+    "parent_overlap": 517634,
+    "repeated_phrase": 1257196,
+    "same_source": 408421
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 3423665,
+    "name": "format-density1b",
+    "sha256": "5b4eb19baa9b8a6082ca6128d6f590858f9543d20c7a14e508ac1edeb8b290c7",
+    "targets": 1000000000
+  },
+  "score_sum": {
+    "cosmo10": 1710039,
+    "cosmo11": 1710672,
+    "cosmo12": 1698327,
+    "cosmo13": 1689664,
+    "cosmo14": 1695140,
+    "cosmo15": 1681770,
+    "cosmo16": 1671032,
+    "cosmo17": 1654538,
+    "cosmo18": 1648816,
+    "cosmo19": 1655283,
+    "cosmo20": 1641883,
+    "cosmo21": 1636458,
+    "cosmo22": 1653757,
+    "cosmo3": 1771260,
+    "cosmo4": 1733997,
+    "cosmo5": 1746800,
+    "cosmo6": 1721621,
+    "cosmo7": 1716614,
+    "cosmo8": 1714846,
+    "cosmo9": 1730151,
+    "magpie0": 41834,
+    "magpie1": 39211,
+    "magpie2": 39292,
+    "magpie3": 40799,
+    "magpie4": 39014,
+    "magpie5": 40519
+  },
+  "selection_sha256": "7d7e1567e6e65d39da67afb17d60aa982e209fef0b58c5bc9bb82bbec4da1089",
+  "slots": 610893,
+  "sources": {
+    "cosmo10": {
+      "candidates": 143207,
+      "idx": "154869c05e14c37d9cecdc0db60930d7e5bc02aa79592ee96f969b9048a71d1a",
+      "rejected": {
+        "no_lesson": 291200,
+        "protected": 13
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "a2121a7260a914ea6ba6b79f1c0c315ee00263e0b67aa8ed1183e758d8a5ad50",
+      "tokens": 56258268,
+      "u16": "07ea6830d717d069f6c51534e25aae30bbda9a9cf1ea6b53cdb3ff8056b7ab0b"
+    },
+    "cosmo11": {
+      "candidates": 144301,
+      "idx": "63b68499171afa184f6bc18514364f5a0e304f0acef2ba3c83edaecd8facfaf0",
+      "rejected": {
+        "no_lesson": 290655,
+        "protected": 30
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "685c2d5da4ddbb8ce671afe0be211042dbd3cd478d8e545c96e654790643baeb",
+      "tokens": 56702204,
+      "u16": "1fd6e79ba867dad2c1ce30ad5d1d7afd79010d9bcefa5ae36b7c8db0e61a5d3a"
+    },
+    "cosmo12": {
+      "candidates": 143790,
+      "idx": "a602289a20c8e99fae5b7b388fb606a9dd3e860a6938a93ac212fd9f6a6b73d4",
+      "rejected": {
+        "encoding": 1,
+        "no_lesson": 290981,
+        "protected": 14
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "54e801580cd75fa77567a26ec7a72227361f3f40efcee59b33df6875de5ec605",
+      "tokens": 56559278,
+      "u16": "107dbf7a77e8469cfdc1b61edff5688149766c1448b60c3f71dc451d72a982d2"
+    },
+    "cosmo13": {
+      "candidates": 143122,
+      "idx": "7b7d4c08e6e3f86e51fd3fb72ab0d6d3e36b3c8b96995324db7f0a124836df01",
+      "rejected": {
+        "no_lesson": 291237,
+        "protected": 23
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "d03d136bb851de8ce3ee08ebf8822d84e24370d4ed5c81a18b32fbd4b002f41b",
+      "tokens": 56254357,
+      "u16": "7bc11f6c74fa92232511c304524a9f3b834ec651123f71da7cc41a594aec20a1"
+    },
+    "cosmo14": {
+      "candidates": 143536,
+      "idx": "08d15821d56ff36539fa191ec9ac73b1dccfc364b774f9a574eabc47d4b7833c",
+      "rejected": {
+        "no_lesson": 291082,
+        "protected": 21
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "8b6864512af1c26510dd360191b8531d354b49cccd06100d4ecda99cc80d081c",
+      "tokens": 56425772,
+      "u16": "3347359c59aa62e5447d3707a18c70fbadfc46cdd80c2e63eefd8643b67b2dc5"
+    },
+    "cosmo15": {
+      "candidates": 143269,
+      "idx": "df75d5b96bf692e7037af4c6bcc5a6ca21e101069ed4204c865a4e96fc2ae326",
+      "rejected": {
+        "no_lesson": 291118,
+        "protected": 18
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "97c216426287121c37164756cfc93562d229ade65f984f70b5cdcdafe83e8355",
+      "tokens": 56254643,
+      "u16": "719e58ebf8096bd46cbbf7810c84a6012980255e7319d8fc4ebff04da46e69f8"
+    },
+    "cosmo16": {
+      "candidates": 143095,
+      "idx": "412f2087351a5c313d37c66c4a1fc8a763e9b5bac0f00284977336173f12cca3",
+      "rejected": {
+        "no_lesson": 291229,
+        "protected": 13
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "2b0c17d994e432673d811cf00fc28a8cda43733533286150309e5faba7c44276",
+      "tokens": 56290607,
+      "u16": "18c119e9900cb820611646371bb095adb5ec18e60fa2dece961cc7f9cbaf0981"
+    },
+    "cosmo17": {
+      "candidates": 142872,
+      "idx": "aac614398dee7e6b38b7df08d40565e2a120a517c940e1f54eeadebf1baf8925",
+      "rejected": {
+        "no_lesson": 291276,
+        "protected": 27
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "4a1ce3e706011a4c900f829154b4049839d683cef89c8d7dc39a9e41f029f65c",
+      "tokens": 56208519,
+      "u16": "c05cf99b555b58c2575588399e0ccf73a3599613e22a5d8abc37875568d34feb"
+    },
+    "cosmo18": {
+      "candidates": 143532,
+      "idx": "f7c690b711f6dee22183dc7ad6073fc8e7b88e1f4cff24d369fba690d1025991",
+      "rejected": {
+        "no_lesson": 291050,
+        "protected": 36
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "09b2e3f7a5a90612bfeda8e69b047ed9bb4811efa502b1d43740c6dd830b5c07",
+      "tokens": 56448937,
+      "u16": "8ad57a0cade688fbb3f22914eb90e7e11c589b75034ca8136b446ecdb9cbeefd"
+    },
+    "cosmo19": {
+      "candidates": 143342,
+      "idx": "bfe381a206549d59746610a0aa5810c12b9d2a81ad8a25d49ec1c90e37456384",
+      "rejected": {
+        "no_lesson": 290977,
+        "protected": 24
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "e3f50d1c325ccdc20df7d3a7fa0c714bd162c2dd2020cf98e404ef0553c0a736",
+      "tokens": 56311710,
+      "u16": "2cd9313434e1f58bcf5c9e336ba11b5305b1eee09891854f5135991257740523"
+    },
+    "cosmo20": {
+      "candidates": 143136,
+      "idx": "8a2a375e5b3a9690d9f0299038b1a7f4bd684df9ac8695983d8aa6ee0cf6aaa6",
+      "rejected": {
+        "no_lesson": 291273,
+        "protected": 23
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "a2d7506a82aed771f436b4e478e6a1c68106502849a188ec49e183a37213c2f0",
+      "tokens": 56348533,
+      "u16": "22ff240cbdebf352f27988d97034eca1c84a8620e17a2de3b0fa55bdb1ebd92c"
+    },
+    "cosmo21": {
+      "candidates": 142682,
+      "idx": "2ed597c63579951ee898293bfd66cd8910931d8646c121b7bf79d67172e352ed",
+      "rejected": {
+        "no_lesson": 291520,
+        "protected": 24
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "3cfd8ce47462c5ea1a16d5f999fffeb94626e4782e41aca17fb6fbcbf6467bd7",
+      "tokens": 56100417,
+      "u16": "ce86ba2a4b8989d3ff309a758613b4a4296d0f20b47b6e68c1a8a2b4b5c499f6"
+    },
+    "cosmo22": {
+      "candidates": 144105,
+      "idx": "331f6fed86efa5a9e788eb3f20fbbc93e1903479d96f1548c409ed5fcd4c5cd4",
+      "rejected": {
+        "no_lesson": 290731,
+        "protected": 13
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "744015e5374e954b221f8ff0d99471c624544313b12e582f223b4934c2d248bd",
+      "tokens": 56638696,
+      "u16": "b0ee57d4b966edd797da59b6be9ae425feffc95412a36d860a445c500aa025a1"
+    },
+    "cosmo3": {
+      "candidates": 143709,
+      "idx": "dcd1dd7f4e4db4679c1c0fe550edcc1a6a172116eeb6129886e6b0dd4014aaa3",
+      "rejected": {
+        "no_lesson": 291026,
+        "protected": 18
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "60cae193f3c0ca186d162ef237eb57dccbe5d8da26e8f7c8b93f374910963599",
+      "tokens": 56479552,
+      "u16": "3df9ba2df92c22b010b2adf1e06f69b7eb5585d1f7558bf50ba8aeb9270a5910"
+    },
+    "cosmo4": {
+      "candidates": 143130,
+      "idx": "710fa7aaeb502310f64bc01ed68c42e22a976af04405f900956e89638b9f5cd2",
+      "rejected": {
+        "no_lesson": 291217,
+        "protected": 17
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "f9c962f2182049bdc28b4616527a4683f3d54d58404d37a5e240c30240da8efd",
+      "tokens": 56289058,
+      "u16": "f712669189e7bf009f9b464b9a7e6022dff0d99c4e70fdd894d481acdd35ba0e"
+    },
+    "cosmo5": {
+      "candidates": 143396,
+      "idx": "55854286a437c0b4b53208d20988591449b1c9f5b79b1183fd24838f624c749d",
+      "rejected": {
+        "encoding": 1,
+        "no_lesson": 291155,
+        "protected": 24
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "d080dcf75e284e56f0a2c3275998030fbbcca1786e1b8f19bf4169c23294dae7",
+      "tokens": 56342733,
+      "u16": "8445cbfb8199a9d61a73cbc943318a1ccb245eeec62b71a1cc03b264305bb75b"
+    },
+    "cosmo6": {
+      "candidates": 142449,
+      "idx": "bb052aef27f7e3f52cbb031a97d85cfe87dc3d987533a850aa0044d214dfcfc2",
+      "rejected": {
+        "no_lesson": 291561,
+        "protected": 23
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "9c75c4142c0cae4ee8da9dbfddbc5b73fe213a55530dcfac012e91ef6bd9560e",
+      "tokens": 55987736,
+      "u16": "c1c162417dc96f8b6e561416fcc847a2c4ba76df2c207589d6395bd1522f60fb"
+    },
+    "cosmo7": {
+      "candidates": 142826,
+      "idx": "e0ee4709db21ab152d31492d12e4de06f98b5bf380668fb18ffdab335ae2b1c2",
+      "rejected": {
+        "no_lesson": 291434,
+        "protected": 19
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "9d7683d3a60852f143c7b7b37ddd76929756edcc7ad30286e9159a90efdca1c1",
+      "tokens": 56144608,
+      "u16": "0d36e92e63dc41ed01c75b228833d985ba42b2a33222d27fc8cdb420fd710287"
+    },
+    "cosmo8": {
+      "candidates": 143294,
+      "idx": "ba708cc0e9d8945407dd39e41f077517d97a042a535923375d1cca9cf75581e7",
+      "rejected": {
+        "no_lesson": 291155,
+        "protected": 27
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "76beaad7c585ac2445c00a0cb011e158421a77e01b0a03ee771f0a3a76d63d74",
+      "tokens": 56330835,
+      "u16": "d1883056bc4e5b410b11308c8625f210345a75d09b7cecad77871c9d785e5d08"
+    },
+    "cosmo9": {
+      "candidates": 144471,
+      "idx": "773f62390dcd59420f7c5f5b34679f7d3df8782d2becb4a9254c9f9835aa4be1",
+      "rejected": {
+        "no_lesson": 290462,
+        "protected": 27
+      },
+      "rows": 376289,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "335e72c1ae49e5ba255ceb70393498b85e523c85d2a46cced9d58155e6da13b6",
+      "tokens": 56748680,
+      "u16": "cb635fd6367a0a5e86c1258e75bb34ab66f9327af4e6dafc6a52658f82f10363"
+    },
+    "magpie0": {
+      "candidates": 1785,
+      "idx": "bb18c41d1ee92a9f03e991fc0a9788eb68068419e846502ebc6ae1768fa87f1d",
+      "rejected": {
+        "no_lesson": 66472
+      },
+      "rows": 68257,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "512cb90bf3c8a6772e97c43977d10177b2726118a107eaf8de4797a604e09df8",
+      "tokens": 746772,
+      "u16": "91a4d63f0ecce24c255139a0dce04e727cbd2a8f489955d1fd4869962b77bbb6"
+    },
+    "magpie1": {
+      "candidates": 1692,
+      "idx": "015e4859f8464673074bd9d95921ea5b378a4f68578fc5078b4dca7cd2be12de",
+      "rejected": {
+        "no_lesson": 66563,
+        "protected": 1
+      },
+      "rows": 68256,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "abd9a7addee6a33448a887dfa8f2d405f3ad5ad25ed7a87b6bbebdce1232d0ab",
+      "tokens": 713775,
+      "u16": "048305a4de7a28998c5b5ca91dbfd1870f303a5779f2d15b2d87515574a64763"
+    },
+    "magpie2": {
+      "candidates": 1760,
+      "idx": "49207091136adc5cca2aec0f54cd57bbcf0bcfdb8e93cc9d7421e0923cb51733",
+      "rejected": {
+        "no_lesson": 66495,
+        "protected": 1
+      },
+      "rows": 68256,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "f4271506f5ece9c1c1a5bcbaa9c5a39c7334be6830a2a25c1597985578751172",
+      "tokens": 740127,
+      "u16": "5bb969ab9db53f933332122ce6b1b9d8a1cbffecc85aabbfb29af956f79c6f3e"
+    },
+    "magpie3": {
+      "candidates": 1722,
+      "idx": "485bec7bb98f9e213a4f20ccef20d088833368524d285ba90d33148e378024a0",
+      "rejected": {
+        "no_lesson": 66534
+      },
+      "rows": 68256,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "397604789df6e8c874a542a5f71db65838e829bdf0d61eeafeb119fed80bf517",
+      "tokens": 719972,
+      "u16": "5a6257dff90857122626ce15d766398a4907908dd96eec07c06e4cd35629ec8f"
+    },
+    "magpie4": {
+      "candidates": 1745,
+      "idx": "53db42f7afe6875c8abc10e528123f435908d065fcc59d519cbad897cd7f7a8b",
+      "rejected": {
+        "no_lesson": 66511
+      },
+      "rows": 68256,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "f270bf6178b6f157907ff267cd7fe7f175513eeda5340b5cf7dbb439faaa3bae",
+      "tokens": 732047,
+      "u16": "438778ab135d883f2057092cf7fc08e089af451b1841e5be57242bdc8e40d284"
+    },
+    "magpie5": {
+      "candidates": 1803,
+      "idx": "6ce35c3ac564c8f4b47c56480d860722d7f1f465d59beb1cbb5494fb4e08d552",
+      "rejected": {
+        "no_lesson": 66453
+      },
+      "rows": 68256,
+      "selector": [
+        "de99ccf9e62f8905c13de3ab9c000e16fbc9fb8d4ec5c09066c7a717c25d5a53",
+        "b740d04e7603e65fa9bd9174b14d2eb17f25c85d6a24c3231fbc095ff8f05269"
+      ],
+      "source": "da97a3af7cff06a6f29f7f3791cc319b2c31a1795d74cf22d9abf1a074bf31c7",
+      "tokens": 759858,
+      "u16": "db080ff9c5287d349acae15e8fca0b6d35b861805f7968cb5550368a0d1b2537"
+    }
+  },
+  "targets": {
+    "cosmo10": 12881860,
+    "cosmo11": 12858078,
+    "cosmo12": 12749135,
+    "cosmo13": 12690216,
+    "cosmo14": 12747880,
+    "cosmo15": 12656627,
+    "cosmo16": 12569023,
+    "cosmo17": 12415294,
+    "cosmo18": 12395692,
+    "cosmo19": 12402929,
+    "cosmo20": 12378623,
+    "cosmo21": 12299340,
+    "cosmo22": 12403176,
+    "cosmo3": 13344359,
+    "cosmo4": 13065638,
+    "cosmo5": 13152856,
+    "cosmo6": 12958082,
+    "cosmo7": 12928131,
+    "cosmo8": 12903826,
+    "cosmo9": 13009667,
+    "magpie0": 317020,
+    "magpie1": 299911,
+    "magpie2": 299754,
+    "magpie3": 305332,
+    "magpie4": 292534,
+    "magpie5": 311514
+  },
+  "unused_reserve": 258
+}

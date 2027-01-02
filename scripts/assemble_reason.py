@@ -238,7 +238,8 @@ def audit(cache, *, name=NAME, parent=gpu.FOCUS):
             raise ValueError("count drift")
         counts["targets"] += int(n.sum())
         counts["marked"] += int(np.count_nonzero(new[:, :, 1:] >= gpu.VOCAB))
-        for before, after in audit_focus.changed(old, new, n, allow_multiple=name == NAME):
+        multi = name in (NAME, "format-density1b")
+        for before, after in audit_focus.changed(old, new, n, allow_multiple=multi):
             # Start fresh at each real BOS; never count a block across a lesson boundary.
             for raw, stream in ((before, old_blocks), (after, new_blocks)):
                 for start, stop in zip(
