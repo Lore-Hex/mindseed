@@ -60,12 +60,12 @@ def predict(model, work, device):
     return adjusted.argmax(axis=1).reshape(-1, 2).tolist(), ties
 
 
-def score(args):
+def score(args, *, make_exam=exam, candidate=s.gpu.BLIND):
     import score_reading_billion as b
     import torch
 
     torch.set_num_threads(1)
-    rows = exam(args.seed)
+    rows = make_exam(args.seed)
     digest = pack.digest(pack.canonical(rows))
     tok = b.tokenizer(args.cache / "ms-50m-1b/tokenizer.model")
     work = prepare(tok, rows)
@@ -76,7 +76,7 @@ def score(args):
         name = info["recipe"]
         sha = local.file_hash(path)
         if (
-            name not in {s.gpu.BLIND, s.gpu.ANCHOR, s.gpu.BOUNDARY}
+            name not in {candidate, s.gpu.ANCHOR, s.gpu.BOUNDARY}
             or plan["profile"] != "ms-100m"
             or plan["quant"] != "Q8_0"
             or plan["tokens"] != 10**9

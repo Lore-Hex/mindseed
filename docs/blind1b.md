@@ -68,11 +68,10 @@ instead of extracting a short answer. A formatting problem alone is not
 a convincing explanation for the low overlap. This run changed both
 content and loss weighting; it cannot separate their effects.
 
-**Next controlled test:** [Focus](focus1b.md) preserves Boundary's short
+**Follow-up:** [Focus](focus1b.md) preserved Boundary's short
 answers, missing-evidence examples and loss weighting while replacing
-5.97% of its targets with source explanations. Use new problems from
-another independent evaluator, not handpicked variants of the ones that
-failed here.
+5.97% of its targets with source explanations. Another independent
+evaluator supplied new problems. Focus solved both sides of 1/400 pairs.
 
 ## Time and cost
 

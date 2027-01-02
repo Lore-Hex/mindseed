@@ -53,10 +53,12 @@ def scan(rows, filters):
     return hits
 
 
-def check(folder, seed):
+def check(folder, seed, *, make_exam=exam):
     recipe = folder.name
     tok = sp.SentencePieceProcessor(model_file=str(folder / "tokenizer.model"))
-    data = {f"{i}-{side}": tok.encode(r[side]) for i, r in enumerate(exam(seed)) for side in "ab"}
+    data = {
+        f"{i}-{side}": tok.encode(r[side]) for i, r in enumerate(make_exam(seed)) for side in "ab"
+    }
     filters = index(data)
     hits = set()
     count = 0

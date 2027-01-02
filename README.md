@@ -56,7 +56,9 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 - [Seven GPT-3 Small comparisons and reasoning controls](docs/seven.md):
   neither frozen MS-100M model matched the reference on any task.
   Neither solved both sides of a single flipped-premise logic pair.
-  [Independent next curriculum](docs/blind-curriculum-01.md) (proposal only).
+  [Blind 01](docs/blind1b.md) and [Focus](docs/focus1b.md) tested new
+  curricula. Focus kept the reading format but solved just 1 of 400
+  independent reasoning pairs, despite training in 2:57 on eight B300s.
 - [Science benchmarks on three frozen MS-100M models](docs/science-transfer.md):
   Anchor answered 882/1,000 SciQ multiple-choice questions correctly,
   falling to 467 without the passages. OpenBookQA results were weak.
