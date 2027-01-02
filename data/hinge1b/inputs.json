@@ -1,0 +1,97 @@
+{
+  "changed_tokens": 3959727,
+  "diversity": {
+    "distinct_word8": 1295606,
+    "documents": 14345,
+    "hits_above_15": 454989,
+    "peak_word8": 917,
+    "word8_above_15": 14004,
+    "word8_document_hits": 2472574
+  },
+  "exchange_sha256": "f66cc4ca934b9d56ab0eb6a47e49da1c5b5199cb01885db60c31faa86a2e8cef",
+  "format": "mindseed/hinge-v1",
+  "previous": "b9a235bf1b26c584bfe48a5d6ba4a3e82c66ab88ccc42158edce1194831f9a53",
+  "records": {
+    "hinge_causes": 4174,
+    "hinge_numbers": 10171,
+    "repair": 1
+  },
+  "repair_sha256": "57231db0adecfc8721e456fab303f844c9528c2cd37f529151ae88571d52880c",
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 3423665,
+    "name": "format-hinge1b",
+    "sha256": "ecc6ec3e3c4cff7af8100353e95ef96a1a35e84535280bfe9e0741bab04cfea2",
+    "targets": 1000000000
+  },
+  "slots": 14346,
+  "sources": {
+    "hinge_causes": {
+      "changed": {
+        "first": 1081,
+        "pair": 1302,
+        "route": 309,
+        "vote": 440
+      },
+      "families": {
+        "first": 1441,
+        "pair": 1736,
+        "route": 411,
+        "vote": 586
+      },
+      "family_tokens": {
+        "first": 417371,
+        "pair": 460701,
+        "route": 115030,
+        "vote": 161905
+      },
+      "generator_sha256": "67535fa11b99ce8ec6664ffb5775fdc9ebf980bbb259ef95fb77feecf64eaf29",
+      "records": 4174,
+      "rejected": {
+        "balance": 4179,
+        "boilerplate": 57205
+      },
+      "seed": 1927315,
+      "selection_sha256": "85f4f6d74d29c268317480a198d4dc1919876fc2aeaacaeeabe94e86ea67ce57",
+      "targets": 1155007
+    },
+    "hinge_numbers": {
+      "changed": {
+        "best_rounds": 1530,
+        "booking_fee": 939,
+        "delivered_cost": 2316,
+        "paired_supplies": 945,
+        "whole_orders": 1900
+      },
+      "families": {
+        "best_rounds": 2039,
+        "booking_fee": 1252,
+        "delivered_cost": 3088,
+        "paired_supplies": 1259,
+        "whole_orders": 2533
+      },
+      "family_tokens": {
+        "best_rounds": 534039,
+        "booking_fee": 347063,
+        "delivered_cost": 888854,
+        "paired_supplies": 380054,
+        "whole_orders": 709217
+      },
+      "generator_sha256": "913e8a63f873d2544960b0799a62ba06ba0ea2f33d3be098819ce87fc2d3eb0a",
+      "records": 10171,
+      "rejected": {
+        "balance": 11415,
+        "boilerplate": 43864,
+        "length": 3001
+      },
+      "seed": 1927305,
+      "selection_sha256": "c0a31258cbdf15b2ab3df4405425df50731c9a8ed9304d57170c87b2b93a97ab",
+      "targets": 2859227
+    }
+  },
+  "targets": {
+    "hinge_causes": 1155007,
+    "hinge_numbers": 2859227,
+    "repair": 337
+  }
+}

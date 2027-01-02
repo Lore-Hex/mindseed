@@ -14,10 +14,13 @@ from score_unseen import pack, s
 
 SEED = 572181609039
 RECIPES = (s.gpu.FOCUS, s.gpu.ANCHOR, s.gpu.BOUNDARY)
+HINGE = ("hinge", "retest05", "invariant")
 
 
 def exam(seed):
-    if seed == 71245017899:
+    if seed == 72460231353:
+        from transfer06 import items
+    elif seed == 71245017899:
         from transfer05 import items
     elif seed == 162943827501:
         from transfer04 import items
@@ -29,6 +32,28 @@ def exam(seed):
     if len(rows) != 400 or len({row[k] for row in rows for k in "ab"}) != 800:
         raise ValueError("wrong count or duplicate prompts")
     return rows
+
+
+def invariant_exam(seed):
+    from transfer06 import invariants
+
+    rows = list(invariants(seed))
+    if len(rows) != 400 or any(r["i"] != r["j"] or r["a"] == r["b"] for r in rows):
+        raise ValueError("invalid invariant exam")
+    return rows
+
+
+def stable_scores(rows, predictions):
+    result = {}
+    for name, pairs in predictions.items():
+        flips = correct = 0
+        for row, (a, b) in zip(rows, pairs, strict=True):
+            flips += a != b
+            correct += a == b == row["i"]
+        result[name] = {
+            "overall": {"false_flips": flips, "both_correct": correct, "n_pairs": len(rows)}
+        }
+    return {"models": result}
 
 
 def labeled_exam(seed):
@@ -56,21 +81,28 @@ def run(args):
         recipes = (s.gpu.CLARITY, s.gpu.REASON, *RECIPES)
     if args.trial in ("density", "retest04"):
         recipes = (s.gpu.DENSITY, s.gpu.CLARITY, s.gpu.REASON, *RECIPES)
+    if args.trial in HINGE:
+        recipes = (s.gpu.HINGE, s.gpu.DENSITY, s.gpu.CLARITY, s.gpu.REASON, *RECIPES)
+        if args.trial == "invariant":
+            make_exam = invariant_exam
+            args.assignment_margins = False
     if len(args.receipts) != len(recipes):
         raise ValueError("need one receipt per checkpoint")
     args.out.mkdir(exist_ok=False)
     args.seed = 851973062741 if args.trial in ("transfer", "labeled", "retest") else SEED
     if args.trial in ("clarity", "retest04"):
         args.seed = 162943827501
-    elif args.trial == "density":
+    elif args.trial in ("density", "retest05"):
         args.seed = 71245017899
+    elif args.trial in ("hinge", "invariant"):
+        args.seed = 72460231353
     rows = make_exam(args.seed)
     sha = pack.digest(pack.canonical(rows))
     reports = []
     for name in recipes:
         base = args.cache / name.removeprefix("format-")
         data = check_unseen.check(base / "build" / name, args.seed, make_exam=make_exam)
-        if args.trial in ("density", "retest04") and data["matching_prompts"]:
+        if args.trial in ("density", "retest04", *HINGE) and data["matching_prompts"]:
             raise ValueError(f"training overlap for {name}")
         print(name, len(data["matching_prompts"]), "prompt overlaps", flush=True)
         reports.append(data)
@@ -83,7 +115,8 @@ def run(args):
             raise ValueError("wrong prediction file")
         results[name] = model
     guesses = {name: result["predictions"] for name, result in results.items()}
-    report = unseen_rules.compare(rows, guesses)
+    grade = stable_scores if args.trial == "invariant" else unseen_rules.compare
+    report = grade(rows, guesses)
     (args.out / "report.json").write_bytes(pack.canonical(report))
     for name in recipes:
         print(name, report["models"][name]["overall"])
@@ -106,6 +139,7 @@ if __name__ == "__main__":
             "retest",
             "density",
             "retest04",
+            *HINGE,
         ),
         default="focus",
     )

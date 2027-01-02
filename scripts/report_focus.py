@@ -102,13 +102,14 @@ def report(folder, results, receipt, *, name="focus"):
         "reason": seven.gpu.REASON,
         "clarity": seven.gpu.CLARITY,
         "density": seven.gpu.DENSITY,
+        "hinge": seven.gpu.HINGE,
     }
     for control, trial in trials.items():
         if control == name:
             break
         folder_name = DATA / f"{control}1b"
         previous = json.loads((folder_name / "results.json").read_bytes())
-        paired = {"focus": "pairs.json", "clarity": "fresh.json"}.get(control, "transfer.json")
+        paired = {"focus": "pairs.json", "reason": "transfer.json"}.get(control, "fresh.json")
         pairs = json.loads((folder_name / paired).read_bytes())
         model = next(m for m in pairs["models"] if m["recipe"] == trial)
         if not (
@@ -172,7 +173,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ("folder", "results", "receipt", "out"):
         p.add_argument(arg, type=Path)
-    p.add_argument("--trial", choices=("focus", "reason", "clarity", "density"), default="focus")
+    p.add_argument(
+        "--trial", choices=("focus", "reason", "clarity", "density", "hinge"), default="focus"
+    )
     a = p.parse_args()
     data = report(a.folder, a.results, a.receipt, name=a.trial)
     with a.out.open("x") as f:

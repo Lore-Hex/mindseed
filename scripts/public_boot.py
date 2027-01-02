@@ -80,7 +80,7 @@ def main():
                                                 "format-trace1b", "format-distill500",
                                                 "format-anchor1b", "format-boundary1b", "format-blind1b",
                                                 "format-focus1b", "format-reason1b", "format-clarity1b",
-                                                "format-density1b"))
+                                                "format-density1b", "format-hinge1b"))
     mode.add_argument("--reading-billion", action="store_true",
                       help="three public 1B trials on one node, fresh processes and recipients")
     mode.add_argument("--published-billion", action="store_true",

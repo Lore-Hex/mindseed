@@ -284,7 +284,7 @@ def main():
     if (
         recipe not in (b.gpu.BALANCED, b.gpu.BRIDGE, b.gpu.RELAY, b.gpu.CONTRAST,
                        b.gpu.EVIDENCE, b.gpu.TRACE, b.gpu.DISTILL500, b.gpu.ANCHOR, b.gpu.BOUNDARY,
-                       b.gpu.FOCUS, b.gpu.REASON, b.gpu.CLARITY, b.gpu.DENSITY)
+                       b.gpu.FOCUS, b.gpu.REASON, b.gpu.CLARITY, b.gpu.DENSITY, b.gpu.HINGE)
         or plan["profile"] != "ms-100m"
         or plan["root"] != b.gpu.public_root(recipe)
         or plan["quant"] != "Q8_0"
