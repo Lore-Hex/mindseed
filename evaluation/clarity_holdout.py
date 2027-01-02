@@ -109,6 +109,11 @@ if __name__ == "__main__":
         action="store_true",
         help="also score Density on the same common clean rows",
     )
+    parser.add_argument(
+        "--include-hinge",
+        action="store_true",
+        help="also score Density and Hinge on the same common clean rows",
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="rescore the five historical checkpoints")
     mode.add_argument("--check", metavar="RECIPE", help="fail before training on any exact overlap")
@@ -116,6 +121,11 @@ if __name__ == "__main__":
     if args.check is not None:
         preflight(args.cache, args.check)
         raise SystemExit(0)
-    data = run(args.cache, (*TRIALS, s.gpu.DENSITY) if args.include_density else TRIALS)
+    trials = TRIALS
+    if args.include_density or args.include_hinge:
+        trials = (*trials, s.gpu.DENSITY)
+    if args.include_hinge:
+        trials = (*trials, s.gpu.HINGE)
+    data = run(args.cache, trials)
     with args.output.open("xb") as f:
         f.write(pack.canonical(data))

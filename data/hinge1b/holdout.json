@@ -1,0 +1,248 @@
+{
+  "excluded": [
+    "cosmopedia-v2/3",
+    "cosmopedia-v2/7",
+    "fineweb-edu-dedup/3"
+  ],
+  "heldout_sha256": "53aa347f1656ad059abe0571ed7b297e03ab7b2c747ea6d8a423194a82852dd2",
+  "models": {
+    "format-anchor1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.6305060386657715,
+        "cosmopedia-v2/1": 2.6015617847442627,
+        "cosmopedia-v2/2": 2.5716819763183594,
+        "cosmopedia-v2/4": 2.7635324001312256,
+        "cosmopedia-v2/5": 2.5473368167877197,
+        "cosmopedia-v2/6": 2.300659418106079,
+        "fineweb-edu-dedup/0": 2.870859146118164,
+        "fineweb-edu-dedup/1": 3.4111576080322266,
+        "fineweb-edu-dedup/2": 3.455655574798584,
+        "fineweb-edu-dedup/4": 3.463155746459961,
+        "fineweb-edu-dedup/5": 3.139481544494629,
+        "fineweb-edu-dedup/6": 3.606597661972046,
+        "fineweb-edu-dedup/7": 2.81789493560791,
+        "python-edu/0": 2.822906017303467,
+        "python-edu/1": 4.448522090911865,
+        "python-edu/2": 3.0090649127960205,
+        "python-edu/3": 3.2859771251678467,
+        "python-edu/4": 2.1575000286102295,
+        "python-edu/5": 2.80903697013855,
+        "python-edu/6": 4.662144660949707,
+        "python-edu/7": 3.693014621734619
+      },
+      "means": {
+        "cosmopedia-v2": 2.569213072458903,
+        "fineweb-edu-dedup": 3.2521146024976457,
+        "python-edu": 3.361020803451538
+      },
+      "sha256": "72079f55abbad9a0330968d2b574c183fac3edd814c014cb64eed9b32b66ff35"
+    },
+    "format-boundary1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.6509108543395996,
+        "cosmopedia-v2/1": 2.625248908996582,
+        "cosmopedia-v2/2": 2.5713350772857666,
+        "cosmopedia-v2/4": 2.7610926628112793,
+        "cosmopedia-v2/5": 2.5485334396362305,
+        "cosmopedia-v2/6": 2.3479907512664795,
+        "fineweb-edu-dedup/0": 2.8478918075561523,
+        "fineweb-edu-dedup/1": 3.416703701019287,
+        "fineweb-edu-dedup/2": 3.4488718509674072,
+        "fineweb-edu-dedup/4": 3.4249320030212402,
+        "fineweb-edu-dedup/5": 3.1589608192443848,
+        "fineweb-edu-dedup/6": 3.6453518867492676,
+        "fineweb-edu-dedup/7": 2.805586576461792,
+        "python-edu/0": 2.8622066974639893,
+        "python-edu/1": 4.53234338760376,
+        "python-edu/2": 3.010406017303467,
+        "python-edu/3": 3.297852039337158,
+        "python-edu/4": 2.1495139598846436,
+        "python-edu/5": 2.8303022384643555,
+        "python-edu/6": 4.818986415863037,
+        "python-edu/7": 3.5980238914489746
+      },
+      "means": {
+        "cosmopedia-v2": 2.5841852823893228,
+        "fineweb-edu-dedup": 3.2497569492885043,
+        "python-edu": 3.387454330921173
+      },
+      "sha256": "042a5060b8ef2f938003843380d9ed92133aea410cb14f1770e2f20d5f76959f"
+    },
+    "format-clarity1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.5714712142944336,
+        "cosmopedia-v2/1": 2.461899995803833,
+        "cosmopedia-v2/2": 2.480520248413086,
+        "cosmopedia-v2/4": 2.656106948852539,
+        "cosmopedia-v2/5": 2.4129891395568848,
+        "cosmopedia-v2/6": 2.2414066791534424,
+        "fineweb-edu-dedup/0": 2.8516855239868164,
+        "fineweb-edu-dedup/1": 3.402453660964966,
+        "fineweb-edu-dedup/2": 3.4567863941192627,
+        "fineweb-edu-dedup/4": 3.4123613834381104,
+        "fineweb-edu-dedup/5": 3.1594488620758057,
+        "fineweb-edu-dedup/6": 3.598738670349121,
+        "fineweb-edu-dedup/7": 2.816781997680664,
+        "python-edu/0": 2.74971079826355,
+        "python-edu/1": 4.400700092315674,
+        "python-edu/2": 3.0822956562042236,
+        "python-edu/3": 3.1535537242889404,
+        "python-edu/4": 2.131701946258545,
+        "python-edu/5": 2.756078004837036,
+        "python-edu/6": 4.643671035766602,
+        "python-edu/7": 3.718087911605835
+      },
+      "means": {
+        "cosmopedia-v2": 2.4707323710123696,
+        "fineweb-edu-dedup": 3.242608070373535,
+        "python-edu": 3.3294748961925507
+      },
+      "sha256": "11a32b74743f3ed19e9e3a2cb11f3a3f63aee6206859292a43f8842ec55146d1"
+    },
+    "format-density1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.406285285949707,
+        "cosmopedia-v2/1": 2.251032590866089,
+        "cosmopedia-v2/2": 2.345741033554077,
+        "cosmopedia-v2/4": 2.8366520404815674,
+        "cosmopedia-v2/5": 2.2017838954925537,
+        "cosmopedia-v2/6": 2.1626601219177246,
+        "fineweb-edu-dedup/0": 2.916389226913452,
+        "fineweb-edu-dedup/1": 3.4654147624969482,
+        "fineweb-edu-dedup/2": 3.519913911819458,
+        "fineweb-edu-dedup/4": 3.387925624847412,
+        "fineweb-edu-dedup/5": 3.1472814083099365,
+        "fineweb-edu-dedup/6": 3.7311830520629883,
+        "fineweb-edu-dedup/7": 2.840153694152832,
+        "python-edu/0": 3.087430000305176,
+        "python-edu/1": 4.592001438140869,
+        "python-edu/2": 3.1621639728546143,
+        "python-edu/3": 3.4108383655548096,
+        "python-edu/4": 2.3982479572296143,
+        "python-edu/5": 2.8835301399230957,
+        "python-edu/6": 4.830132484436035,
+        "python-edu/7": 4.061346530914307
+      },
+      "means": {
+        "cosmopedia-v2": 2.367359161376953,
+        "fineweb-edu-dedup": 3.2868945258004323,
+        "python-edu": 3.553211361169815
+      },
+      "sha256": "f844af33646cacbc2f3479ed9e98c771180845e284541de5ac214a30892fd80d"
+    },
+    "format-focus1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.6240220069885254,
+        "cosmopedia-v2/1": 2.625394105911255,
+        "cosmopedia-v2/2": 2.5855464935302734,
+        "cosmopedia-v2/4": 2.7767691612243652,
+        "cosmopedia-v2/5": 2.5286076068878174,
+        "cosmopedia-v2/6": 2.340590238571167,
+        "fineweb-edu-dedup/0": 2.8645853996276855,
+        "fineweb-edu-dedup/1": 3.3770298957824707,
+        "fineweb-edu-dedup/2": 3.4584405422210693,
+        "fineweb-edu-dedup/4": 3.3829219341278076,
+        "fineweb-edu-dedup/5": 3.131483316421509,
+        "fineweb-edu-dedup/6": 3.7158570289611816,
+        "fineweb-edu-dedup/7": 2.790774345397949,
+        "python-edu/0": 2.893920421600342,
+        "python-edu/1": 4.444843769073486,
+        "python-edu/2": 3.0347583293914795,
+        "python-edu/3": 3.2662441730499268,
+        "python-edu/4": 2.1338980197906494,
+        "python-edu/5": 2.7818424701690674,
+        "python-edu/6": 4.684354782104492,
+        "python-edu/7": 3.7915310859680176
+      },
+      "means": {
+        "cosmopedia-v2": 2.5801549355189004,
+        "fineweb-edu-dedup": 3.245870351791382,
+        "python-edu": 3.3789241313934326
+      },
+      "sha256": "92095ba0914ba49db11d9e73fad2ff2b7a4796a9b45533ca37e79f27cf29ded5"
+    },
+    "format-hinge1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.5990188121795654,
+        "cosmopedia-v2/1": 2.6375539302825928,
+        "cosmopedia-v2/2": 2.618964672088623,
+        "cosmopedia-v2/4": 2.746055841445923,
+        "cosmopedia-v2/5": 2.504943370819092,
+        "cosmopedia-v2/6": 2.3642005920410156,
+        "fineweb-edu-dedup/0": 2.8646767139434814,
+        "fineweb-edu-dedup/1": 3.4150173664093018,
+        "fineweb-edu-dedup/2": 3.4758079051971436,
+        "fineweb-edu-dedup/4": 3.4531848430633545,
+        "fineweb-edu-dedup/5": 3.170025587081909,
+        "fineweb-edu-dedup/6": 3.6316051483154297,
+        "fineweb-edu-dedup/7": 2.83325457572937,
+        "python-edu/0": 2.826225757598877,
+        "python-edu/1": 4.480619430541992,
+        "python-edu/2": 3.1089870929718018,
+        "python-edu/3": 3.3279776573181152,
+        "python-edu/4": 2.1454150676727295,
+        "python-edu/5": 2.795588493347168,
+        "python-edu/6": 4.599539756774902,
+        "python-edu/7": 3.67309308052063
+      },
+      "means": {
+        "cosmopedia-v2": 2.5784562031428018,
+        "fineweb-edu-dedup": 3.2633674485342845,
+        "python-edu": 3.369680792093277
+      },
+      "sha256": "030710464bcf830dcfabfde94d805ef9bd7cd05609852f6cfb629b3f23e512f2"
+    },
+    "format-reason1b": {
+      "losses": {
+        "cosmopedia-v2/0": 2.713212728500366,
+        "cosmopedia-v2/1": 2.6573004722595215,
+        "cosmopedia-v2/2": 2.6699936389923096,
+        "cosmopedia-v2/4": 2.917447328567505,
+        "cosmopedia-v2/5": 2.6146302223205566,
+        "cosmopedia-v2/6": 2.4931325912475586,
+        "fineweb-edu-dedup/0": 2.9915921688079834,
+        "fineweb-edu-dedup/1": 3.5170602798461914,
+        "fineweb-edu-dedup/2": 3.517016649246216,
+        "fineweb-edu-dedup/4": 3.4457297325134277,
+        "fineweb-edu-dedup/5": 3.231189727783203,
+        "fineweb-edu-dedup/6": 3.721710205078125,
+        "fineweb-edu-dedup/7": 2.8986876010894775,
+        "python-edu/0": 2.98936128616333,
+        "python-edu/1": 4.417783260345459,
+        "python-edu/2": 3.087825059890747,
+        "python-edu/3": 3.392991781234741,
+        "python-edu/4": 2.2782223224639893,
+        "python-edu/5": 2.8621628284454346,
+        "python-edu/6": 4.715366840362549,
+        "python-edu/7": 3.7644219398498535
+      },
+      "means": {
+        "cosmopedia-v2": 2.6776194969813027,
+        "fineweb-edu-dedup": 3.331855194909232,
+        "python-edu": 3.438516914844513
+      },
+      "sha256": "3a8aba3becd35704bf47ec1304bc9c9311898364affd182a441624a3192c5ac4"
+    }
+  },
+  "overlap": {
+    "format-anchor1b": [
+      "fineweb-edu-dedup/3"
+    ],
+    "format-boundary1b": [
+      "fineweb-edu-dedup/3"
+    ],
+    "format-clarity1b": [
+      "cosmopedia-v2/3",
+      "cosmopedia-v2/7",
+      "fineweb-edu-dedup/3"
+    ],
+    "format-density1b": [],
+    "format-focus1b": [
+      "fineweb-edu-dedup/3"
+    ],
+    "format-hinge1b": [],
+    "format-reason1b": [
+      "fineweb-edu-dedup/3"
+    ]
+  }
+}

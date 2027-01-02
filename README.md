@@ -53,6 +53,11 @@ notes or third-party corpus. [Preview a job without spending a ticket](docs/slot
 
 ## Other experiments
 
+- [Hinge: 4.01M tokens of worked counterfactuals](docs/hinge1b.md)
+  improved exact answers on familiar problem types but solved 0/400
+  independent pairs. Training took 2:58, verified return took 7:07 from
+  GPU order, and including CPU staging took 13:24.
+
 - [Density: 256.6M replacement tokens from complete explanations](docs/density1b.md)
   improved last-word prediction but lost 39 reading answers versus Clarity.
   The model solved both versions of just 2/400 new premise changes.
