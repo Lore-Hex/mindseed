@@ -1,0 +1,20 @@
+{
+  "targets": 1000000000,
+  "marked": 3423665,
+  "records": 162651,
+  "replacement_targets": 59681808,
+  "changed_ids": 58938835,
+  "before": {
+    "blocks": 3633658,
+    "distinct": 3624363,
+    "repeat_occurrences": 9295,
+    "most_common_count": 1400
+  },
+  "after": {
+    "blocks": 3633658,
+    "distinct": 3632776,
+    "repeat_occurrences": 882,
+    "most_common_count": 11
+  },
+  "rank_sha256": "92b0ce70fbf366a1ca74a23c5cb0586bd9f9ceab20c3492087bfe130671787d2"
+}

@@ -68,11 +68,11 @@ instead of extracting a short answer. A formatting problem alone is not
 a convincing explanation for the low overlap. This run changed both
 content and loss weighting; it cannot separate their effects.
 
-**Next controlled test:** preserve the broad text, short answers, missing
-evidence examples and loss weighting from Boundary. Replace a smaller
-share of the prose with varied explanations of how a change affects a
-conclusion. Use new problems from another independent evaluator, not
-handpicked variants of the ones that failed here.
+**Next controlled test:** [Focus](focus1b.md) preserves Boundary's short
+answers, missing-evidence examples and loss weighting while replacing
+5.97% of its targets with source explanations. Use new problems from
+another independent evaluator, not handpicked variants of the ones that
+failed here.
 
 ## Time and cost
 

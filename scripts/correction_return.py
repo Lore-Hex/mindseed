@@ -36,7 +36,6 @@ def unpack(data, recipe=gpu.CORRECTIONS):
         and info["parameters"] == PARAMETERS
         and info["targets"] == gpu.trial_budget(name)
         and 0 < info["train_seconds"] < 900
-        and (name != gpu.BLIND or info["train_seconds"] < gpu.BLIND_TRAIN_LIMIT_S)
         and (not any(k.startswith("midpoint") for k in info) if single else (
             info["midpoint_targets"] == gpu.BUDGET
             and 0 < info["midpoint_seconds"] < info["train_seconds"]
@@ -49,7 +48,7 @@ def unpack(data, recipe=gpu.CORRECTIONS):
             (not single and name not in gpu.WEIGHTED_WSP)
             or (info.get("flat_clip") is True and info.get("answer_weight") == gpu.ANSWER_WEIGHT.get(name,32))
         )
-        and ((not single and name != gpu.RESTARTS) or info["train_seconds"] < gpu.WSP100_TRAIN_LIMIT_S)
+        and ((not single and name != gpu.RESTARTS) or info["train_seconds"] < gpu.trial_train_limit(name))
         and info["confidential"] is False
         and info["attested"] is False
         and (info["blocks"], info["ffn_width"]) == (12, 2112)

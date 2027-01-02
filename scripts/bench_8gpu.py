@@ -47,10 +47,11 @@ DISTILL500 = "format-distill500"
 ANCHOR = "format-anchor1b"
 BOUNDARY = "format-boundary1b"
 BLIND = "format-blind1b"
-BLIND_TRAIN_LIMIT_S = 300
+FOCUS = "format-focus1b"
+FIVE_MINUTE_RUNS = {BLIND, FOCUS}
 SINGLE_RUNS = {
     *READING_RUNS, *PUBLISHED_RUNS, *SHORT_RUNS, BALANCED, BRIDGE, RELAY, CONTRAST, EVIDENCE,
-    TRACE, DISTILL500, ANCHOR, BOUNDARY, BLIND
+    TRACE, DISTILL500, ANCHOR, BOUNDARY, BLIND, FOCUS
 }
 DOUBLE_RUNS = {CORRECTIONS, *WEIGHTED_WSP}
 WIDE_RECIPES = {*DOUBLE_RUNS, *SINGLE_RUNS}
@@ -90,6 +91,7 @@ PUBLIC_RANKS = {
     ANCHOR: "29116280eafbfc9828b230f499e474bdd91f42278b177b79891166011611e4bc",
     BOUNDARY: "b9a235bf1b26c584bfe48a5d6ba4a3e82c66ab88ccc42158edce1194831f9a53",
     BLIND: "e6c4c7ab90c6944ec384b07c7c9bf57ee990506ef0b10b76908882478b9ace7f",
+    FOCUS: "92b0ce70fbf366a1ca74a23c5cb0586bd9f9ceab20c3492087bfe130671787d2",
     BALANCED: "744d43497f9956add26aa26a0d19cf07246a8d8cb7c461db1ba9374210335c25",
     "format-dense7": "9c2a63bb553fb42cb0a501091bfbacdc7281100637d8ce56a9429e07e7713da9",
     "format-prose7": "0f7b62d88fd9383e6924ed13580891a6429ea38778b22404eb4a569c26e3520c",
@@ -140,6 +142,10 @@ def trial_steps(name):
     if name in SHORT_RUNS:
         return SHORT_STEPS
     return 2 * STEPS if name in DOUBLE_RUNS else STEPS
+
+
+def trial_train_limit(name):
+    return 300 if name in FIVE_MINUTE_RUNS else WSP100_TRAIN_LIMIT_S
 
 
 def trial_budget(name):
@@ -712,7 +718,7 @@ def benchmark(args, rank, started, *, preloaded=None, startup=None, cpu_model=No
     torch.cuda.synchronize()
     # Limit actual training, including the midpoint export, not cold boot or download.
     timed_wsp = (args.public_mix in WEIGHTED_WSP or args.public_mix in SINGLE_RUNS) and os.environ.get("MINDSEED_SPAN_BOOT") == "1"
-    train_limit = BLIND_TRAIN_LIMIT_S if args.public_mix == BLIND else WSP100_TRAIN_LIMIT_S
+    train_limit = trial_train_limit(args.public_mix)
     if timed_wsp:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(train_limit)

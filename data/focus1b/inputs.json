@@ -1,0 +1,37 @@
+{
+  "exclusions": {
+    "clutter": 6528,
+    "domain": 11346,
+    "duplicate": 1094,
+    "held_out": 82,
+    "no_same_length": 11080,
+    "parent": 6775,
+    "unusual_pairs": 22609
+  },
+  "format": "mindseed/focus-v1",
+  "ledger_sha256": "86872c9164d3e83b34642556bb1cecd83580b56088c0ba077f1797c8b1aa11f0",
+  "peak_host_targets": 124998,
+  "previous": "b9a235bf1b26c584bfe48a5d6ba4a3e82c66ab88ccc42158edce1194831f9a53",
+  "records": 162651,
+  "replaced": {
+    "faq": 9149740,
+    "guide_overlap_sum": 68522610,
+    "tutorial": 50532068
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 3423665,
+    "name": "format-focus1b",
+    "sha256": "92b0ce70fbf366a1ca74a23c5cb0586bd9f9ceab20c3492087bfe130671787d2",
+    "targets": 1000000000
+  },
+  "screen": {
+    "candidates": 301576,
+    "rows": 4014000,
+    "sha256": "6fc730b6fc8a12bf2d816618609c88d21d4aa55b58ca220d7ea86aa04305c4b1",
+    "source_tokens": 4131634853,
+    "targets": 108748393
+  },
+  "source_hosts": 89157,
+  "sources": "53798ff707fb946d66ba2703fc2c71144e46b784f0fd186df1afeb1775c98e6b"
+}
