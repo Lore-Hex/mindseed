@@ -1,0 +1,53 @@
+{
+  "changed_tokens": 28171062,
+  "exchange_sha256": "11a79ddddfe240767e8b68a614f610481660867d422eb89c45751904b7d46ed0",
+  "format": "mindseed/clarity-v1",
+  "previous": "b9a235bf1b26c584bfe48a5d6ba4a3e82c66ab88ccc42158edce1194831f9a53",
+  "records": {
+    "textbook": 88094,
+    "worked": 13022
+  },
+  "run": {
+    "distinct_windows": 976563,
+    "marked": 3423665,
+    "name": "format-clarity1b",
+    "sha256": "942703272aaf0a57cf406feb4542115863a46c604daadeeab573ee44b4b6ce91",
+    "targets": 1000000000
+  },
+  "slots": 101116,
+  "sources": {
+    "textbook": {
+      "candidates": 973395,
+      "parents": 376289,
+      "records": 88094,
+      "rejected": {
+        "held": 15,
+        "parent_overlap": 250742,
+        "repeated_phrase": 11119,
+        "same_source": 192476,
+        "unmatched_length": 430949
+      },
+      "selection_sha256": "d3308a5db327151281c7694efe134e5b9919c7a858e64093a28674faf3921987",
+      "source_sha256": "5a25721146377d6e7f288c244e991df93e672b8cc3e535fd4aac5da4cdb1491d",
+      "targets": 25409124
+    },
+    "worked": {
+      "candidates": 119042,
+      "parents": 200035,
+      "records": 13022,
+      "rejected": {
+        "encoding": 549,
+        "parent_overlap": 13998,
+        "repeated_phrase": 90175,
+        "unmatched_length": 1298
+      },
+      "selection_sha256": "90c838a56f361a9fc2680b6a6f28bef9d7af01905f50bdabaf39ab7c13d70438",
+      "source_sha256": "38513af71b04e2f710c6cd98f750bf72a87b7a4da1804caaa76f898585c1cfaf",
+      "targets": 3153209
+    }
+  },
+  "targets": {
+    "textbook": 25409124,
+    "worked": 3153209
+  }
+}

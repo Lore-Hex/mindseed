@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare Focus or Reason with its frozen controls in source order."""
+"""Compare a reading experiment with its frozen controls in source order."""
 
 import argparse
 import json
@@ -97,28 +97,33 @@ def report(folder, results, receipt, *, name="focus"):
 
     torch.set_num_threads(2)
     baseline = json.loads((DATA / "seven/results.json").read_bytes())
-    if name == "reason":
-        previous = json.loads((DATA / "focus1b/results.json").read_bytes())
-        pairs = json.loads((DATA / "focus1b/pairs.json").read_bytes())
-        model = next(m for m in pairs["models"] if m["recipe"] == seven.gpu.FOCUS)
+    trials = {"focus": seven.gpu.FOCUS, "reason": seven.gpu.REASON, "clarity": seven.gpu.CLARITY}
+    for control, trial in trials.items():
+        if control == name:
+            break
+        folder_name = DATA / f"{control}1b"
+        previous = json.loads((folder_name / "results.json").read_bytes())
+        paired = "pairs.json" if control == "focus" else "transfer.json"
+        pairs = json.loads((folder_name / paired).read_bytes())
+        model = next(m for m in pairs["models"] if m["recipe"] == trial)
         if not (
             model["sha256"]
             == previous["training"]["sha256"]
             == previous["public_evaluation"]["checkpoint"]
         ):
-            raise ValueError("inconsistent Focus control checkpoint")
-        baseline["models"]["focus"] = {
+            raise ValueError(f"inconsistent {control} control checkpoint")
+        baseline["models"][control] = {
             "tasks": previous["public_evaluation"]["tasks"],
             "device": model["device"],
             "torch": model["torch"],
         }
-        for key, hits in json.loads((DATA / "focus1b/overlap.json").read_bytes())["seven"].items():
+        for key, hits in json.loads((folder_name / "overlap.json").read_bytes())["seven"].items():
             baseline["overlap_indices"].setdefault(key, []).extend(hits)
     flags = json.loads((DATA / f"{name}1b/overlap.json").read_bytes())["seven"]
     meta = json.loads(receipt.read_bytes())
     cache = local.cache_dir()
     path, plan = local.checked_build(cache, local.resolve_id(cache, meta["build_id"]))
-    recipe = seven.gpu.FOCUS if name == "focus" else seven.gpu.REASON
+    recipe = trials[name]
     if (
         plan["root"] != seven.gpu.public_root(recipe)
         or plan["profile"] != "ms-100m"
@@ -162,7 +167,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ("folder", "results", "receipt", "out"):
         p.add_argument(arg, type=Path)
-    p.add_argument("--trial", choices=("focus", "reason"), default="focus")
+    p.add_argument("--trial", choices=("focus", "reason", "clarity"), default="focus")
     a = p.parse_args()
     data = report(a.folder, a.results, a.receipt, name=a.trial)
     with a.out.open("x") as f:

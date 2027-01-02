@@ -214,11 +214,13 @@ def exchange_digest(changes):
     return hashlib.sha256(b"".join(sorted(pairs))).hexdigest()
 
 
-def audit(cache):
+def audit(cache, *, name=NAME, parent=gpu.FOCUS):
     """Reconstruct the swaps from the actual training ranks, not the selection code."""
     import audit_focus
 
-    expected = json.loads((DATA / "reason1b/inputs.json").read_bytes())
+    expected = json.loads((DATA / name.removeprefix("format-") / "inputs.json").read_bytes())
+    if expected["previous"] != gpu.PUBLIC_RANKS[parent]:
+        raise ValueError("wrong comparison")
     counts = Counter()
     swaps = []
     old_blocks, new_blocks = bytearray(), bytearray()
@@ -230,13 +232,13 @@ def audit(cache):
                 rank,
                 gpu.STEPS,
             )
-            for recipe in (gpu.FOCUS, NAME)
+            for recipe in (parent, name)
         ]
         if not np.array_equal(n, m):
             raise ValueError("count drift")
         counts["targets"] += int(n.sum())
         counts["marked"] += int(np.count_nonzero(new[:, :, 1:] >= gpu.VOCAB))
-        for before, after in audit_focus.changed(old, new, n, allow_multiple=True):
+        for before, after in audit_focus.changed(old, new, n, allow_multiple=name == NAME):
             # Start fresh at each real BOS; never count a block across a lesson boundary.
             for raw, stream in ((before, old_blocks), (after, new_blocks)):
                 for start, stop in zip(
@@ -251,7 +253,7 @@ def audit(cache):
     digest = hashlib.sha256(b"".join(sorted(swaps))).hexdigest()
     if (
         counts["targets"] != gpu.BUDGET
-        or counts["marked"] != PARENT["run"]["marked"]
+        or counts["marked"] != expected["run"]["marked"]
         or counts["records"] != sum(expected["records"].values())
         or counts["replacement_targets"] != sum(expected["targets"].values())
         or counts["changed_tokens"] != expected["changed_tokens"]

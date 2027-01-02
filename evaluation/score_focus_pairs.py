@@ -17,7 +17,9 @@ RECIPES = (s.gpu.FOCUS, s.gpu.ANCHOR, s.gpu.BOUNDARY)
 
 
 def exam(seed):
-    if seed == 851973062741:
+    if seed == 162943827501:
+        from transfer04 import items
+    elif seed == 851973062741:
         from transfer03 import items
     else:
         items = focus_generalization.items
@@ -48,10 +50,14 @@ def run(args):
     if args.trial == "labeled":
         recipes = (s.gpu.REASON, s.gpu.FOCUS)
         make_exam = labeled_exam
+    if args.trial in ("clarity", "retest"):
+        recipes = (s.gpu.CLARITY, s.gpu.REASON, *RECIPES)
     if len(args.receipts) != len(recipes):
         raise ValueError("need one receipt per checkpoint")
     args.out.mkdir(exist_ok=False)
-    args.seed = 851973062741 if args.trial in ("transfer", "labeled") else SEED
+    args.seed = 851973062741 if args.trial in ("transfer", "labeled", "retest") else SEED
+    if args.trial == "clarity":
+        args.seed = 162943827501
     rows = make_exam(args.seed)
     sha = pack.digest(pack.canonical(rows))
     reports = []
@@ -81,7 +87,11 @@ if __name__ == "__main__":
     p.add_argument("cache", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("receipts", type=Path, nargs="+")
-    p.add_argument("--trial", choices=("focus", "repeat", "transfer", "labeled"), default="focus")
+    p.add_argument(
+        "--trial",
+        choices=("focus", "repeat", "transfer", "labeled", "clarity", "retest"),
+        default="focus",
+    )
     p.add_argument("--device", choices=("cpu", "mps"), default="cpu")
     p.add_argument(
         "--assignment-margins", action="store_true", help="Log the post-hoc paired score diagnostic"
